@@ -2,8 +2,50 @@ import { openai } from "@/app/openai";
 import clientPromise from "@/db";
 import { getAssistantTools, getSystemInstruction } from "@/app/_helpers/assistant-creation-contants";
 import { buildAssistantTools, buildFullInstructions } from "@/app/_helpers/server/assistant-tools";
+import { callAgent } from "@/agents";
 
 export const runtime = "nodejs";
+
+// Off by default — existing behavior (raw Responses API SSE stream, client-driven
+// tool-call loop via actions/route.ts) is unchanged unless explicitly enabled.
+// This is the live production path for every embed/popup/dashboard-preview chat.
+const DEEPAGENTS_WIDGET_ENABLED = process.env.DEEPAGENTS_WIDGET_ENABLED === "true";
+
+/**
+ * Synthesizes the minimal SSE event sequence ResponseStream.ts needs for a
+ * pure-text turn: response.created -> output_item.added(message) ->
+ * output_text.delta -> torri.agent_meta (trace/pendingApprovalId, additive —
+ * ResponseStream.ts ignores unknown event types if this is ever the legacy
+ * path) -> response.completed (empty output, so the client never sees a
+ * function_call item) -> [DONE]. The harness runs its own tool calls
+ * server-side inside callAgent(), so no function_call item is ever produced
+ * here, and actions/route.ts's client-driven tool loop is simply never hit
+ * on this path.
+ */
+function streamAgentReplyAsSSE(agentResult: {
+  text: string;
+  trace?: { subagent: string; task: string }[];
+  pendingApprovalId?: string;
+}): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  const fakeId = `deepagents_${Date.now()}`;
+  return new ReadableStream({
+    start(controller) {
+      const send = (event: any) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      send({ type: "response.created", response: { id: fakeId } });
+      send({ type: "response.output_item.added", item: { type: "message" } });
+      send({ type: "response.output_text.delta", delta: agentResult.text });
+      send({
+        type: "torri.agent_meta",
+        trace: agentResult.trace ?? [],
+        pendingApprovalId: agentResult.pendingApprovalId ?? null,
+      });
+      send({ type: "response.completed", response: { id: fakeId, output: [] } });
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
+}
 
 /// buildDynamicContext now lives in _helpers/server/assistant-tools.ts, beside
 /// buildFullInstructions, so both turns of a tool call compose identical
@@ -32,6 +74,25 @@ export async function POST(request: any, { params: { threadId } }: any) {
     db.collection("user-chatbots").findOne({ chatbotId: assistantId }),
     db.collection("google-calendar-tokens").findOne({ chatbotId: assistantId }),
   ]);
+
+  if (DEEPAGENTS_WIDGET_ENABLED && chatbotRecord?.userId) {
+    const agentResult = await callAgent({
+      chatbotId: assistantId,
+      userId: chatbotRecord.userId,
+      threadId,
+      userQuery: content,
+      model: settings?.model,
+      baseInstruction: settings?.instruction ?? "",
+      channel: "web",
+    });
+    return new Response(streamAgentReplyAsSSE(agentResult), {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      },
+    });
+  }
 
   const businessTimezone = settings?.bookingTimezone ?? "UTC";
   const assistantType = chatbotRecord?.assistantType ?? "";

@@ -21,7 +21,8 @@ export const runtime = "nodejs";
  * }
  */
 export async function POST(request: any, { params: { threadId } }: any) {
-  const { assistantId, previousResponseId, toolCallOutputs } = await request.json();
+  const { assistantId, previousResponseId, toolCallOutputs, imageUrls } =
+    await request.json();
 
   const db = (await clientPromise!).db();
 
@@ -58,6 +59,42 @@ export async function POST(request: any, { params: { threadId } }: any) {
     output: typeof tc.output === "string" ? tc.output : JSON.stringify(tc.output),
   }));
 
+  /// Multimodal: attach retrieved figure URLs as vision inputs (LangChain Option 3).
+  /// Function output is text-only; raw images must be separate input_image parts.
+  const uniqueImageUrls = Array.from(
+    new Set(
+      (Array.isArray(imageUrls) ? imageUrls : [])
+        .map((u: any) => String(u || "").trim())
+        .filter(
+          (u: string) =>
+            /^https?:\/\//i.test(u) &&
+            !/\.(pdf|docx?|pptx?|xlsx?)(\?|#|$)/i.test(u)
+        )
+    )
+  ).slice(0, 4);
+
+  const visionInputItems =
+    uniqueImageUrls.length > 0
+      ? [
+          {
+            type: "message",
+            role: "user",
+            content: [
+              {
+                type: "input_text",
+                text: "Retrieved document figures (use these images as primary evidence for hierarchy/diagram questions; do not invent reporting lines not visible here or in the tool text):",
+              },
+              ...uniqueImageUrls.map((url: string) => ({
+                type: "input_image",
+                image_url: url,
+              })),
+            ],
+          },
+        ]
+      : [];
+
+  const inputItems = [...functionOutputItems, ...visionInputItems];
+
   // ── Full request trace ────────────────────────────────────────────────────
   console.log("\n========== [Responses API] ACTIONS REQUEST ==========");
   console.log("model             :", model);
@@ -70,6 +107,12 @@ export async function POST(request: any, { params: { threadId } }: any) {
       : "(none)"
   );
   console.log("tool_outputs      :", functionOutputItems.map((i: any) => `${i.call_id} → ${String(i.output).slice(0, 150)}`).join("\n                    "));
+  console.log(
+    "vision_images     :",
+    uniqueImageUrls.length
+      ? uniqueImageUrls.map((u: string) => u.slice(0, 80)).join(" | ")
+      : "(none)"
+  );
 
   /// a tool that returned an error still counts as "answered" — the model gets
   /// the failure text as context and apologises, which looks identical to a
@@ -114,7 +157,7 @@ export async function POST(request: any, { params: { threadId } }: any) {
   const responseParams: any = {
     model,
     instructions: fullInstructions,
-    input: functionOutputItems,
+    input: inputItems,
     tools,
     stream: true,
     previous_response_id: previousResponseId,

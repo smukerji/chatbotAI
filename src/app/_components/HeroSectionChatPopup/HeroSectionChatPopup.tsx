@@ -67,6 +67,7 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
   const handleRequiresAction = async (responseId: string, toolCalls: any[]) => {
     previousResponseId.current = responseId;
 
+    const collectedImageUrls: string[] = [];
     // Execute all tool calls in parallel
     const toolCallOutputs = await Promise.all(
       toolCalls.map(async (toolCall: any) => {
@@ -78,14 +79,49 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
           messages,
           false
         );
+        let parsed: any = result;
+        if (typeof result === "string") {
+          try {
+            parsed = JSON.parse(result);
+          } catch {
+            /* ignore */
+          }
+        }
+        if (parsed?.data && Array.isArray(parsed.data)) {
+          for (const item of parsed.data) {
+            const imgFromMeta = String(item.image_path || "").trim();
+            const imgFromHtml = String(item.content || "").match(
+              /<img\s+src=([^\s>]+)/i
+            );
+            const imgUrl =
+              imgFromMeta || (imgFromHtml?.[1] || "").replace(/["']/g, "");
+            if (imgUrl && /^https?:\/\//i.test(imgUrl)) {
+              collectedImageUrls.push(imgUrl);
+            }
+          }
+          return {
+            output: parsed.data
+              .map((item: any) =>
+                typeof item.content === "string"
+                  ? item.content
+                  : JSON.stringify(item.content)
+              )
+              .join("\n"),
+            tool_call_id: toolCall.id,
+          };
+        }
         return { output: result, tool_call_id: toolCall.id };
       })
     );
 
-    submitActionResult(responseId, toolCallOutputs);
+    submitActionResult(responseId, toolCallOutputs, collectedImageUrls);
   };
 
-  const submitActionResult = async (responseId: string, toolCallOutputs: any) => {
+  const submitActionResult = async (
+    responseId: string,
+    toolCallOutputs: any,
+    imageUrls: string[] = []
+  ) => {
     const res: any = await fetch(
       `/api/assistants/threads/${threadId}/actions`,
       {
@@ -95,6 +131,7 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
           assistantId: torriAssistantId,
           previousResponseId: responseId,
           toolCallOutputs,
+          imageUrls,
         }),
       }
     );
@@ -433,7 +470,8 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
                 backgroundColor: "#353945",
                 color: "#FCFCFD",
               }}
-              content={response.concat("<b> |</b>")}
+              content={response}
+              isStreaming
             />
           </div>
         )}

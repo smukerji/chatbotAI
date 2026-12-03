@@ -56,6 +56,9 @@ export default async function handler(req, res) {
     try {
       const form = new formidable.IncomingForm();
       form.parse(req, async (err, fields, QAfiles) => {
+       /// errors thrown inside this async callback escape the outer try/catch;
+       /// catch them here so the client always gets a response instead of hanging
+       try {
         if (err) {
           console.error(err);
           res.status(500).send("Error parsing formdata");
@@ -72,7 +75,8 @@ export default async function handler(req, res) {
 
         /// db connection
         const db = (await clientPromise).db();
-        const userSchemaClient = (await userSchemaClientPromise).db();
+        /// the user-schema DB is only needed when deleting spreadsheet tables
+        /// during a retrain, so it is connected lazily there (see below)
 
         /// first check if user can create the chatbot or not
         const noOfChatbotsUserCreated = await db
@@ -189,6 +193,7 @@ export default async function handler(req, res) {
                 const objectKeysCollection = Object.keys(schemaInfo);
                 // iterate and delete the collection
                 for (let collection of objectKeysCollection) {
+                  const userSchemaClient = (await userSchemaClientPromise).db();
                   const collectionToDelete =
                     userSchemaClient.collection(collection);
                   await collectionToDelete.drop();
@@ -733,6 +738,14 @@ export default async function handler(req, res) {
           );
         }
         return res.status(responseCode).send(responseText);
+       } catch (callbackError) {
+        console.error("[store-v2] failed:", callbackError);
+        if (!res.headersSent) {
+          res
+            .status(500)
+            .send("We couldn't save your assistant right now. Please try again in a moment.");
+        }
+       }
       });
     } catch (error) {
       console.log("Error >>>>>", error);

@@ -159,7 +159,7 @@ export async function chunkPageText(
   overlap = 600
 ): Promise<string[]> {
   if (!markdown) return [];
-  const { RecursiveCharacterTextSplitter } = await import("langchain/text_splitter");
+  const { RecursiveCharacterTextSplitter } = await import("@langchain/textsplitters");
   const splitter = new RecursiveCharacterTextSplitter({
     chunkSize: max,
     chunkOverlap: overlap,

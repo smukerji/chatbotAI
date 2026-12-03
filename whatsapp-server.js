@@ -38,6 +38,8 @@ let makeWASocket,
   Browsers;
 const pino = require("pino");
 const QRCode = require("qrcode");
+const { createInboundDedup } = require("./lib/whatsapp-dedup");
+const { selectLeadsToNudge } = require("./lib/whatsapp-silence");
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -305,6 +307,87 @@ async function isManualMode(chatbotId, phoneKey) {
     .collection("whatsapp_qr_sessions")
     .findOne({ chatbotId }, { projection: { manualNumbers: 1 } });
   return Boolean(doc?.manualNumbers?.includes(phoneKey));
+}
+
+// ─── Silence watchdog (follow-up nudge for leads who went quiet) ─────────────
+//
+// Covers two related gaps: (1) a lead who never replied after our last
+// message, and (2) a lead whose message sat unanswered because a staff
+// member put the contact in manual mode and then didn't get back to it.
+// Runs on an interval inside this process (not the separate Vercel cron.js)
+// because only this process holds the live Baileys socket needed to send.
+//
+// Known limitation: builds the outbound JID as "<phoneKey>@s.whatsapp.net".
+// Correct for ordinary phone-number contacts (the normal case); a contact
+// addressed only by WhatsApp's privacy LID (no resolved real number — see
+// identityJid/phoneKey comments above) would need "<phoneKey>@lid" instead,
+// and won't be nudged by this pass. Not expected to affect real 1-1 leads.
+
+const SILENCE_THRESHOLD_MS = 90 * 60 * 1000; // 90 minutes of no reply
+const WATCHDOG_INTERVAL_MS = 10 * 60 * 1000; // check every 10 minutes
+const SILENCE_NUDGE_TEXT =
+  "Hey! Just checking in — still here whenever you're ready, happy to help with any questions 😊";
+
+/** Scans one chatbot's recent conversations and nudges leads who've gone silent. */
+async function checkChatbotForSilentLeads(chatbotId, session) {
+  const chatbotDoc = await db.collection("user-chatbots").findOne({ chatbotId });
+  if (!chatbotDoc) return;
+  const userId = chatbotDoc.userId;
+
+  // A 90-minute threshold can span midnight, so look at today's and
+  // yesterday's date-bucketed history docs (see persistMessage/ensureChatEntry).
+  const now = new Date();
+  const todayKey = now.toISOString().slice(0, 10);
+  const yesterdayKey = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
+
+  const docs = await db
+    .collection("whatsapp-qr-chat-history")
+    .find({ userId, chatbotId, date: { $in: [todayKey, yesterdayKey] } })
+    .toArray();
+
+  const sessionDoc = await db
+    .collection("whatsapp_qr_sessions")
+    .findOne({ chatbotId }, { projection: { remindersSent: 1 } });
+  const remindersSent = sessionDoc?.remindersSent || {};
+
+  // Decision logic lives in lib/whatsapp-silence.js (pure — unit tested);
+  // everything below this point is I/O (send + persist).
+  const toNudge = selectLeadsToNudge({ docs, remindersSent, now, thresholdMs: SILENCE_THRESHOLD_MS });
+
+  for (const { phoneKey, lastMsg } of toNudge) {
+    try {
+      const jid = phoneKey.includes("@") ? phoneKey : `${phoneKey}@s.whatsapp.net`;
+      const sent = await session.sock.sendMessage(jid, { text: SILENCE_NUDGE_TEXT });
+      if (sent?.key?.id && session.markOwnSent) session.markOwnSent(sent.key.id);
+
+      const dateKey = now.toISOString().slice(0, 10);
+      const reminderMsg = {
+        ...createMessageWithTimestamp("assistant", SILENCE_NUDGE_TEXT),
+        sentBy: "watchdog",
+      };
+      await persistMessage(userId, chatbotId, phoneKey, dateKey, reminderMsg);
+
+      await db
+        .collection("whatsapp_qr_sessions")
+        .updateOne({ chatbotId }, { $set: { [`remindersSent.${phoneKey}`]: now.toISOString() } });
+
+      console.log(`[WATCHDOG][${chatbotId}] Sent silence nudge to ${phoneKey}`);
+    } catch (err) {
+      console.error(`[WATCHDOG][${chatbotId}] Failed to nudge ${phoneKey}:`, err.message);
+    }
+  }
+}
+
+/** One watchdog pass across every currently-connected session. */
+async function runSilenceWatchdog() {
+  for (const [chatbotId, session] of sessions.entries()) {
+    if (!session?.sock || session.status !== "connected") continue;
+    try {
+      await checkChatbotForSilentLeads(chatbotId, session);
+    } catch (err) {
+      console.error(`[WATCHDOG][${chatbotId}] Scan failed:`, err.stack || err.message);
+    }
+  }
 }
 
 // ─── Format helper (mirrors formatMessageForWhatsApp in route.ts) ─────────────
@@ -598,6 +681,39 @@ async function getResponsesAPIReply(userMessage, chatbotDoc, chatbotSettings, pr
   const text = (textOutput?.content || []).map((c) => c.text ?? "").join("") ?? "";
 
   return { text, responseId: finalResponse.id };
+}
+
+// Feature flag for the deepagents harness (feature/deepagents-harness branch).
+// Off by default — production behavior is unchanged unless explicitly enabled.
+const DEEPAGENTS_HARNESS_ENABLED = process.env.DEEPAGENTS_HARNESS_ENABLED === "true";
+
+/**
+ * Calls the deepagents-based orchestrator (src/agents, Node-runtime route at
+ * /api/agents/reply) instead of this file's own inline Responses API loop.
+ * Same {text, responseId} shape as getResponsesAPIReply so call sites don't
+ * need to branch on which path ran; responseId is always null here because
+ * state lives in the LangGraph checkpointer, not a previous_response_id chain.
+ */
+async function getDeepAgentReply(userMessage, chatbotDoc, chatbotSettings, phoneKey) {
+  const r = await fetchWithTimeout(`${PINECONE_BASE}api/agents/reply`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chatbotId: chatbotDoc.chatbotId,
+      userId: chatbotDoc.userId,
+      threadId: phoneKey,
+      userQuery: userMessage,
+      model: chatbotSettings?.model,
+      baseInstruction: chatbotSettings?.instruction ?? "",
+      channel: "whatsapp",
+    }),
+  });
+  if (!r.ok) {
+    const raw = await r.text().catch(() => "");
+    throw new Error(`/api/agents/reply failed: HTTP ${r.status} ${raw.slice(0, 300)}`);
+  }
+  const { text, trace } = await r.json();
+  return { text, responseId: null, trace };
 }
 
 /**
@@ -909,6 +1025,7 @@ async function getAIReply(userMessage, chatbotId, userId, senderJid) {
 
   // ── 3. Generate AI response ───────────────────────────────────────────────
   let aiResponse = "";
+  let agentTrace = null; // only set when DEEPAGENTS_HARNESS_ENABLED path runs
   let usage = { completion_tokens: 0, prompt_tokens: 0, total_tokens: 0 };
 
   if (useAssistantAPI) {
@@ -918,14 +1035,17 @@ async function getAIReply(userMessage, chatbotId, userId, senderJid) {
     // Retrieve the previous response ID for conversation continuity
     const previousResponseId = existingDoc?.chats?.[phoneKey]?.previousResponseId ?? null;
 
-    const { text, responseId } = await getResponsesAPIReply(
-      userMessage,
-      chatbotDoc,
-      chatbotSettings,
-      previousResponseId
-    );
+    const { text, responseId, trace } = DEEPAGENTS_HARNESS_ENABLED
+      ? await getDeepAgentReply(userMessage, chatbotDoc, chatbotSettings, phoneKey)
+      : await getResponsesAPIReply(
+          userMessage,
+          chatbotDoc,
+          chatbotSettings,
+          previousResponseId
+        );
 
     aiResponse = text;
+    if (trace && trace.length > 0) agentTrace = trace;
 
     // Persist the new response ID so the next turn can chain off it
     if (responseId) {
@@ -1015,6 +1135,7 @@ async function getAIReply(userMessage, chatbotId, userId, senderJid) {
 
   // ── 4. Persist assistant message + update token usage ────────────────────
   const assistantMsg = createMessageWithTimestamp("assistant", aiResponse);
+  if (agentTrace) assistantMsg.agentTrace = agentTrace;
 
   await historyCol.updateOne(
     { userId, chatbotId, date: dateKey },
@@ -1094,7 +1215,9 @@ async function handleIncomingMessage({ msg, isGroup, userMessage, chatbotId, soc
 
     const reply = await getAIReply(userMessage, chatbotId, chatbotDoc.userId, identityJid);
 
-    // null means a duplicate active-run was detected — skip sending
+    // getAIReply no longer returns null (that was tied to the old Assistants
+    // threads/runs implementation). Actual duplicate-message protection now
+    // lives earlier, in the messages.upsert handler (session.markInboundProcessed).
     if (reply === null) return;
 
     // In groups, @tag the sender and quote their message so the reply is
@@ -1209,6 +1332,16 @@ async function startSession(chatbotId, userId) {
   };
   session.ownSentIds = ownSentIds;
   session.markOwnSent = markOwnSent;
+
+  // Bounded set of INBOUND message ids already dispatched to the AI handler.
+  // WhatsApp/Baileys can redeliver the same inbound message more than once
+  // (decryption retries, reconnects replaying recent history as "notify"),
+  // and nothing downstream dedupes that — each redelivery used to trigger a
+  // fresh, independently-generated AI reply, so a lead could get two
+  // different-worded answers to the same message. Mark-then-process here so
+  // only the first delivery of a given message id reaches handleIncomingMessage.
+  // (See lib/whatsapp-dedup.js — pulled out so it's unit testable.)
+  session.markInboundProcessed = createInboundDedup(1_000).markProcessed;
 
   const logger = pino({ level: "silent" });
   const { state, saveCreds } = await useMongoAuthState(chatbotId);
@@ -1395,6 +1528,14 @@ async function startSession(chatbotId, userId) {
         continue;
       }
       if (isJidBroadcast(msg.key.remoteJid)) continue;
+
+      // Skip redelivered inbound messages (same WhatsApp message id seen
+      // before) — without this, a Baileys redelivery used to run the AI a
+      // second time and send a second, differently-worded reply.
+      if (msg.key?.id && session.markInboundProcessed(msg.key.id)) {
+        console.log(`[MSG][${chatbotId}] Skipping duplicate inbound id=${msg.key.id}`);
+        continue;
+      }
 
       const isGroup = isJidGroup(msg.key.remoteJid);
 
@@ -1597,6 +1738,51 @@ app.post("/wa-qr/start/:chatbotId", async (req, res) => {
 });
 
 /**
+ * POST /wa-qr/send/:chatbotId
+ * Body: { userId, phoneNumber, text }
+ *
+ * Sends a message to an existing WhatsApp conversation outside the normal
+ * inbound-reply flow. Built for the deepagents harness's human-in-the-loop
+ * approval resume: once staff approve or reject a paused booking action from
+ * the dashboard, the agent resumes and produces the real final answer, which
+ * has to reach the customer via a message the harness didn't generate inline.
+ */
+app.post("/wa-qr/send/:chatbotId", async (req, res) => {
+  const { chatbotId } = req.params;
+  const { userId, phoneNumber, text } = req.body;
+
+  if (!userId || !phoneNumber || !text) {
+    return res.status(400).json({ error: "userId, phoneNumber and text are required" });
+  }
+
+  const session = sessions.get(chatbotId);
+  if (!session || session.status !== "connected" || !session.sock) {
+    return res.status(409).json({ error: "No connected WhatsApp session for this chatbot" });
+  }
+
+  try {
+    const phoneKey = phoneNumber.replace(/\D/g, "");
+    const jid = phoneKey.includes("@") ? phoneKey : `${phoneKey}@s.whatsapp.net`;
+    const sent = await session.sock.sendMessage(jid, { text: await formatMessageForWhatsApp(text) });
+    if (sent?.key?.id && session.markOwnSent) session.markOwnSent(sent.key.id);
+
+    const dateKey = new Date().toISOString().slice(0, 10);
+    await persistMessage(
+      userId,
+      chatbotId,
+      phoneKey,
+      dateKey,
+      createMessageWithTimestamp("assistant", text)
+    );
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error(`[wa-qr/send] Failed for ${chatbotId}/${phoneNumber}:`, err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
  * GET /wa-qr/status/:chatbotId
  * Returns current session status. The frontend polls this every 2.5s.
  * Returns: { status, qrDataUrl?, phoneNumber? }
@@ -1676,6 +1862,11 @@ app.delete("/wa-qr/disconnect/:chatbotId", async (req, res) => {
 
     await connectDb();
     await restoreSessions();
+    setInterval(() => {
+      runSilenceWatchdog().catch((err) =>
+        console.error("[WATCHDOG] Pass failed:", err.stack || err.message)
+      );
+    }, WATCHDOG_INTERVAL_MS);
     app.listen(PORT, () => {
       console.log(`🚀 WhatsApp QR server listening on port ${PORT}`);
     });

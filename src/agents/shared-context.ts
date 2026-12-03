@@ -1,0 +1,31 @@
+/**
+ * Mutable context threaded through one turn's subagent calls. Kept as an
+ * object (not bellaverse's prompt/task-description-text approach) because
+ * Torri's harness builds and discards one agent per HTTP request — there's
+ * no multi-domain plugin registry to keep decoupled from, so a plain object
+ * is simpler here without losing anything bellaverse's approach buys them.
+ */
+export interface SharedContext {
+  chatbotId: string;
+  userId: string;
+  threadId: string;
+  channel?: "whatsapp" | "web" | "slack" | "telegram";
+  lastProductId?: string;
+  lastOrderId?: string;
+  pendingBookingId?: string;
+  lastBookingId?: string;
+}
+
+export function createInitialContext(params: {
+  chatbotId: string;
+  userId: string;
+  threadId: string;
+  channel?: SharedContext["channel"];
+}): SharedContext {
+  return {
+    chatbotId: params.chatbotId,
+    userId: params.userId,
+    threadId: params.threadId,
+    channel: params.channel,
+  };
+}

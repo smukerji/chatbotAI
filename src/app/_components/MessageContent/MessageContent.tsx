@@ -2,6 +2,7 @@
 
 import React from "react";
 import Markdown from "markdown-to-jsx";
+import { prepareStreamingMarkdown } from "./prepareStreamingMarkdown";
 
 /**
  * Renders one chat message.
@@ -18,6 +19,11 @@ import Markdown from "markdown-to-jsx";
  * markdown-to-jsx handles both: markdown is converted, and inline HTML in the
  * source is parsed rather than escaped, so the HTML-emitting templates keep
  * working unchanged.
+ *
+ * During streaming, HTML often arrives incomplete. markdown-to-jsx then escapes
+ * those tags as literal text until the stream finishes. When `isStreaming` is
+ * set we balance tags for display only, and draw the typing cursor as a sibling
+ * (never concatenated into the HTML/markdown string, which also broke parsing).
  *
  * Raw HTML in the source needs care. Because markdown-to-jsx parses inline HTML
  * rather than escaping it, a <script> in message content becomes a real script
@@ -50,11 +56,17 @@ export default function MessageContent({
   content,
   className,
   style,
+  isStreaming = false,
 }: {
   content: string;
   className?: string;
   style?: React.CSSProperties;
+  isStreaming?: boolean;
 }) {
+  const rendered = isStreaming
+    ? prepareStreamingMarkdown(content ?? "")
+    : (content ?? "");
+
   return (
     <div className={className} style={style}>
       <Markdown
@@ -78,8 +90,9 @@ export default function MessageContent({
           },
         }}
       >
-        {content ?? ""}
+        {rendered}
       </Markdown>
+      {isStreaming ? <b> |</b> : null}
     </div>
   );
 }

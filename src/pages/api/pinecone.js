@@ -25,6 +25,14 @@ import {
   isOrgHistoryQuery,
   orgHistorySparseQuery,
 } from "../../app/_helpers/server/retrieval-boost";
+import {
+  isBibliographicQuery,
+  isAcknowledgementQuery,
+  isOrgReportsQuery,
+  isOrgEscalationQuery,
+  isRelationEdgeQuery,
+  isUsableDocFactContent,
+} from "../../app/_helpers/server/doc-facts";
 import { MULTI_QUERY_PROMPT_TEMPLATE } from "../../app/_helpers/server/multi-query-prompt";
 
 /// retrieval does 2 LLM calls + pinecone searches; without this it hits the
@@ -443,18 +451,70 @@ export default async function handler(req, res) {
         }
       }
 
+      /// Document bibliographic facts (paper ID / journal / authors) — same
+      /// pattern as site_fact so identity queries are not drowned by References.
+      if (hybridSearchEnabled) {
+        try {
+          const DOC_FACT_K = 12;
+          log.step("search.doc-facts", { topK: DOC_FACT_K });
+          const docFactResults = await runHybridSearch(
+            userQuery,
+            hybridAlpha,
+            DOC_FACT_K,
+            { chunk_type: { $eq: "doc_fact" } }
+          );
+          docFactResults.forEach(([doc, score]) => {
+            const content =
+              doc?.metadata?.content || doc?.pageContent || "";
+            if (!isUsableDocFactContent(content)) return;
+            allResultsWithScores.push([doc, score, userQuery]);
+          });
+          log.step("search.doc-facts.done", {
+            matches: docFactResults.length,
+            usable: docFactResults.filter(
+              ([doc]) =>
+                isUsableDocFactContent(
+                  doc?.metadata?.content || doc?.pageContent || ""
+                )
+            ).length,
+          });
+        } catch (error) {
+          console.error("[rag] doc-fact search failed:", error?.message);
+        }
+      }
+
+      const bibliographicQuery = isBibliographicQuery(userQuery);
+      const acknowledgementQuery = isAcknowledgementQuery(userQuery);
+      const orgReportsQuery = isOrgReportsQuery(userQuery);
+      const orgEscalationQuery = isOrgEscalationQuery(userQuery);
+      const relationEdgeQuery = isRelationEdgeQuery(userQuery);
+
       log.step("search.all-done", {
         queries: queries.length,
         failures: searchFailures,
         rawMatches: allResultsWithScores.length,
+        bibliographicQuery,
+        acknowledgementQuery,
+        orgReportsQuery,
+        orgEscalationQuery,
+        relationEdgeQuery,
       });
 
       // Remove duplicates and sort by score
       const uniqueResults = new Map();
+      let droppedBadDocFacts = 0;
       allResultsWithScores.forEach(([doc, score, sourceQuery]) => {
+        const content = doc.metadata?.content || doc.pageContent || "";
+        if (
+          doc?.metadata?.chunk_type === "doc_fact" &&
+          !isUsableDocFactContent(content)
+        ) {
+          droppedBadDocFacts += 1;
+          return;
+        }
         // Create a unique key based on content and source
         const contentKey =
-          (doc.metadata.content || doc.pageContent || "") +
+          content +
           (doc.metadata.source || "") +
           (doc.metadata.filename || "");
 
@@ -465,33 +525,147 @@ export default async function handler(req, res) {
           uniqueResults.set(contentKey, [doc, score, sourceQuery]);
         }
       });
+      if (droppedBadDocFacts > 0) {
+        log.step("rank.drop-bad-doc-facts", { dropped: droppedBadDocFacts });
+      }
 
       // Keep a wide candidate set. Prefer raw hybrid scores when rerank is on;
       // legacy boosts only apply when rerank is disabled.
-      // Site-fact vectors score much lower than long page chunks in hybrid — reserve
+      // Site-fact / doc-fact vectors score lower than long page chunks — reserve
       // slots so they reach the reranker instead of being sliced away.
       const rankedUnique = Array.from(uniqueResults.values())
-        .map(([doc, rawScore]) => ({
-          doc,
-          rawScore,
-          sortScore: rerankEnabled
+        .map(([doc, rawScore]) => {
+          const chunkType = doc?.metadata?.chunk_type;
+          const sectionRole = String(doc?.metadata?.section_role || "");
+          const isSiteFact = chunkType === "site_fact";
+          const isDocFact = chunkType === "doc_fact";
+          const isReferences = sectionRole === "references";
+          const contentStr = String(
+            doc?.metadata?.content || doc?.pageContent || ""
+          );
+          const headingPath = String(doc?.metadata?.heading_path || "");
+          const isAcknowledgement =
+            sectionRole === "acknowledgement" ||
+            /\bACKNOWLEDG\w*\b/i.test(headingPath) ||
+            /\bACKNOWLEDG\w*\b|sincere gratitude|valuable guidance|project guide|supervised by/i.test(
+              contentStr
+            );
+          const isAckFact =
+            isDocFact &&
+            /\bProject guide\b|\bAdvisor\b|\bHead of Department\b|\bAcknowledged\b|\backnowledg/i.test(
+              contentStr
+            );
+          const isOrgReportFact =
+            isDocFact &&
+            (/\bReports to\b/i.test(contentStr) ||
+              doc?.metadata?.fact_type === "org_report");
+          const isOrgEscalationFact =
+            isDocFact &&
+            (/\bEscalates to\b/i.test(contentStr) ||
+              doc?.metadata?.fact_type === "org_escalation");
+          const isRelationEdgeFact =
+            isDocFact &&
+            (doc?.metadata?.fact_type === "relation_edge" ||
+              /\bRelation:\b/i.test(contentStr) ||
+              /\b(?:flows to|depends on|is part of|next step is|calls)\b/i.test(
+                contentStr
+              ));
+          const isOrgHierarchyChunk =
+            /\bOrganizational\s+Hierarchy\b|\breporting structure\b/i.test(
+              contentStr + " " + headingPath
+            ) && !/\bmust escalate\b|\bEscalation Rule\b/i.test(contentStr);
+          const isEscalationRuleChunk =
+            /\bEscalation Rule\b|\bmust escalate\b/i.test(contentStr);
+
+          let sortScore = rerankEnabled
             ? rawScore
-            : boostedRetrievalScore(userQuery, doc, rawScore),
-          isSiteFact: doc?.metadata?.chunk_type === "site_fact",
-        }))
+            : boostedRetrievalScore(userQuery, doc, rawScore);
+          if (bibliographicQuery) {
+            if (isDocFact) sortScore += 8;
+            if (isReferences) sortScore -= 5;
+          }
+          if (acknowledgementQuery) {
+            if (isAcknowledgement || isAckFact) sortScore += 12;
+            if (isReferences) sortScore -= 4;
+            if (sectionRole === "abstract") sortScore -= 3;
+          }
+          if (orgReportsQuery) {
+            if (isOrgReportFact) sortScore += 16;
+            if (isOrgHierarchyChunk && !isOrgReportFact) sortScore += 2;
+            if (isEscalationRuleChunk || isOrgEscalationFact) sortScore -= 6;
+            if (isAcknowledgement || isAckFact) sortScore -= 10;
+          }
+          if (orgEscalationQuery) {
+            if (isOrgEscalationFact || isEscalationRuleChunk) sortScore += 14;
+            if (isOrgReportFact) sortScore -= 2;
+          }
+          if (relationEdgeQuery) {
+            if (isRelationEdgeFact) sortScore += 14;
+            if (isOrgReportFact || isOrgEscalationFact) sortScore += 4;
+          }
+          return {
+            doc,
+            rawScore,
+            sortScore,
+            isSiteFact,
+            isDocFact,
+            isAcknowledgement: isAcknowledgement || isAckFact,
+            isOrgReportFact,
+            isOrgEscalationFact,
+            isRelationEdgeFact,
+            isOrgHierarchyChunk,
+          };
+        })
         .sort((a, b) => b.sortScore - a.sortScore);
 
       const SITE_FACT_RESERVE = 15;
+      const DOC_FACT_RESERVE = 10;
+      const ACK_RESERVE = acknowledgementQuery ? 8 : 0;
+      const ORG_RESERVE =
+        orgReportsQuery || orgEscalationQuery || relationEdgeQuery ? 10 : 0;
       const siteFactCandidates = rankedUnique
         .filter((r) => r.isSiteFact)
         .slice(0, SITE_FACT_RESERVE);
+      const docFactCandidates = rankedUnique
+        .filter((r) => r.isDocFact)
+        .slice(0, DOC_FACT_RESERVE);
+      const ackCandidates = rankedUnique
+        .filter((r) => r.isAcknowledgement)
+        .slice(0, ACK_RESERVE);
+      const orgCandidates = rankedUnique
+        .filter(
+          (r) =>
+            (orgReportsQuery && r.isOrgReportFact) ||
+            (orgEscalationQuery &&
+              (r.isOrgEscalationFact ||
+                /\bEscalation Rule\b|\bmust escalate\b/i.test(
+                  String(r.doc?.metadata?.content || "")
+                ))) ||
+            (relationEdgeQuery && r.isRelationEdgeFact)
+        )
+        .slice(0, ORG_RESERVE);
+      const reserved = [
+        ...orgCandidates,
+        ...ackCandidates,
+        ...docFactCandidates,
+        ...siteFactCandidates,
+      ];
       const pageCandidates = rankedUnique
-        .filter((r) => !r.isSiteFact)
-        .slice(0, Math.max(1, CANDIDATE_K - siteFactCandidates.length));
-      const retrievedDocsWithScores = [...pageCandidates, ...siteFactCandidates];
+        .filter(
+          (r) => !r.isSiteFact && !r.isDocFact && !r.isAcknowledgement
+        )
+        .slice(0, Math.max(1, CANDIDATE_K - reserved.length));
+      const retrievedDocsWithScores = [...pageCandidates, ...reserved];
 
       /// extract only needed field from the retrieved documents with scores
-      let similaritySearch = retrievedDocsWithScores.map(({ doc, rawScore }) => {
+      let similaritySearch = retrievedDocsWithScores
+        .filter(({ doc }) => {
+          if (doc?.metadata?.chunk_type !== "doc_fact") return true;
+          return isUsableDocFactContent(
+            doc.metadata?.content || doc.pageContent || ""
+          );
+        })
+        .map(({ doc, rawScore }) => {
         let content = doc.metadata.content || "";
         /// if the meta data has image link add it as the reference in similaritysearch
         if (doc?.metadata?.image_path) {
@@ -518,7 +692,22 @@ export default async function handler(req, res) {
           dimensions = JSON.stringify(doc.metadata.dimensions);
         }
 
-        return { content, source, filename, score: rawScore, source_url, dimensions };
+        const image_path = doc?.metadata?.image_path || "";
+
+        return {
+          content,
+          source,
+          filename,
+          score: rawScore,
+          source_url,
+          dimensions,
+          image_path,
+          chunk_type: doc?.metadata?.chunk_type || "",
+          fact_type: doc?.metadata?.fact_type || "",
+          section_role: doc?.metadata?.section_role || "",
+          heading_path: doc?.metadata?.heading_path || "",
+          element_type: doc?.metadata?.element_type || doc?.metadata?.type || "",
+        };
       });
 
       log.step("rank.done", {
@@ -636,6 +825,142 @@ export default async function handler(req, res) {
 
       if (similaritySearch.length > FINAL_K) {
         similaritySearch = similaritySearch.slice(0, FINAL_K);
+      }
+
+      /// Bibliographic questions must keep at least one doc_fact in context when
+      /// available — rerank can still prefer a References citation otherwise.
+      if (bibliographicQuery) {
+        const hasDocFact = similaritySearch.some(
+          (c) => c?.chunk_type === "doc_fact"
+        );
+        if (!hasDocFact) {
+          const inject = unfiltered
+            .filter(
+              (c) =>
+                c?.chunk_type === "doc_fact" &&
+                isUsableDocFactContent(c?.content || "")
+            )
+            .slice(0, 3);
+          if (inject.length) {
+            similaritySearch = [...inject, ...similaritySearch].slice(
+              0,
+              FINAL_K
+            );
+            log.step("doc-facts.inject", { injected: inject.length });
+          }
+        }
+      }
+
+      /// Acknowledgement / project-guide questions: keep ack section or guide fact
+      /// ahead of abstract/title when rerank drifts to front-matter.
+      if (acknowledgementQuery) {
+        const hasAck = similaritySearch.some(
+          (c) =>
+            c?.section_role === "acknowledgement" ||
+            /\bProject guide\b|\bSupervisor\b|\bAdvisor\b|\bHead of Department\b|\bACKNOWLEDG\w*\b|sincere gratitude|valuable guidance/i.test(
+              c?.content || ""
+            ) ||
+            /\bACKNOWLEDG\w*\b/i.test(c?.heading_path || "")
+        );
+        if (!hasAck) {
+          const inject = unfiltered
+            .filter(
+              (c) =>
+                c?.section_role === "acknowledgement" ||
+                /\bProject guide\b|\bSupervisor\b|\bAdvisor\b|\bHead of Department\b|\bACKNOWLEDG\w*\b|sincere gratitude|valuable guidance/i.test(
+                  c?.content || ""
+                ) ||
+                /\bACKNOWLEDG\w*\b/i.test(c?.heading_path || "")
+            )
+            .slice(0, 3);
+          if (inject.length) {
+            similaritySearch = [...inject, ...similaritySearch].slice(
+              0,
+              FINAL_K
+            );
+            log.step("acknowledgement.inject", { injected: inject.length });
+          }
+        }
+      }
+
+      /// Org reports-to: only real Reports-to / org_report facts — never hierarchy blurbs alone.
+      if (orgReportsQuery) {
+        const hasReport = similaritySearch.some(
+          (c) =>
+            /\bReports to\b/i.test(c?.content || "") ||
+            c?.fact_type === "org_report"
+        );
+        if (!hasReport) {
+          const inject = unfiltered
+            .filter(
+              (c) =>
+                /\bReports to\b/i.test(c?.content || "") ||
+                c?.fact_type === "org_report"
+            )
+            .slice(0, 4);
+          if (inject.length) {
+            similaritySearch = [...inject, ...similaritySearch].slice(
+              0,
+              FINAL_K
+            );
+            log.step("org-report.inject", { injected: inject.length });
+          }
+        }
+      }
+
+      if (orgEscalationQuery) {
+        const hasEsc = similaritySearch.some(
+          (c) =>
+            /\bEscalates to\b|\bEscalation Rule\b|\bmust escalate\b/i.test(
+              c?.content || ""
+            ) || c?.fact_type === "org_escalation"
+        );
+        if (!hasEsc) {
+          const inject = unfiltered
+            .filter(
+              (c) =>
+                /\bEscalates to\b|\bEscalation Rule\b|\bmust escalate\b/i.test(
+                  c?.content || ""
+                ) || c?.fact_type === "org_escalation"
+            )
+            .slice(0, 3);
+          if (inject.length) {
+            similaritySearch = [...inject, ...similaritySearch].slice(
+              0,
+              FINAL_K
+            );
+            log.step("org-escalation.inject", { injected: inject.length });
+          }
+        }
+      }
+
+      /// Phase 2: open relation edges (flows/depends/architecture).
+      if (relationEdgeQuery) {
+        const hasEdge = similaritySearch.some(
+          (c) =>
+            c?.fact_type === "relation_edge" ||
+            /\bRelation:\b|\b(?:flows to|depends on|is part of|next step is)\b/i.test(
+              c?.content || ""
+            )
+        );
+        if (!hasEdge) {
+          const inject = unfiltered
+            .filter(
+              (c) =>
+                c?.fact_type === "relation_edge" ||
+                /\bRelation:\b|\b(?:flows to|depends on|is part of|next step is)\b/i.test(
+                  c?.content || ""
+                )
+            )
+            .slice(0, 4);
+          if (inject.length) {
+            similaritySearch = [...inject, ...similaritySearch].slice(
+              0,
+              FINAL_K
+            );
+            log.step("relation-edge.inject", { injected: inject.length });
+          }
+        }
       }
 
       log.step("respond", {

@@ -23,6 +23,9 @@
  *   "requiresAction" → { responseId, toolCalls[] } — tool calls ready
  *   "completed"      → () — turn fully done (text or after tool outputs)
  *   "error"          → { message: string }
+ *   "agentMeta"      → { trace, pendingApprovalId } — only present on the
+ *                       deepagents harness path (torri.agent_meta event);
+ *                       absent entirely on the legacy OpenAI path
  */
 
 type EventMap = {
@@ -31,7 +34,10 @@ type EventMap = {
   requiresAction: { responseId: string; toolCalls: ToolCall[] };
   completed: void;
   error: { message: string };
+  agentMeta: { trace: AgentTraceEntry[]; pendingApprovalId: string | null };
 };
+
+export type AgentTraceEntry = { subagent: string; task: string };
 
 export type ToolCall = {
   id: string;        // call_id — used when submitting outputs
@@ -175,6 +181,14 @@ export class ResponseStream {
               // Pure text turn — safe to complete
               this.emit("completed");
             }
+          }
+
+          // ── deepagents harness trace/approval metadata (additive) ─────────
+          if (type === "torri.agent_meta") {
+            this.emit("agentMeta", {
+              trace: event.trace ?? [],
+              pendingApprovalId: event.pendingApprovalId ?? null,
+            });
           }
 
           // ── Error from OpenAI ─────────────────────────────────────────────
