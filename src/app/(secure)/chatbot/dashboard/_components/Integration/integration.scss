@@ -1,8 +1,8 @@
 .integration-container {
-  margin: 24px 45px 0 45px;
+  margin: var(--tr-space-5) 45px 0 45px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--tr-space-4);
   position: relative;
 
   .integration {
@@ -11,9 +11,17 @@
     padding: 20px;
     justify-content: space-between;
     align-items: center;
-    border-radius: 16px;
-    border: 1px solid #e6e8ec;
-    background: #fcfcfd;
+    border-radius: var(--tr-radius-lg);
+    border: 1px solid var(--tr-color-border);
+    background: var(--tr-color-surface);
+
+    .integration-loading {
+      display: flex;
+      align-items: center;
+      gap: var(--tr-space-2);
+      color: var(--tr-color-muted);
+      font-size: var(--tr-text-sm);
+    }
 
     .name {
       display: flex;
@@ -35,9 +43,9 @@
 
     .action {
       color: #fe632f;
-      font-size: 16px;
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 24px; /* 150% */
     }
     .telegram-action {
@@ -48,9 +56,9 @@
     }
     .view {
       color: #5cb85c;
-      font-size: 16px;
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 24px; /* 150% */
     }
     .view:hover {
@@ -58,9 +66,9 @@
     }
     .delete {
       color: red;
-      font-size: 16px;
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 24px; /* 150% */
     }
     .delete:hover {
@@ -79,19 +87,15 @@
     right: -28px;
   }
 
-  .integration:nth-of-type(2) .action {
-    color: #777e90;
-  }
-
   .how-to-integrate {
     margin-top: 20px;
     margin-left: 5px;
 
     .integrate-text {
-      color: var(--Primary-7, #2e58ea);
-      font-size: 16px;
+      color: var(--Primary-7, var(--tr-color-primary));
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 24px; /* 150% */
       text-decoration-line: underline;
       cursor: pointer;
@@ -113,7 +117,7 @@
   }
 
   @media only screen and (max-width: 767px) {
-    margin: 24px 5px;
+    margin: var(--tr-space-5) 5px;
 
     .integration {
       width: 100%;

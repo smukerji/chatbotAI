@@ -98,6 +98,8 @@ function Dashboard() {
 
     if (!voiceBotContextData?.assistantInfo) {
       router.push(`/chatbot?interactionFrom=${true}`);
+      // No voicebot in context: skip the fetches below (they'd run with an undefined id).
+      return;
     }
 
     if (voiceBotContextData.assistantInfo?.vapiAssistantId) {
@@ -598,7 +600,6 @@ function Dashboard() {
         message.error("Error while publishing the assistant");
         return;
       }
-      debugger;
       if (assistantCreateResponseParse?.assistantVapiId) {
         voiceBotContextData.setAssistantInfo((prev: any) => ({
           ...prev,
@@ -655,6 +656,21 @@ const changeHandler = (value: string) => {
       document.removeEventListener("click", handleDocumentClick);
     };
   }, []);
+
+  if (!voiceBotContextData?.assistantInfo) {
+    return (
+      <div className="voice-bot-empty-state">
+        <h2>No voicebot selected</h2>
+        <p>Pick a voicebot from your list, or create a new one.</p>
+        <div className="voice-bot-empty-actions">
+          <Button type="primary" onClick={() => router.push("/chatbot")}>
+            My voicebots
+          </Button>
+          <Button onClick={() => router.push("/voicebot")}>Create voicebot</Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="voice-bot-container">

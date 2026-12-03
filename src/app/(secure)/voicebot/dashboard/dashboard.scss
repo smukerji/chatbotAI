@@ -2,6 +2,9 @@
   max-width: 1280px;
   padding: 0 20px;
   margin: 0 auto;
+  background: var(--tr-color-bg);
+  color: var(--tr-color-ink);
+  min-height: 100vh;
 
   .top {
     .headers {
@@ -22,15 +25,15 @@
 
           width: 24px;
           height: 24px;
-
+          filter: invert(1) brightness(2);
         }
 
         .title {
-          // margin-left: 20px;
           font-size: 30px;
           font-style: normal;
           font-weight: 600;
           line-height: 40px;
+          color: var(--tr-color-heading);
         }
       }
 
@@ -41,16 +44,13 @@
           position: relative;
           align-items: center;
 
-
           .circle-button {
-            
             padding: 0;
             border: none;
-          
+            background: var(--tr-color-surface);
 
             .cirle-button-inner-wrapper {
               display: flex;
-             
             }
           }
 
@@ -63,15 +63,16 @@
             position: absolute;
             z-index: 2;
             border-radius: 16px;
-            background: #FCFCFD;
-            box-shadow: 0px 4px 26px 0px rgba(0, 0, 0, 0.16);
+            background: var(--tr-color-surface);
+            border: 1px solid var(--tr-color-border);
+            box-shadow: var(--tr-shadow-lg);
             top: 54px;
             left: 6px;
 
             .duplicate-assistant-button {
               border: none;
               padding: 0;
-              background: #FCFCFD;
+              background: var(--tr-color-surface);
               box-shadow: none;
 
               .duplicate-assistant-button-content {
@@ -83,7 +84,7 @@
                 place-content: flex-start;
 
                 .duplicate-assistant-button-text {
-                  color: #141416;
+                  color: var(--tr-color-ink);
                   text-align: center;
                   font-size: 16px;
                   font-style: normal;
@@ -96,7 +97,7 @@
             .delete-assistant-button {
               border: none;
               padding: 0;
-              background: #FCFCFD;
+              background: var(--tr-color-surface);
               box-shadow: none;
 
               .delete-assistant-button-content {
@@ -108,7 +109,7 @@
                 place-content: flex-start;
 
                 .delete-assistant-button-text {
-                  color: #DB0000;
+                  color: var(--tr-color-danger);
                   text-align: center;
                   font-size: 16px;
                   font-style: normal;
@@ -121,9 +122,10 @@
 
           .demo-call-button {
             height: 100%;
-            background: #15C932;
+            background: var(--tr-color-success);
             border-radius: 12px;
             padding: 10px 16px;
+            border: none;
 
             .button-content {
               display: flex;
@@ -132,9 +134,9 @@
               gap: 10px;
 
               .button-text {
-                color: #FCFCFD;
+                color: var(--tr-color-bg);
                 text-align: center;
-                font-family: "General Sans";
+                font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
                 font-size: 16px;
                 font-style: normal;
                 font-weight: 600;
@@ -144,7 +146,6 @@
           }
 
           .after-call-container {
-
             display: flex;
             gap: 1rem;
             align-items: center;
@@ -153,12 +154,16 @@
               height: 100%;
               width: auto;
               padding: 12px 16px;
+              background: var(--tr-color-surface-alt);
+              border: 1px solid var(--tr-color-border);
+              color: var(--tr-color-ink);
             }
 
             .button-text {
               font-size: 16px;
               font-style: normal;
               font-weight: 600;
+              color: var(--tr-color-ink);
             }
           }
         }
@@ -168,18 +173,25 @@
           height: auto;
           width: 108px;
           border-radius: 12px;
-          background: var(--Primary-7, #2E58EA);
-          color: var(--Neutral-1, #FCFCFD);
+          background: var(--tr-color-primary);
+          border: 1px solid var(--tr-color-primary);
+          color: var(--tr-color-white);
           text-align: center;
-          font-family: "General Sans";
+          font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
           font-size: 16px;
           font-style: normal;
           font-weight: 600;
-          // line-height: 28px;
+
+          &:hover {
+            background: var(--tr-color-primary-hover);
+            border-color: var(--tr-color-primary-hover);
+          }
         }
 
         .publish-button-disabled {
-          background: #8f99bb;
+          background: var(--tr-color-surface-alt);
+          border-color: var(--tr-color-border-strong);
+          color: var(--tr-color-muted);
         }
       }
 
@@ -189,7 +201,7 @@
           font-style: normal;
           font-weight: 500;
           line-height: 24px;
-          color: #777E90;
+          color: var(--tr-color-muted);
         }
       }
     }
@@ -197,55 +209,50 @@
     .middle-container {
       display: flex;
       justify-content: space-between;
-      // position: relative;
-
 
       .list-container {
-        width: 912px;
+        width: 100%;
 
         .tool-list {
           margin-bottom: 25px;
           display: flex;
           list-style: none;
           gap: 32px;
+          flex-wrap: wrap;
+          color: var(--tr-color-muted);
+
+          li {
+            padding-bottom: 12px;
+          }
 
           li:hover {
             cursor: pointer;
+            color: var(--tr-color-ink);
           }
 
           .active {
-            color: #2e58ea;
+            color: var(--tr-color-heading);
+            font-weight: 700;
             position: relative;
 
             &::before {
               content: "";
               position: absolute;
               width: 100%;
-              top: 43.6px;
-              // bottom: -9px;
+              bottom: 0;
               left: 0;
-              border: 1px solid #2e58ea;
-
-              // @media only screen and (max-width: 767px) {
-              //   bottom: -3px;
-              // }
+              border: none;
+              border-bottom: 2px solid var(--tr-color-accent);
             }
           }
-
         }
 
         hr {
           border-color: transparent;
-          background: #e6e8ec;
+          background: var(--tr-color-border);
+          height: 1px;
         }
       }
-
-
-
-
-
-
-
     }
   }
 
@@ -273,15 +280,46 @@
     .ant-spin {
       .ant-spin-dot {
         i {
-          background: #2E58EA;
+          background: var(--tr-color-primary);
         }
       }
     }
   }
-
 }
 
 .bottom {
   margin-top: 30px;
   padding-bottom: 2rem;
+  background: var(--tr-color-bg);
+  color: var(--tr-color-ink);
+}
+
+.voice-bot-empty-state {
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--tr-color-bg);
+  text-align: center;
+  padding: 40px 16px;
+
+  h2 {
+    margin: 0;
+    color: var(--tr-color-heading);
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0 0 12px;
+    color: var(--tr-color-muted);
+    font-size: 14px;
+  }
+
+  .voice-bot-empty-actions {
+    display: flex;
+    gap: 10px;
+  }
 }

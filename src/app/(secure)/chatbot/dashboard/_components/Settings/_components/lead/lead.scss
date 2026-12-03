@@ -1,14 +1,15 @@
 .lead-container {
   display: flex;
-  width: 795px;
-  padding: 24px;
+  width: 100%;
+  max-width: 795px;
+  padding: var(--tr-space-5);
   flex-direction: column;
   align-items: flex-start;
-  // gap: 32px;
+  // gap: var(--tr-space-6);
   //style
-  border-radius: 8px;
-  border: 1px solid #e6e8ec;
-  background: #fcfcfd;
+  border-radius: var(--tr-radius-sm);
+  border: 1px solid var(--tr-color-border);
+  background: var(--tr-color-surface);
   margin-top: 20px;
 
   .title-container {
@@ -17,23 +18,23 @@
     align-items: center;
     align-self: stretch;
     .title-text {
-      color: #353945;
+      color: var(--tr-color-heading);
       text-align: center;
 
       /* Body/Medium */
-      font-size: 16px;
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 24px; /* 150% */
     }
     .title-message-button {
-      color: #f00000;
+      color: var(--tr-color-danger);
       text-align: center;
 
       /* Body/Medium */
-      font-size: 16px;
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 24px; /* 150% */
     }
     .title-message-button:hover {
@@ -44,10 +45,10 @@
     }
   }
   .title-input {
-    border-radius: 12px;
-    border: 1px solid var(--Neutral-3, #e6e8ec);
+    border-radius: var(--tr-radius-md);
+    border: 1px solid var(--Neutral-3, var(--tr-color-border));
     background: #fff;
-    padding: 12px 16px;
+    padding: var(--tr-space-3) var(--tr-space-4);
     align-items: center;
     gap: 10px;
     align-self: stretch;
@@ -55,60 +56,60 @@
 
   .horizonal-line {
     width: 100%;
-    color: #e6e8ec;
-    margin-top: 24px;
+    color: var(--tr-color-border);
+    margin-top: var(--tr-space-5);
   }
 
   .collect-user-detail {
-    margin-top: 24px;
+    margin-top: var(--tr-space-5);
     width: 100%;
 
     .title {
-      color: var(--Neutral-8, #141416);
-      font-size: 20px;
+      color: var(--Neutral-8, var(--tr-color-ink));
+      font-size: var(--tr-text-xl);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 28px; /* 140% */
     }
 
     .sub-title {
-      color: var(--Neutral-5, #777e90);
-      font-size: 16px;
+      color: var(--Neutral-5, var(--tr-color-muted));
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 24px; /* 150% */
     }
 
     .radio-btns {
       width: 100%;
-      margin-top: 24px;
+      margin-top: var(--tr-space-5);
 
       .ant-radio-group {
         width: 100%;
 
         .radio-btn {
-          border-radius: 16px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border-radius: var(--tr-radius-lg);
+          border: 1px solid var(--Neutral-3, var(--tr-color-border));
           background: #fff;
-          padding: 16px;
-          margin-top: 8px;
+          padding: var(--tr-space-4);
+          margin-top: var(--tr-space-2);
           display: flex;
           align-items: flex-start;
           justify-content: space-between;
 
           .radio-info {
             .info-title {
-              color: var(--Neutral-8, #141416);
-              font-size: 16px;
+              color: var(--Neutral-8, var(--tr-color-ink));
+              font-size: var(--tr-text-base);
               font-style: normal;
-              font-weight: 500;
+              font-weight: var(--tr-font-medium);
               line-height: 24px; /* 150% */
             }
             .info-subtitle {
-              color: var(--Neutral-5, #777e90);
-              font-size: 16px;
+              color: var(--Neutral-5, var(--tr-color-muted));
+              font-size: var(--tr-text-base);
               font-style: normal;
-              font-weight: 500;
+              font-weight: var(--tr-font-medium);
               line-height: 24px; /* 150% */
             }
           }
@@ -120,8 +121,8 @@
             }
             &.ant-radio-checked {
               .ant-radio-inner {
-                background: #2e58ea;
-                border-color: #2e58ea;
+                background: var(--tr-color-primary);
+                border-color: var(--tr-color-primary);
                 &::after {
                   background: url("../../../../../../../../../public/svgs/radio-tick.svg") no-repeat;
                   background-size: 90%;
@@ -162,22 +163,22 @@
   }
 
   .leads-field {
-    margin-top: 24px;
+    margin-top: var(--tr-space-5);
     width: 100%;
 
     .title {
-      color: var(--Neutral-8, #141416);
-      font-size: 20px;
+      color: var(--Neutral-8, var(--tr-color-ink));
+      font-size: var(--tr-text-xl);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 28px; /* 140% */
     }
 
     .sub-title {
-      color: var(--Neutral-5, #777e90);
-      font-size: 16px;
+      color: var(--Neutral-5, var(--tr-color-muted));
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 24px; /* 150% */
     }
 
@@ -185,21 +186,21 @@
       .detail-field {
         display: flex;
         justify-content: space-between;
-        margin-top: 24px;
+        margin-top: var(--tr-space-5);
       }
 
       .field-input {
         display: flex;
         justify-content: space-between;
-        margin-top: 12px;
+        margin-top: var(--tr-space-3);
         align-items: center;
 
         .title-input {
           width: 100%;
-          border-radius: 4px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border-radius: var(--tr-radius-sm);
+          border: 1px solid var(--Neutral-3, var(--tr-color-border));
           background: #fff;
-          padding: 12px 16px;
+          padding: var(--tr-space-3) var(--tr-space-4);
           align-items: center;
           gap: 10px;
           align-self: stretch;
@@ -207,8 +208,8 @@
         }
 
         .reset-button {
-          border-radius: 4px;
-          background: var(--Primary-7, #e6e8ec);
+          border-radius: var(--tr-radius-sm);
+          background: var(--Primary-7, var(--tr-color-border));
           //   width: 108px;
           //   height: 52px;
         }
@@ -216,24 +217,24 @@
     }
 
     .ant-switch {
-      background: #e6e8ec;
+      background: var(--tr-color-border);
     }
 
     .ant-switch.ant-switch-checked {
-      background: #2e58ea;
+      background: var(--tr-color-primary);
     }
   }
 
   .save-btn {
-    margin-top: 32px;
-    border-radius: 12px;
-    background: var(--Primary-7, #2e58ea);
+    margin-top: var(--tr-space-6);
+    border-radius: var(--tr-radius-md);
+    background: var(--Primary-7, var(--tr-color-primary));
     width: 108px;
     height: 52px;
   }
 
   .save-btn:hover {
-    background: #2e58ea !important;
+    background: var(--tr-color-primary) !important;
   }
   @media only screen and (max-width: 991px) {
     width: auto;
@@ -242,7 +243,7 @@
   @media only screen and (max-width: 767px) {
     .collect-user-detail {
       .title {
-        font-size: 18px;
+        font-size: var(--tr-text-lg);
       }
       .sub-title {
         font-size: 15px;
@@ -251,7 +252,7 @@
 
     .leads-field {
       .title {
-        font-size: 18px;
+        font-size: var(--tr-text-lg);
       }
       .sub-title {
         font-size: 15px;

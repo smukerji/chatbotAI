@@ -65,7 +65,7 @@ function Security({ chatbotId }: any) {
     <div className="security-container">
       <div className="security-top-section">
         <div className="visibility-container">
-          <p className="visiblity-container-heading">Visibilty</p>
+          <p className="visiblity-container-heading">Visibility</p>
           <select
             className="visibility-container-input-box"
             value={

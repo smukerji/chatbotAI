@@ -1,5 +1,5 @@
 .leads-container {
-  margin: 24px 45px 0 45px;
+  margin: var(--tr-space-5) 45px 0 45px;
 
   .action-container {
     display: flex;
@@ -8,22 +8,22 @@
 
     .date-picker-container {
       // display: flex;
-      // gap: 16px;
+      // gap: var(--tr-space-4);
       .interval-btns {
         display: flex;
-        gap: 16px;
+        gap: var(--tr-space-4);
         .interval-btn {
-          border-radius: 1000px;
-          background: #f4f5f6;
-          padding: 16px;
+          border-radius: var(--tr-radius-pill);
+          background: var(--tr-color-surface-alt);
+          padding: var(--tr-space-4);
           border: none;
           outline: none;
           cursor: pointer;
 
           &.active {
-            background: #f4f5f6;
-            color: #2e58ea;
-            border: 1px solid #2e58ea;
+            background: var(--tr-color-surface-alt);
+            color: var(--tr-color-primary);
+            border: 1px solid var(--tr-color-primary);
           }
         }
 
@@ -35,8 +35,8 @@
 
     .ant-picker {
       height: 46px;
-      border-radius: 1000px;
-      background: #f4f5f6 !important;
+      border-radius: var(--tr-radius-pill);
+      background: var(--tr-color-surface-alt) !important;
       width: 218px !important;
 
       .ant-picker-input {
@@ -53,32 +53,32 @@
       }
 
       &.active {
-        background: #f4f5f6;
-        color: #2e58ea;
-        border: 1px solid #2e58ea;
+        background: var(--tr-color-surface-alt);
+        color: var(--tr-color-primary);
+        border: 1px solid var(--tr-color-primary);
       }
     }
 
     .export-btn {
       display: flex;
       max-width: 150px;
-      padding: 12px 16px;
+      padding: var(--tr-space-3) var(--tr-space-4);
       justify-content: center;
       align-items: center;
       gap: 10px;
-      border-radius: 12px;
-      background: #2e58ea;
+      border-radius: var(--tr-radius-md);
+      background: var(--tr-color-primary);
       outline: none;
       border: 0px;
       height: fit-content;
       cursor: pointer;
 
-      color: #fcfcfd;
+      color: #fff;
       text-align: center;
 
-      font-size: 16px;
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 600;
+      font-weight: var(--tr-font-semibold);
 
       svg {
         path {
@@ -91,7 +91,7 @@
 
     @media only screen and (max-width: 530px) {
       flex-wrap: wrap;
-      gap: 16px;
+      gap: var(--tr-space-4);
     }
   }
 

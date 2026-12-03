@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import Loader from "./Loader";
+import TrLoader from "@/app/_components/TrLoader";
+import "../stripe.scss";
 import { useSession } from "next-auth/react";
 import { useCookies } from "react-cookie";
 import StarterPlanBox from "./StarterPlanBox";
@@ -24,7 +25,9 @@ const onBoarding: any = process.env.NEXT_PUBLIC_ONBOARDING_FEES;
 const trainingData: any = process.env.NEXT_PUBLIC_TRAINING_DATA_MONTHLY;
 
 function PricingWrapperNew({ firstPurchase = false }) {
-  const [loading, setLoading] = useState(false);
+  const [planLoading, setPlanLoading] = useState(true);
+  const [pricesLoading, setPricesLoading] = useState(true);
+  const loading = planLoading || pricesLoading;
   const [cookies, setCookie] = useCookies(["userId"]);
   const [isYearlyPlan, setIsYearlyPlan] = useState(false);
   const [prices, setPrices] = useState([]);
@@ -94,7 +97,7 @@ function PricingWrapperNew({ firstPurchase = false }) {
   // FIXME - Check status of plan before setting any active plan
   const checkPlan = async () => {
     try {
-      setLoading(true);
+      setPlanLoading(true);
       //ANCHOR - Checking existing plan details
       const checkPlan = await axios.put(
         `${process.env.NEXT_PUBLIC_WEBSITE_URL}home/pricing/stripe-payment-gateway/check-plan`,
@@ -113,13 +116,13 @@ function PricingWrapperNew({ firstPurchase = false }) {
     } catch (error) {
       console.log("error", error);
     } finally {
-      setLoading(false);
+      setPlanLoading(false);
     }
   };
 
   const fetchPrices = async () => {
     try {
-      setLoading(true);
+      setPricesLoading(true);
       const response = await axios.post(
         `${process.env.NEXT_PUBLIC_WEBSITE_URL}home/pricing/stripe-payment-gateway/get-plan-prices`,
         {
@@ -130,7 +133,7 @@ function PricingWrapperNew({ firstPurchase = false }) {
     } catch (error) {
       console.log("error", error);
     } finally {
-      setLoading(false);
+      setPricesLoading(false);
     }
   };
 
@@ -145,8 +148,10 @@ function PricingWrapperNew({ firstPurchase = false }) {
   return (
     <>
       {status === "unauthenticated" && !u_id && <SecondaryHeader />}
+      {loading ? (
+        <TrLoader label="Loading plans…" size="large" fullHeight />
+      ) : (
       <div className="main new-main">
-        {loading && <Loader />}
         <Image className="img1" src={img1} alt="img1" />
         <Image className="img2" src={img2} alt="img2" />
         <Image className="img3" src={img3} alt="img3" />
@@ -220,6 +225,7 @@ function PricingWrapperNew({ firstPurchase = false }) {
           isNextPlan={isNextPlan}
         />
       </div>
+      )}
     </>
   );
 }

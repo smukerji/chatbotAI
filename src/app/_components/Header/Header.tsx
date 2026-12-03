@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useContext, useEffect, useRef, useState } from "react";
-import LuciferLogo from "../../../../public/svgs/lucifer-ai-logo.svg";
+import LuciferLogo from "../../../../public/svgs/lucifer-ai-logo-white.svg";
 import profileIcon from "../../../../public/svgs/profile-circle.svg";
 import walletIcon from "../../../../public/svgs/wallet-add.svg";
 import receiptIcon from "../../../../public/svgs/receipt-2.svg";
@@ -152,7 +152,7 @@ function Header() {
                 showInfo={false}
               />
               <span>
-                <span style={{ color: "#141416" }}>
+                <span style={{ color: "var(--tr-color-ink)" }}>
                   {userDetails?.totalMessageCount}
                 </span>
                 /
@@ -171,7 +171,7 @@ function Header() {
                 style={{
                   color:
                     `${window.location.pathname}` === "/chatbot"
-                      ? "#2E58EA"
+                      ? "var(--tr-color-primary-hover)"
                       : "",
                 }}
               >
@@ -282,7 +282,7 @@ function Header() {
                             showInfo={false}
                           />
                           <span>
-                            <span style={{ color: "#141416" }}>
+                            <span style={{ color: "var(--tr-color-ink)" }}>
                               {userDetails?.totalMessageCount}
                             </span>
                             /

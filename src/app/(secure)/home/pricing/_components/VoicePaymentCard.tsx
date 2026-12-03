@@ -15,6 +15,7 @@ import DangerIcon from "../../../../../../public/svgs/danger.svg";
 import Image from "next/image";
 import axios from "axios";
 import PaymentSucessmodal from "./PaymentSucessmodal";
+import { stripeElementOptions } from "./stripeElementStyle";
 
 function VoicePaymentCard({ amount, credits }: any) {
   const stripe = useStripe();
@@ -212,7 +213,7 @@ function VoicePaymentCard({ amount, credits }: any) {
                 <div className="card-element">
                   <label className="card-label">Card Number</label>
                   <div className="cardNumber">
-                    <CardNumberElement onChange={handleCardInputChange} />
+                    <CardNumberElement options={stripeElementOptions} onChange={handleCardInputChange} />
                   </div>
                   {cardErrors.cardNumber && (
                     <div className="card-error cvc-error">
@@ -221,7 +222,7 @@ function VoicePaymentCard({ amount, credits }: any) {
                   )}
                   <label className="card-label">Card Expiry</label>
                   <div className="cardExpiry">
-                    <CardExpiryElement onChange={handleCardInputChange} />
+                    <CardExpiryElement options={stripeElementOptions} onChange={handleCardInputChange} />
                   </div>
                   {cardErrors.expiryDate && (
                     <div className="card-error cvc-error">
@@ -230,14 +231,14 @@ function VoicePaymentCard({ amount, credits }: any) {
                   )}
                   <label className="card-label">Card CVC</label>
                   <div className="cardCvc">
-                    <CardCvcElement onChange={handleCardInputChange} />
+                    <CardCvcElement options={stripeElementOptions} onChange={handleCardInputChange} />
                   </div>
                   {cardErrors.cvc && (
                     <div className="card-error cvc-error">{cardErrors.cvc}</div>
                   )}
                 </div>
                 {/* <form onSubmit={handleSubmit}>
-              <CardElement onChange={handleCardInputChange} />
+              <CardElement options={stripeElementOptions} onChange={handleCardInputChange} />
               </form> */}
 
                 <Button

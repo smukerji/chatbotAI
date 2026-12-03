@@ -1370,7 +1370,8 @@ function Chat({
                     botSettings?.theme === "dark" ? "#353945" : "",
                   color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
                 }}
-                content={response.concat("<b> |</b>")}
+                content={response}
+                isStreaming
               />
             </div>
           )}

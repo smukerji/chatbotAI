@@ -42,6 +42,9 @@ import CustomModal from "../CustomModal/CustomModal";
 import { parsePhoneNumber } from "awesome-phonenumber";
 import CloseEmbedBotIcon from "@/assets/svg/CloseEmbedBotIcon";
 import { ResponseStream } from "@/app/_helpers/client/ResponseStream";
+import AgentTrace from "../AgenticView/AgentTrace";
+import ApprovalCard, { PendingApproval } from "../AgenticView/ApprovalCard";
+import RememberedNote from "../AgenticView/RememberedNote";
 import CloseIcon from "@/assets/svg/CloseIcon";
 import CloseBtn from "../../../../../../../public/close-circle.png";
 import BackIcon from "../../../../../../../public/source-reference/arrow-left.png";
@@ -61,6 +64,54 @@ import Icon from "@/app/_components/Icon/Icon";
 import WebSearchIcon from "@/assets/svg/WebSearchIcon";
 import Sources from "../Sources/Sources";
 import MessageContent from "@/app/_components/MessageContent/MessageContent";
+
+/** Fetches the real pending-approval doc (with its real Mongo _id) for this
+ * conversation once a message's agentMeta.pendingApprovalId comes back
+ * truthy — that value itself is just a `${chatbotId}:${threadId}` marker
+ * from callAgent(), not the doc id the decide route needs. */
+function AgentApprovalSlot({
+  chatbotId,
+  userId,
+  threadId,
+  onResolved,
+}: {
+  chatbotId: string;
+  userId: string;
+  threadId: string;
+  onResolved: (result?: { text: string; trace: any[]; pendingApprovalId?: string }) => void;
+}) {
+  const [approval, setApproval] = useState<any>(null);
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(
+      `/api/agents/pending?chatbotId=${chatbotId}&userId=${userId}&threadId=${threadId}&status=pending`
+    )
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled) {
+          setApproval(data?.items?.[0] ?? null);
+          setChecked(true);
+        }
+      })
+      .catch(() => setChecked(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [chatbotId, userId, threadId]);
+
+  if (!checked || !approval) return null;
+  return (
+    <ApprovalCard
+      approval={approval}
+      onResolved={(_id, _outcome, result) => {
+        setApproval(null);
+        onResolved(result);
+      }}
+    />
+  );
+}
 
 function ChatV2({
   chatbot,
@@ -101,6 +152,12 @@ function ChatV2({
   connectionStatePopup,
   connectionPopup,
   disconnectFromDeepgramPopup,
+
+  // When rendered as AgenticView's primary pane, the chat is meant to be the
+  // whole focus — ChatV2's own metadata sidebar defaults to collapsed
+  // instead of its normal always-open default. The existing manual toggle
+  // still works the same way once collapsed.
+  isAgenticView = false,
 }: any) {
   let tempRef: any = useRef<HTMLDivElement>();
   const router = useRouter();
@@ -168,7 +225,7 @@ function ChatV2({
   const [validNumberError, setValidNumberError] = useState("");
 
   /// state to hide / show chatbot details
-  const [showChatbotDetails, setShowChatbotDetails] = useState(true);
+  const [showChatbotDetails, setShowChatbotDetails] = useState(!isAgenticView);
 
   /// state to ensure if user has turned webSearch on or off
   const [webSearch, setWebSearch] = useState(false);
@@ -178,6 +235,12 @@ function ChatV2({
 
   /// tool call sources state
   const currentToolSources = useRef<any[]>([]);
+
+  /// deepagents harness trace/approval metadata for the in-flight reply —
+  /// mirrors currentToolSources' lifecycle (set on stream event, attached to
+  /// the message on "completed"). Only ever populated when
+  /// DEEPAGENTS_WIDGET_ENABLED is on server-side; stays empty otherwise.
+  const currentAgentMeta = useRef<{ trace: any[]; pendingApprovalId: string | null } | null>(null);
 
   /// Responses API: tracks the last response ID for conversation chaining
   const previousResponseId = useRef<string | null>(null);
@@ -529,6 +592,10 @@ function ChatV2({
     stream.on("textCreated", handleTextCreated);
     stream.on("textDelta", handleTextDelta);
 
+    stream.on("agentMeta", (meta) => {
+      currentAgentMeta.current = meta;
+    });
+
     stream.on("requiresAction", ({ responseId, toolCalls }) => {
       // Keep loading spinner visible while tools execute and response comes back
       handleRequiresAction(responseId, toolCalls);
@@ -574,6 +641,24 @@ function ChatV2({
           return prevTime;
         });
       }
+
+      // Attach deepagents trace/approval metadata to the last assistant
+      // message, same pattern as sources above. No-op entirely on the
+      // legacy OpenAI path since agentMeta is never emitted there.
+      if (currentAgentMeta.current) {
+        const agentMetaToAdd = currentAgentMeta.current;
+        setMessages((prevMessages: any) => {
+          const updatedMessages = [...prevMessages];
+          for (let i = updatedMessages.length - 1; i >= 0; i--) {
+            if (updatedMessages[i].role === "assistant") {
+              updatedMessages[i] = { ...updatedMessages[i], agentMeta: agentMetaToAdd };
+              break;
+            }
+          }
+          return updatedMessages;
+        });
+        currentAgentMeta.current = null;
+      }
     });
 
     stream.on("error", ({ message: errMsg }) => {
@@ -590,6 +675,7 @@ function ChatV2({
 
     const userID = !isPopUp ? cookies.userId : userId;
     const toolSources: any[] = [];
+    const collectedImageUrls: string[] = [];
 
     const toolCallOutputs = await Promise.all(
       toolCalls.map(async (toolCall: any) => {
@@ -620,6 +706,14 @@ function ChatV2({
             }
             if (typeof item.score !== "undefined") {
               sourceName += ` (score: ${item.score.toFixed ? item.score.toFixed(3) : item.score})`;
+            }
+            const imgFromMeta = String(item.image_path || "").trim();
+            const imgFromHtml = String(item.content || "").match(
+              /<img\s+src=([^\s>]+)/i
+            );
+            const imgUrl = imgFromMeta || (imgFromHtml?.[1] || "").replace(/["']/g, "");
+            if (imgUrl && /^https?:\/\//i.test(imgUrl)) {
+              collectedImageUrls.push(imgUrl);
             }
             toolSources.push({
               source: sourceName,
@@ -660,10 +754,14 @@ function ChatV2({
     );
 
     currentToolSources.current = toolSources;
-    submitActionResult(responseId, toolCallOutputs);
+    submitActionResult(responseId, toolCallOutputs, collectedImageUrls);
   };
 
-  const submitActionResult = async (responseId: string, toolCallOutputs: any) => {
+  const submitActionResult = async (
+    responseId: string,
+    toolCallOutputs: any,
+    imageUrls: string[] = []
+  ) => {
     const res: any = await fetch(
       `/api/assistants/threads/${threadID}/actions`,
       {
@@ -673,6 +771,7 @@ function ChatV2({
           assistantId: chatbot?.id,
           previousResponseId: responseId,
           toolCallOutputs,
+          imageUrls,
         }),
       }
     );
@@ -693,6 +792,29 @@ function ChatV2({
     if (delta.annotations != null) {
       annotateLastMessage(delta.annotations);
     }
+  };
+
+  /// After an approval/rejection resolves, resumeAgent's real reply (the
+  /// actual outcome text + updated trace) was being thrown away entirely —
+  /// the card just vanished and the stale pre-approval bubble was left
+  /// looking like the final answer. Append the real reply as its own
+  /// message, with its own trace/approval metadata, same as a normal turn.
+  const handleApprovalResolved = (result?: { text: string; trace: any[]; pendingApprovalId?: string }) => {
+    if (!result?.text) return;
+    appendMessage("assistant", result.text);
+    setMessages((prevMessages: any) => {
+      const updatedMessages = [...prevMessages];
+      for (let i = updatedMessages.length - 1; i >= 0; i--) {
+        if (updatedMessages[i].role === "assistant") {
+          updatedMessages[i] = {
+            ...updatedMessages[i],
+            agentMeta: { trace: result.trace ?? [], pendingApprovalId: result.pendingApprovalId ?? null },
+          };
+          break;
+        }
+      }
+      return updatedMessages;
+    });
   };
 
   /// append the message
@@ -1477,6 +1599,33 @@ function ChatV2({
                             : "relative",
                       }}
                     >
+                      {message.agentMeta?.trace?.length > 0 && (
+                        <>
+                          <AgentTrace
+                            trace={message.agentMeta.trace}
+                            pendingApprovalId={message.agentMeta.pendingApprovalId}
+                          />
+                          {message.agentMeta.pendingApprovalId && (
+                            <AgentApprovalSlot
+                              chatbotId={chatbot.id}
+                              userId={!isPopUp ? cookies.userId : userId}
+                              threadId={threadID}
+                              onResolved={handleApprovalResolved}
+                            />
+                          )}
+                          {message.agentMeta.trace.find(
+                            (t: any) => t.subagent === "lead-agent"
+                          ) && (
+                            <RememberedNote
+                              fact={
+                                message.agentMeta.trace.find(
+                                  (t: any) => t.subagent === "lead-agent"
+                                )?.task || "new contact details"
+                              }
+                            />
+                          )}
+                        </>
+                      )}
                       <MessageContent
                         className="assistant-message"
                         style={{
@@ -1541,10 +1690,9 @@ function ChatV2({
                 );
               else
                 return (
-                  <div className="user-message-container">
+                  <div className="user-message-container" key={index}>
                     <div
                       className="user-message"
-                      key={index}
                       style={{
                         backgroundColor: botSettings?.userMessageColor
                           ? botSettings?.userMessageColor
@@ -1786,9 +1934,8 @@ function ChatV2({
                       botSettings?.theme === "dark" ? "#353945" : "",
                     color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
                   }}
-                  /// the typing cursor stays HTML - markdown-to-jsx parses inline
-                  /// HTML, so it renders the same as before
-                  content={response.concat("<b> |</b>")}
+                  content={response}
+                  isStreaming
                 />
               </div>
             )}

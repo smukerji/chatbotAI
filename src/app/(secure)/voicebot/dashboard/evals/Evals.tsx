@@ -721,18 +721,23 @@ useEffect(() => {
                         width: 64,
                         height: 64,
                         borderRadius: "50%",
-                        background: "#f5f7ff",
+                        background: "rgba(92, 141, 255, 0.14)",
+                        border: "1px solid var(--tr-color-border)",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
                         marginBottom: 8,
+                        color: "var(--tr-color-primary-hover)",
+                        fontSize: 26,
                       }}
-                    ></div>
+                    >
+                      ✓
+                    </div>
                     <p
                       style={{
                         fontSize: 16,
                         fontWeight: 500,
-                        color: "#1f2933",
+                        color: "var(--tr-color-heading)",
                         margin: 0,
                       }}
                     >
@@ -741,7 +746,7 @@ useEffect(() => {
                     <p
                       style={{
                         fontSize: 14,
-                        color: "#6b7280",
+                        color: "var(--tr-color-muted)",
                         margin: 0,
                         maxWidth: 360,
                       }}
@@ -1159,15 +1164,15 @@ useEffect(() => {
                   style={{
                     marginTop: "6px",
                     padding: "8px 12px",
-                    backgroundColor: "#fff1f0",
-                    borderLeft: "3px solid #f00000",
+                    backgroundColor: "rgba(248, 113, 113, 0.12)",
+                    borderLeft: "3px solid var(--tr-color-danger)",
                     borderRadius: "4px",
                     fontSize: "13px",
-                    color: "#262626",
+                    color: "var(--tr-color-ink)",
                     lineHeight: "1.5",
                   }}
                 >
-                  <strong style={{ color: "#f00000" }}>Reason:</strong>{" "}
+                  <strong style={{ color: "var(--tr-color-danger)" }}>Reason:</strong>{" "}
                   {judgeResult?.failureReason || evalResult?.reason}
                 </div>
               )}

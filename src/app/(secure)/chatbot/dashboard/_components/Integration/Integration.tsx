@@ -217,7 +217,7 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
         style={{ zIndex: isPlanNotification ? -1 : 0 }}
       >
         <div className="name">
-          <Image src={whatsAppIcon} alt="whatsapp-icon" />
+          <Image src={whatsAppIcon} alt="whatsapp-icon" loading="eager" />
           <span>Add to Whatsapp</span>
           {whatsappConnectbtn && (
             <Image
@@ -230,7 +230,9 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
         </div>
         <>
           {loader ? (
-            <Spin style={{ opacity: isPlanNotification ? 0 : 1 }} />
+            <div className="integration-loading" style={{ opacity: isPlanNotification ? 0 : 1 }}>
+              <Spin size="small" /> <span>Checking…</span>
+            </div>
           ) : (
             <>
               {isWhatappVerified ? (
@@ -276,7 +278,7 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
         style={{ zIndex: isPlanNotification ? -1 : 0 }}
       >
         <div className="name">
-          <Image src={whatsAppIcon} alt="whatsapp-qr-icon" />
+          <Image src={whatsAppIcon} alt="whatsapp-qr-icon" loading="eager" />
           <span>WhatsApp (QR / Personal)</span>
           {isWhatsAppQRConnected && (
             <Image
@@ -289,7 +291,9 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
         </div>
         <>
           {whatsAppQRLoader ? (
-            <Spin style={{ opacity: isPlanNotification ? 0 : 1 }} />
+            <div className="integration-loading" style={{ opacity: isPlanNotification ? 0 : 1 }}>
+              <Spin size="small" /> <span>Checking…</span>
+            </div>
           ) : (
             <>
               {isWhatsAppQRConnected ? (
@@ -321,6 +325,7 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
             className="telegram-img"
             src={telegramIcon}
             alt="telegram-icon"
+            loading="eager"
           />
           <span>Add to Telegram</span>
           {isTelegramEdit && (
@@ -336,7 +341,9 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
         </div>
         <div className="telegram-action">
           {telegramLoader ? (
-            <Spin style={{ opacity: isPlanNotification ? 0 : 1 }} />
+            <div className="integration-loading" style={{ opacity: isPlanNotification ? 0 : 1 }}>
+              <Spin size="small" /> <span>Checking…</span>
+            </div>
           ) : (
             <>
               {isTelegramVerified ? (
@@ -385,7 +392,7 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
         style={{ zIndex: isPlanNotification ? -1 : 0 }}
       >
         <div className="name">
-          <Image src={slackIcon} alt="slack-icon" height={35} width={35} />
+          <Image src={slackIcon} alt="slack-icon" height={35} width={35} loading="eager" />
           <span>Add to Slack</span>
           {isSlackConnected && (
             <Image

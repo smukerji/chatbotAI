@@ -997,7 +997,6 @@ function Transcriber() {
 
 
   const providerChangeHandler = (value:any,options:any)=>{
- debugger;
     setSelectedProvider(options.label);
     setProviderValidationMessage(""); // Clear validation message on valid selection
     voiceBotContextData.updateState("transcriber.provider", options.label);
@@ -1355,7 +1354,6 @@ function Transcriber() {
     setSelectedLanguage(undefined);
     voiceBotContextData.updateState("transcriber.language", "");
 
-    debugger
     //if user select nova2 model
     const exist = nova2Model.some((element) => element == option.label);
     if(exist){
@@ -1527,7 +1525,7 @@ function Transcriber() {
   return (
     <div className="transcribe-container">
       <div className="left-column">
-        <h4 className="provider">Provider <span style={{ fontWeight: 'bold', color: providerValidationMessage ? 'red' : 'black' }}>*</span></h4>
+        <h4 className="provider">Provider <span style={{ fontWeight: 'bold', color: providerValidationMessage ? 'var(--tr-color-danger)' : 'var(--tr-color-muted)' }}>*</span></h4>
         <Select
           className={providerValidationMessage ? "select-field error-provider" : "select-field"}
           placeholder="Select the provider"
@@ -1538,7 +1536,7 @@ function Transcriber() {
         />
         {providerValidationMessage && <p className="invalidation-message">{providerValidationMessage}</p>}
 
-        <h4 className="provider model">Model <span style={{ fontWeight: 'bold', color: modelValidationMessage ? 'red' : 'black' }}>*</span></h4>
+        <h4 className="provider model">Model <span style={{ fontWeight: 'bold', color: modelValidationMessage ? 'var(--tr-color-danger)' : 'var(--tr-color-muted)' }}>*</span></h4>
         <Select
           className={modelValidationMessage ? "select-field error-model" : "select-field"}
           placeholder="Select the model"
@@ -1555,7 +1553,7 @@ function Transcriber() {
 
       </div>
       <div className="right-column">
-        <h4 className="provider language">Language <span style={{ fontWeight: 'bold', color: languageValidationMessage ? 'red' : 'black' }}>*</span></h4>
+        <h4 className="provider language">Language <span style={{ fontWeight: 'bold', color: languageValidationMessage ? 'var(--tr-color-danger)' : 'var(--tr-color-muted)' }}>*</span></h4>
         <Select
           className={languageValidationMessage ? "select-field error-language" : "select-field"}
           placeholder="Select the Language"

@@ -23,13 +23,11 @@ import Image from "next/image";
 import tick from "../../../../../public/svgs/tick-circle-fill.svg";
 import arrowIcon from "../../../../../public/svgs/Feather Icon.svg";
 import { CreateBotContext } from "../../../_helpers/client/Context/CreateBotContext";
-import History from "./_components/History/History";
 import EmbedSite from "./_components/EmbedSite/EmbedSite";
 import Integration from "./_components/Integration/Integration";
 import { ChatbotSettingContext } from "../../../_helpers/client/Context/ChatbotSettingContext";
 import { JWT_EXPIRED } from "../../../_helpers/errorConstants";
 import axios from "axios";
-import Leads from "./_components/Leads/Leads";
 import {
   CaretDownOutlined,
   CaretUpOutlined,
@@ -39,7 +37,11 @@ import ChatV2 from "./_components/Chat-v2/ChatV2";
 import { functionCallHandler } from "@/app/_helpers/client/functionCallHandler";
 import { useRouter } from "next/navigation";
 import Sources from "./_components/Sources/Sources";
-import Bookings from "./_components/Bookings/Bookings";
+import AgenticView from "./_components/AgenticView/AgenticView";
+import AgenticLeadsPanel from "./_components/AgenticView/AgenticLeadsPanel";
+import AgenticBookingsPanel from "./_components/AgenticView/AgenticBookingsPanel";
+import AgenticHistoryPanel from "./_components/AgenticView/AgenticHistoryPanel";
+import TrLoader from "@/app/_components/TrLoader";
 
 function Dashboard() {
   const { status } = useSession();
@@ -61,6 +63,11 @@ function Dashboard() {
   const chatbot = JSON.parse(decodeURIComponent(params.get("chatbot")));
 
   const editChatbotSource = params.get("editChatbotSource") ?? "chatbot";
+
+  // The dark "agentic" shell is now the ONLY dashboard layout — no more
+  // `?agentic=1` opt-in flag. See the approved UnifiedDashboard mockup.
+  const isAgenticView = true;
+  const [agenticPanelKey, setAgenticPanelKey] = useState<string | null>(null);
 
   const [cookies, setCookies] = useCookies(["userId"]);
 
@@ -444,229 +451,138 @@ function Dashboard() {
 
   if (status === "authenticated" || cookies?.userId) {
     return (
-      <div className="edit-chatbot-container">
+      <div className="edit-chatbot-container a-dash-page">
         {/*------------------------------------------top-section----------------------------------------------*/}
-        <div className="top">
-          {/*------------------------------------------header----------------------------------------------*/}
-          <div className="sources-header">
-            <div className="title">
-              <div>
-                <Image
-                  src={arrowIcon}
-                  alt="arrow-icon"
-                  style={{ transform: "rotate(180deg)", cursor: "pointer" }}
-                  onClick={() => {
-                    botContext?.resetCreateBotInfo();
-                    chatbotSettingContext?.resetChatbotSettings();
-                    // window.history.back();
-                    router.push(`/chatbot`);
-                  }}
-                />
-                {/* <h1>{chatbot?.name}</h1> */}
-                <h1>{botDetails?.chatbotName}</h1>
-              </div>
+        {/* AgenticView is now the ONLY dashboard layout — it renders its own
+            bot name/subtitle in its topbar, so the old legacy title+nav row
+            (back-arrow, chatbot name, tab list) and the old flag-gated
+            branch below it have been removed. */}
 
-              {/*------------------------------------------options-container----------------------------------------------*/}
-              {window.innerWidth < 767 ? (
-                <Dropdown
-                  menu={{ items: dropdownMenuItems, onClick }}
-                  placement="bottom"
-                  trigger={["click"]}
-                  onVisibleChange={(visible) => setIsOpen(visible)}
-                >
-                  <button className="options-container-dropdwon">
-                    {selectedValue}
-                    {isOpen ? <CaretUpOutlined /> : <CaretDownOutlined />}
-                  </button>
-                </Dropdown>
-              ) : (
-                <>
-                  <ul className="options-container">
-                    <li
-                      className={`${editChatbot === "chatbot" ? "active" : ""}`}
-                      value={"chatbot"}
-                      onClick={() =>
-                        botContext?.handleChange("editChatbot")("chatbot")
-                      }
-                    >
-                      <h3 className="option">chatbot</h3>
-                    </li>
-                    <li
-                      className={`${
-                        editChatbot === "settings" ? "active" : ""
-                      }`}
-                      value={"settings"}
-                      onClick={() =>
-                        botContext?.handleChange("editChatbot")("settings")
-                      }
-                    >
-                      <h3 className="option">settings</h3>
-                    </li>
-                    <li
-                      className={`${editChatbot === "sources" ? "active" : ""}`}
-                      value={"sources"}
-                      onClick={() => {
-                        // fetchData();
-                        botContext?.handleChange("editChatbot")("sources");
-                      }}
-                    >
-                      <h3 className="option">data sources</h3>
-                    </li>
-                    <li
-                      className={`${
-                        editChatbot === "integrations" ? "active" : ""
-                      }`}
-                      value={"integrations"}
-                      onClick={() =>
-                        botContext?.handleChange("editChatbot")("integrations")
-                      }
-                    >
-                      <h3 className="option">Integrations</h3>
-                    </li>
-                    <li
-                      className={`${
-                        editChatbot === "embedSite" ? "active" : ""
-                      }`}
-                      value={"embedSite"}
-                      onClick={() =>
-                        botContext?.handleChange("editChatbot")("embedSite")
-                      }
-                    >
-                      <h3 className="option">Embed on site</h3>
-                    </li>
-
-                    <li
-                      className={`${editChatbot === "history" ? "active" : ""}`}
-                      value={"history"}
-                      onClick={() =>
-                        botContext?.handleChange("editChatbot")("history")
-                      }
-                    >
-                      <h3 className="option">Conversation History</h3>
-                    </li>
-
-                    <li
-                      className={`${editChatbot === "leads" ? "active" : ""}`}
-                      value={"leads"}
-                      onClick={() =>
-                        botContext?.handleChange("editChatbot")("leads")
-                      }
-                    >
-                      <h3 className="option">Leads</h3>
-                    </li>
-                    <li
-                      className={`${editChatbot === "bookings" ? "active" : ""}`}
-                      value={"bookings"}
-                      onClick={() =>
-                        botContext?.handleChange("editChatbot")("bookings")
-                      }
-                    >
-                      <h3 className="option">Bookings</h3>
-                    </li>
-                  </ul>
-                </>
-              )}
-            </div>
+        <div className="bottom" style={{ flex: "1 1 auto", minHeight: 0, display: "flex" }}>
+            <AgenticView
+              botName={botDetails?.chatbotName || chatbot?.name || "Assistant"}
+              botSub={`${chatbot?.botType === "bot-v2" ? "Web widget" : "Chat"} · ${
+                chatbotSettings?.model || "gpt-4o"
+              }`}
+              chatbotId={chatbot.id}
+              userId={cookies.userId}
+              primaryLoading={loading}
+              activeKey={agenticPanelKey}
+              onActiveKeyChange={setAgenticPanelKey}
+              primary={
+                chatbot?.botType == "bot-v2" ? (
+                  <ChatV2
+                    chatbot={chatbot}
+                    messages={messages}
+                    setMessages={setMessages}
+                    messagesTime={messagesTime}
+                    setMessagesTime={setMessagesTime}
+                    threadID={threadId}
+                    sessionStartDate={sessionStartDate}
+                    setThreadId={createThread}
+                    setSessionStartDate={setSessionStartDate}
+                    isPlanNotification={isPlanNotification}
+                    setIsPlanNotification={setIsPlanNotification}
+                    functionCallHandler={functionCallHandler}
+                    isAgenticView
+                  />
+                ) : (
+                  <Chat
+                    chatbot={chatbot}
+                    messages={messages}
+                    setMessages={setMessages}
+                    messagesTime={messagesTime}
+                    setMessagesTime={setMessagesTime}
+                    sessionID={sessionID}
+                    sessionStartDate={sessionStartDate}
+                    setSessionID={setSessionID}
+                    setSessionStartDate={setSessionStartDate}
+                    isPlanNotification={isPlanNotification}
+                    setIsPlanNotification={setIsPlanNotification}
+                  />
+                )
+              }
+              panels={[
+                {
+                  key: "leads",
+                  label: "Leads",
+                  description: "Contacts gathered from this conversation",
+                  content: <AgenticLeadsPanel chatbotId={chatbot.id} />,
+                },
+                {
+                  key: "bookings",
+                  label: "Bookings",
+                  description: "Appointments, including ones held for approval",
+                  content: <AgenticBookingsPanel chatbotId={chatbot.id} />,
+                },
+                {
+                  key: "history",
+                  label: "History",
+                  description: "Past conversations, web widget and WhatsApp QR",
+                  content: <AgenticHistoryPanel chatbotId={chatbot.id} />,
+                },
+                {
+                  key: "embedSite",
+                  label: "Embed",
+                  description: "Add this assistant to your website",
+                  content: !loading && (
+                    <EmbedSite
+                      chatbotId={chatbot.id}
+                      isPlanNotification={isPlanNotification}
+                      setIsPlanNotification={setIsPlanNotification}
+                    />
+                  ),
+                },
+                {
+                  key: "sources",
+                  label: "Sources",
+                  description: "What this assistant is trained on",
+                  content: !loading && (
+                    <Home
+                      updateChatbot="true"
+                      qaData={qaData}
+                      textData={textData}
+                      fileData={fileData}
+                      crawlingData={crawlData}
+                      chatbotId={chatbot.id}
+                      chatbotName={chatbot.name}
+                      isPlanNotification={false}
+                      setIsPlanNotification={() => {}}
+                      botType={chatbot.botType}
+                      assistantType={chatbot.assistantType}
+                    />
+                  ),
+                },
+                {
+                  key: "integrations",
+                  label: "Integrations",
+                  description: "Channels this assistant replies on",
+                  content: !loading && (
+                    <Integration isPlanNotification={false} setIsPlanNotification={() => {}} />
+                  ),
+                },
+                {
+                  key: "settings",
+                  label: "Settings",
+                  content: (
+                    <Settings
+                      chatbotId={chatbot.id}
+                      chatbotName={botDetails?.chatbotName}
+                      assistantType={chatbot.assistantType}
+                      isPlanNotification={false}
+                      setIsPlanNotification={() => {}}
+                    />
+                  ),
+                },
+              ]}
+            />
           </div>
-        </div>
-
-        <div className="bottom">
-          {/*------------------------------------------chatbot-component----------------------------------------------*/}
-          {editChatbot == "chatbot" && (
-            <>
-              {chatbot?.botType == "bot-v2" ? (
-                <ChatV2
-                  chatbot={chatbot}
-                  messages={messages}
-                  setMessages={setMessages}
-                  messagesTime={messagesTime}
-                  setMessagesTime={setMessagesTime}
-                  threadID={threadId}
-                  sessionStartDate={sessionStartDate}
-                  setThreadId={createThread}
-                  setSessionStartDate={setSessionStartDate}
-                  isPlanNotification={isPlanNotification}
-                  setIsPlanNotification={setIsPlanNotification}
-                  functionCallHandler={functionCallHandler}
-                />
-              ) : (
-                <Chat
-                  chatbot={chatbot}
-                  messages={messages}
-                  setMessages={setMessages}
-                  messagesTime={messagesTime}
-                  setMessagesTime={setMessagesTime}
-                  sessionID={sessionID}
-                  sessionStartDate={sessionStartDate}
-                  setSessionID={setSessionID}
-                  setSessionStartDate={setSessionStartDate}
-                  isPlanNotification={isPlanNotification}
-                  setIsPlanNotification={setIsPlanNotification}
-                />
-              )}
-            </>
-          )}
-          {/*------------------------------------------settings-component----------------------------------------------*/}
-          {editChatbot == "settings" && (
-            <Settings
-              chatbotId={chatbot.id}
-              chatbotName={botDetails?.chatbotName}
-              assistantType={chatbot.assistantType}
-              isPlanNotification={isPlanNotification}
-              setIsPlanNotification={setIsPlanNotification}
-            />
-          )}
-
-          {/*------------------------------------------sources-component----------------------------------------------*/}
-          {editChatbot == "sources" && !loading && (
-            <Home
-              updateChatbot="true"
-              qaData={qaData}
-              textData={textData}
-              fileData={fileData}
-              crawlingData={crawlData}
-              chatbotId={chatbot.id}
-              chatbotName={chatbot.name}
-              isPlanNotification={isPlanNotification}
-              setIsPlanNotification={setIsPlanNotification}
-              botType={chatbot.botType}
-              assistantType={chatbot.assistantType}
-            />
-          )}
-
-          {/*------------------------------------------integrations-component----------------------------------------------*/}
-          {editChatbot == "integrations" && !loading && (
-            <Integration
-              isPlanNotification={isPlanNotification}
-              setIsPlanNotification={setIsPlanNotification}
-            />
-          )}
-
-          {/*------------------------------------------embed-on-site-component----------------------------------------------*/}
-          {editChatbot == "embedSite" && !loading && (
-            <EmbedSite
-              chatbotId={chatbot.id}
-              isPlanNotification={isPlanNotification}
-              setIsPlanNotification={setIsPlanNotification}
-            />
-          )}
-
-          {/*------------------------------------------history-component----------------------------------------------*/}
-          {editChatbot == "history" && <History chatbotId={chatbot.id} />}
-
-          {/*------------------------------------------leads-component----------------------------------------------*/}
-          {editChatbot == "leads" && <Leads chatbotId={chatbot.id} />}
-
-          {/*------------------------------------------bookings-component----------------------------------------------*/}
-          {editChatbot == "bookings" && (
-            <Bookings chatbotId={chatbot.id} />
-          )}
-        </div>
       </div>
     );
   } else if (status === "unauthenticated") {
     redirect("/account/login");
   }
+  return <TrLoader label="Loading dashboard…" fullHeight />;
 }
 
 export default dynamic((): any => Promise.resolve(Dashboard), { ssr: false });

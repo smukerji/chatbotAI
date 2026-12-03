@@ -11,7 +11,7 @@
         align-items: center;
 
         h1 {
-          color: #000;
+          color: var(--tr-color-heading);
           font-size: 30px;
           font-style: normal;
           font-weight: 600;
@@ -22,7 +22,7 @@
       p {
         margin-top: 11px;
         padding-left: 45px;
-        color: #777e90;
+        color: var(--tr-color-muted);
         text-align: left;
         font-size: 20px;
         font-style: normal;
@@ -44,7 +44,7 @@
           h3 {
             font-size: 16px;
             font-style: normal;
-            color: #777e90;
+            color: var(--tr-color-muted);
             font-weight: 500;
             line-height: 24px; /* 150% */
           }
@@ -56,19 +56,19 @@
             svg {
               stroke-width: 0.1;
               path {
-                fill: #777e90;
+                fill: var(--tr-color-muted);
               }
             }
           }
 
           &.active {
             h3 {
-              color: #2e58ea;
+              color: var(--tr-color-primary-hover);
             }
             .icon {
               svg {
                 path {
-                  fill: #2e58ea;
+                  fill: var(--tr-color-primary-hover);
                 }
               }
             }
@@ -80,7 +80,7 @@
 
   hr {
     border-color: transparent;
-    background: #e6e8ec;
+    background: var(--tr-color-border);
   }
   /*------------------------------------------bottom-section----------------------------------------------*/
   .bottom {
@@ -99,13 +99,13 @@
         align-items: flex-start;
         gap: 19px;
         border-radius: 16px;
-        background: #f4f5f6;
+        background: var(--tr-color-surface-alt);
 
         /*-----------------------------------------items-character-count----------------------------------------------*/
         .items-character-count-container {
           p {
             text-align: left;
-            color: #777e90;
+            color: var(--tr-color-muted);
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -113,7 +113,7 @@
           }
         }
         hr {
-          background: #b1b5c3;
+          background: var(--tr-color-border-strong);
           width: 100%;
           border-color: transparent;
         }
@@ -121,7 +121,7 @@
         .total-count-container {
           text-align: left;
           p {
-            color: #000;
+            color: var(--tr-color-ink);
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -131,14 +131,14 @@
 
           span {
             margin-top: 8px;
-            color: #000;
+            color: var(--tr-color-heading);
             font-size: 24px;
             font-style: normal;
             font-weight: 600;
             display: flex;
             flex-direction: column;
             &:first-child {
-              color: #777e90;
+              color: var(--tr-color-muted);
               font-size: 16px;
               font-weight: 500;
               line-height: 24px; /* 150% */
@@ -198,9 +198,9 @@
         align-items: center;
         gap: 10px;
         border-radius: 12px;
-        background: #2e58ea;
+        background: var(--tr-color-primary);
 
-        color: #fcfcfd;
+        color: #fff;
         text-align: center;
         font-size: 16px;
         font-style: normal;
@@ -211,8 +211,9 @@
         cursor: pointer;
 
         &:disabled {
-          background: #b1b5c3;
+          background: var(--tr-color-surface-alt);
           cursor: not-allowed;
+          color: var(--tr-color-muted-soft);
         }
       }
     }

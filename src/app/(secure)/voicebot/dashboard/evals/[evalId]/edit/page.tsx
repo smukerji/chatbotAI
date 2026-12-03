@@ -285,16 +285,17 @@ else if (judgePlan.type === "llm-as-a-judge" || judgePlan.type === "ai") {
           gap: "16px"
         }}
       >
-        <p style={{ fontSize: "16px", color: "#ff4d4f" }}>
+        <p style={{ fontSize: "16px", color: "var(--tr-color-danger)" }}>
           Error: {error}
         </p>
-        <button 
+        <button
           onClick={fetchEvalData}
           style={{
             padding: "8px 16px",
-            borderRadius: "4px",
-            border: "1px solid #d9d9d9",
-            background: "#fff",
+            borderRadius: "8px",
+            border: "1px solid var(--tr-color-border-strong)",
+            background: "var(--tr-color-surface)",
+            color: "var(--tr-color-ink)",
             cursor: "pointer"
           }}
         >

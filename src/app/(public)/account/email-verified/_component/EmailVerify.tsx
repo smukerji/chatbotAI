@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import luciferIcon from "../../../../../../public/svgs/lucifer-ai-logo.svg";
+import luciferIcon from "../../../../../../public/svgs/lucifer-ai-logo-white.svg";
 import { useUserService } from "../../../../_services/useUserService";
 import "../emailVerified.scss";
 import { signIn, useSession } from "next-auth/react";
@@ -16,7 +16,7 @@ function EmailVerified() {
   const [loading, setLoading] = useState(false);
   const antIcon = (
     <LoadingOutlined
-      style={{ fontSize: 24, color: "black", margin: "10px 0" }}
+      style={{ fontSize: 24, color: "var(--tr-color-primary-hover)", margin: "10px 0" }}
       spin
     />
   );
@@ -31,9 +31,9 @@ function EmailVerified() {
   const handleOk = async () => {
     const searchParams = new URLSearchParams(location.search);
     const jwtToken: any = searchParams.get("jwt");
-    const decodedToken: any = jwt.decode(jwtToken);
-    console.log(decodedToken.email);
-    const email: string = decodedToken.email;
+    const decodedToken: any = jwtToken ? jwt.decode(jwtToken) : null;
+    const email: string | undefined = decodedToken?.email;
+    if (!email) return;
 
     await userService.verify(email).then((data: any) => {
       if (data) {

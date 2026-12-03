@@ -1125,9 +1125,9 @@ export default function CreateEvaluationForm({
                               readOnly
                               disabled={loadingSystemPrompt}
                               style={{
-                                backgroundColor: "#f5f5f5",
+                                backgroundColor: "var(--tr-color-surface-alt)",
                                 cursor: "not-allowed",
-                                color: "#262626",
+                                color: "var(--tr-color-ink)",
                                 resize: "vertical",
                               }}
                             />
@@ -2202,15 +2202,15 @@ export default function CreateEvaluationForm({
                                           style={{
                                             marginTop: "6px",
                                             padding: "8px 12px",
-                                            backgroundColor: "#fff1f0",
-                                            borderLeft: "3px solid #f00000",
+                                            backgroundColor: "rgba(248, 113, 113, 0.12)",
+                                            borderLeft: "3px solid var(--tr-color-danger)",
                                             borderRadius: "4px",
                                             fontSize: "12px",
-                                            color: "#262626",
+                                            color: "var(--tr-color-ink)",
                                             lineHeight: "1.5",
                                           }}
                                         >
-                                          <strong style={{ color: "#f00000" }}>
+                                          <strong style={{ color: "var(--tr-color-danger)" }}>
                                             Reason:
                                           </strong>{" "}
                                           {message.judge.failureReason}

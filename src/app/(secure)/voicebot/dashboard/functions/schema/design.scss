@@ -1,7 +1,7 @@
-.schema-container {
+﻿.schema-container {
   border-radius: 16px;
-  border: 1px solid #E6E8EC;
-  background: #FCFCFD;
+  border: 1px solid var(--tr-color-border);
+  background: var(--tr-color-surface);
   display: flex;
   padding: 24px;
   flex-direction: column;
@@ -12,7 +12,7 @@
    
     width: 100%;
     .lable-text {
-      color: #353945;
+      color: var(--tr-color-ink);
       font-size: 16px;
       font-style: normal;
       font-weight: 500;
@@ -22,10 +22,20 @@
     .max-token-input {
       margin-top: 0.5rem;
       border-radius: 12px;
-      border: 1px solid #E6E8EC;
-      background: #FFF;
+      border: 1px solid var(--tr-color-border);
+      background: var(--tr-color-surface-alt);
       display: flex;
       padding: 12px 16px;
+      color: var(--tr-color-ink);
+
+      input {
+        color: var(--tr-color-ink);
+        background: transparent;
+
+        &::placeholder {
+          color: var(--tr-color-muted-soft);
+        }
+      }
     }
   }
 
@@ -40,7 +50,7 @@
         
     
         input {
-          color: #23262F;
+          color: var(--tr-color-ink);
     
           font-size: 16px;
           font-style: normal;
@@ -50,7 +60,7 @@
         }
     
         .ant-select-selection-placeholder {
-          // color: #23262F;
+          // color: var(--tr-color-ink);
     
           font-size: 16px;
           font-style: normal;
@@ -59,7 +69,7 @@
         }
     
         .ant-select-selection-search-input {
-          color: #23262F;
+          color: var(--tr-color-ink);
     
           font-size: 16px;
           font-style: normal;
@@ -68,7 +78,7 @@
         }
     
         .ant-select-selection-item {
-          color: #23262F;
+          color: var(--tr-color-ink);
     
           font-size: 16px;
           font-style: normal;
@@ -80,12 +90,12 @@
       display: flex;
       gap: 20px;
       .delete{
-           color: #F00000;
+           color: var(--tr-color-danger);
           height: 32px;;
       
         text-align: center;
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -93,10 +103,10 @@
         border: none;
       }
       .save{
-        color:  #2E58EA;
+        color:  var(--tr-color-primary);
           text-align: center;
           /* Subtitle/Medium */
-          font-family: "General Sans";
+          font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;

@@ -101,7 +101,6 @@ function IndividualPlanBox({
             <div className="plan-item">
               <Image src={tickCircle} alt="no-svg" />
               <span className="plan-text plan-text-small">
-                30 days conversation history
                 {`${
                   isYearlyPlan
                     ? "Included 1 year conversation history"

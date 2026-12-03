@@ -7,8 +7,15 @@ import { encodeChat, encode, decode, isWithinTokenLimit } from "gpt-tokenizer";
 import moment from "moment";
 import OpenAI from "openai";
 import { functionCallHandler } from "@/app/_helpers/client/functionCallHandler";
+import { callAgent } from "@/agents";
 
 export const maxDuration = 300;
+
+// Off by default — existing behavior (legacy Assistants API thread/run polling,
+// or the Chat Completion + Pinecone-stuffed-prompt fallback) is unchanged
+// unless explicitly enabled. This is the official Meta Cloud API WhatsApp
+// channel — a separate integration from whatsapp-server.js's Baileys/QR flow.
+const DEEPAGENTS_WEBHOOK_ENABLED = process.env.DEEPAGENTS_WEBHOOK_ENABLED === "true";
 
 interface WhatsAppChatHistoryType {
   _id?: ObjectId;
@@ -1269,7 +1276,9 @@ async function whatsAppOperation(res: any) {
 
       // Only call Pinecone for Chat Completion API (bot-v1)
       // Assistant API (bot-v2) will handle context through file uploads or instructions
-      if (!useAssistantAPI) {
+      // The deepagents harness does its own knowledge-base search (knowledge-agent),
+      // so this prompt-stuffing step is skipped for it too.
+      if (!useAssistantAPI && !DEEPAGENTS_WEBHOOK_ENABLED) {
         logWithTimestamp("Calling Pinecone API for context", {
           chatbotId: whatsAppDetailsResult.chatbotId,
           userId: userID,
@@ -1312,7 +1321,46 @@ async function whatsAppOperation(res: any) {
         total_tokens: 0,
       };
 
-      if (useAssistantAPI) {
+      if (DEEPAGENTS_WEBHOOK_ENABLED) {
+        logWithTimestamp("Using deepagents harness for response generation");
+
+        const agentResult = await callAgent({
+          chatbotId: whatsAppDetailsResult.chatbotId,
+          userId: userID,
+          threadId: phoneKey,
+          userQuery: questionFromWhatsapp,
+          model: userChatBotModel.model,
+          baseInstruction: userChatBotModel?.instruction ?? "",
+          channel: "whatsapp",
+        });
+        aiResponse = agentResult.text;
+        const completionTokens = encode(aiResponse).length;
+        const promptTokens = encode(questionFromWhatsapp).length;
+        usage = {
+          completion_tokens: completionTokens,
+          prompt_tokens: promptTokens,
+          total_tokens: completionTokens + promptTokens,
+        };
+
+        const assistantMessage = createMessageWithTimestamp(
+          "assistant",
+          aiResponse
+        );
+        await userChatHistoryCollection.updateOne(
+          { userId: userID, date: dateKey },
+          {
+            $push: { [`chats.${phoneKey}.messages`]: assistantMessage },
+            $inc: {
+              [`chats.${phoneKey}.usage.completion_tokens`]: usage.completion_tokens,
+              [`chats.${phoneKey}.usage.prompt_tokens`]: usage.prompt_tokens,
+              [`chats.${phoneKey}.usage.total_tokens`]: usage.total_tokens,
+            },
+            $set: { updatedAt: new Date() },
+          }
+        );
+
+        logWithTimestamp("Added assistant message from deepagents harness");
+      } else if (useAssistantAPI) {
         // Use Assistant API
         logWithTimestamp("Using Assistant API for response generation");
 

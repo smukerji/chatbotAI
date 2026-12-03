@@ -1,13 +1,17 @@
 .voicebot-table-container {
   width: 100%;
   overflow-x: auto;
+  background: var(--tr-color-surface);
+  border: 1px solid var(--tr-color-border);
+  border-radius: 14px;
+  padding: 4px 16px;
 }
 
 .voicebot-table {
   width: 100%;
-  background-color: #fcfcfd;
+  background-color: transparent;
   border-collapse: collapse;
-  
+
   .assistant-info{
     display: flex;
     justify-content: center;
@@ -23,10 +27,10 @@
 
   tr {
     &:hover {
-      background: #ecf0fe;
+      background: rgba(46, 88, 234, 0.1);
       td {
         &:first-child {
-          color: #2e58ea;
+          color: var(--tr-color-primary-hover);
           cursor: pointer;
         }
         &:last-child {
@@ -37,7 +41,7 @@
       }
     }
     th {
-      color: #777e90;
+      color: var(--tr-color-muted-soft);
       text-align: left;
       font-size: 16px;
       font-style: normal;
@@ -49,6 +53,7 @@
     td {
       border: none;
       padding: 16px;
+      color: var(--tr-color-ink);
       &:first-child {
         display: flex;
         gap: 22px;
@@ -57,7 +62,7 @@
 
       &:nth-child(3) {
         span:not(:first-child) {
-          color: #777e90;
+          color: var(--tr-color-muted-soft);
         }
       }
 
@@ -71,21 +76,23 @@
           z-index: 999;
           ul {
             display: flex;
-            // width: 157px;
             padding: 16px;
             flex-direction: column;
             align-items: flex-start;
             gap: 20px;
             border-radius: 16px;
-            background: #fcfcfd;
-            box-shadow: 0px 4px 26px 0px rgba(0, 0, 0, 0.16);
+            background: var(--tr-color-surface);
+            border: 1px solid var(--tr-color-border-strong);
+            box-shadow: 0px 4px 26px 0px rgba(0, 0, 0, 0.45);
             list-style: none;
             text-align: left;
             li {
               display: flex;
               gap: 16px;
+              color: var(--tr-color-ink);
               &:hover {
                 cursor: pointer;
+                color: var(--tr-color-primary-hover);
               }
             }
           }

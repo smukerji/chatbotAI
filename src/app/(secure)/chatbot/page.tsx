@@ -38,10 +38,11 @@ import voiceAssistantPreview from "../../../../public/voiceBot/voice-bot-preview
 
 import { CreateVoiceBotContext } from "../../_helpers/client/Context/VoiceBotContextApi";
 import VoicebotTableLayout from "./_components/VoicebotTableLayout";
+import TrLoader from "../../_components/TrLoader";
 // import GridIcon from "../../as";
 
 const antIcon = (
-  <LoadingOutlined style={{ fontSize: 24, color: "black" }} spin />
+  <LoadingOutlined style={{ fontSize: 24, color: "#5C8DFF" }} spin />
 );
 
 function Chatbot() {
@@ -190,14 +191,17 @@ function Chatbot() {
   const [cookies, setCookie] = useCookies(["userId"]);
 
   /// loading state
-  const [loading, setLoading] = useState(false);
-  const [voiceBotLoading, setVoiceBotLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [voiceBotLoading, setVoiceBotLoading] = useState(true);
 
   /// state for showing the chabot list
   const [listType, setListType]: any = useState("grid");
 
   // state for showing the voicebot list
   const [voiceListType, setVoiceListType]: any = useState("grid");
+
+  /// search term used to filter the assistant list (real client-side filter, no fake data)
+  const [search, setSearch] = useState("");
 
   const [chatbotId, setChatbotId] = useState("");
 
@@ -414,8 +418,13 @@ function Chatbot() {
                     "/create-first-assistant?source=voicebot";
   };
 
+  /// id of the chatbot whose dashboard is opening (pending feedback on click)
+  const [openingChatbotId, setOpeningChatbotId] = useState<any>(null);
+
   /// view chatbot
   function openChatbot(id: any) {
+    if (openingChatbotId) return;
+    setOpeningChatbotId(id);
     /// send the user to dashboard page
     router.push(
       `${
@@ -430,12 +439,96 @@ function Chatbot() {
     );
   }
 
+  /// -------------------- derived, real data only --------------------
+  /// search is client-side only and filters whichever list is currently active
+  const normalizedSearch = search.trim().toLowerCase();
+
+  const filteredChatbotData = !normalizedSearch
+    ? chatbotData
+    : chatbotData.filter((bot: any) =>
+        bot?.name?.toLowerCase().includes(normalizedSearch)
+      );
+
+  const filteredVoiceAssistantList = !normalizedSearch
+    ? voiceAssistantList
+    : voiceAssistantList.filter((assistant: any) =>
+        assistant?.assistantName?.toLowerCase().includes(normalizedSearch)
+      );
+
+  /// total messages sent across all of the user's chatbots (sum of a real per-bot field)
+  const totalMessagesSent = chatbotData.reduce(
+    (total: number, bot: any) => total + (bot?.noOfMessagesSent || 0),
+    0
+  );
+
+  const messageLimit = userDetails?.plan?.messageLimit;
+  /// messages counted against the current plan (backend counter shown in the header)
+  const planMessagesUsed: number | undefined =
+    typeof userDetails?.totalMessageCount === "number"
+      ? userDetails.totalMessageCount
+      : undefined;
+  const planName = userDetails?.plan?.name;
+  const statsLoading = isVoiceBotActived ? voiceBotLoading : loading;
+
   if (status === "authenticated" || cookies?.userId) {
     return (
       <div
         className="chatbot-list-container"
         onClick={() => openMenu && setOpenMenu(null)}
       >
+        {/*------------------------------------------stat strip----------------------------------------------*/}
+        <div className="stat-strip">
+          <div className="stat-tile">
+            <div className="stat-label">Active assistants</div>
+            <div className="stat-value">
+              {statsLoading ? (
+                <span className="stat-skeleton" />
+              ) : isVoiceBotActived ? (
+                voiceAssistantList?.length || 0
+              ) : (
+                chatbotData.length
+              )}
+            </div>
+          </div>
+          <div className="stat-tile">
+            <div className="stat-label">Messages used</div>
+            <div className="stat-value">
+              {loading ? (
+                <span className="stat-skeleton" />
+              ) : planMessagesUsed !== undefined && messageLimit ? (
+                /// plan usage — same counter the header shows, so the two always agree
+                <>
+                  {planMessagesUsed}
+                  <span className="stat-value-limit"> / {messageLimit}</span>
+                </>
+              ) : (
+                totalMessagesSent
+              )}
+            </div>
+            {!loading && planMessagesUsed !== undefined && messageLimit ? (
+              <div
+                style={{
+                  fontSize: 12,
+                  marginTop: 4,
+                  color: "var(--tr-color-muted)",
+                }}
+              >
+                {totalMessagesSent} all-time across your chatbots
+              </div>
+            ) : null}
+          </div>
+          <div className="stat-tile stat-tile-plan">
+            <div className="stat-label">Plan</div>
+            <div className="stat-value stat-value-plan">
+              {loading || !userDetails?.plan ? (
+                loading ? <span className="stat-skeleton stat-skeleton-wide" /> : "No active plan"
+              ) : (
+                planName
+              )}
+            </div>
+          </div>
+        </div>
+
         {/*------------------------------------------title----------------------------------------------*/}
         <div className="title-container">
           <div className="title-header-container">
@@ -454,6 +547,16 @@ function Chatbot() {
           </div>
 
           <div className="action-container">
+            <input
+              className="assistant-search-input"
+              type="text"
+              placeholder={
+                isVoiceBotActived ? "Search voicebots" : "Search assistants"
+              }
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onClick={(event) => event.stopPropagation()}
+            />
             <div className="chatbot-list-action">
               <Icon
                 className={
@@ -502,6 +605,14 @@ function Chatbot() {
               <button
                 onClick={() => {
                   // showModal()
+                  /// expired plan: explain instead of a silently disabled button
+                  if (user && new Date(user?.endDate) < new Date()) {
+                    message.warning(
+                      "Your plan has expired. Renew or upgrade to create a new chatbot."
+                    );
+                    router.push("/home/pricing");
+                    return;
+                  }
                   /// check if user has exceeded the number of creation of bots
                   if (
                     userDetails?.noOfChatbotsUserCreated + 1 >
@@ -515,8 +626,11 @@ function Chatbot() {
                   window.location.href =
                     "/create-first-assistant?source=chatbot";
                 }}
-                disabled={
-                  loading || (user && new Date(user?.endDate) < new Date())
+                disabled={loading}
+                title={
+                  user && new Date(user?.endDate) < new Date()
+                    ? "Plan expired — renew to create chatbots"
+                    : undefined
                 }
               >
                 New Chatbot
@@ -526,11 +640,9 @@ function Chatbot() {
             {/* </Link> */}
           </div>
 
-          {/* {openLimitModal ? (
-              <LimitReachedModal setOpenLimitModel={setOpenLimitModel} />
-            ) : (
-              <></>
-            )} */}
+          {openLimitModal ? (
+            <LimitReachedModal setOpenLimitModel={setOpenLimitModel} />
+          ) : null}
         </div>
 
         {!isVoiceBotActived ? (
@@ -538,10 +650,11 @@ function Chatbot() {
             {/*------------------------------------------chatbot-list-grid----------------------------------------------*/}
             {listType === "grid" && (
               <GridLayout
-                chatbotData={chatbotData}
+                chatbotData={filteredChatbotData}
                 changeMenu={changeMenu}
                 openMenu={openMenu}
                 openChatbot={openChatbot}
+                openingChatbotId={openingChatbotId}
                 setOpenShareModal={setOpenShareModal}
                 chatbotId={chatbotId}
                 setChatbotId={setChatbotId}
@@ -554,10 +667,11 @@ function Chatbot() {
             {/*------------------------------------------chatbot-list-table----------------------------------------------*/}
             {listType === "table" && (
               <TableLayout
-                chatbotData={chatbotData}
+                chatbotData={filteredChatbotData}
                 changeMenu={changeMenu}
                 openMenu={openMenu}
                 openChatbot={openChatbot}
+                openingChatbotId={openingChatbotId}
                 setOpenShareModal={setOpenShareModal}
                 chatbotId={chatbotId}
                 setChatbotId={setChatbotId}
@@ -602,15 +716,22 @@ function Chatbot() {
                 </p>
               </div>
             )}
-            {loading && <Spin indicator={antIcon} />}
+            {!loading &&
+              chatbotData?.length > 0 &&
+              filteredChatbotData?.length === 0 && (
+                <div className="no-chatbots-container">
+                  <p>No assistants match &quot;{search}&quot;.</p>
+                </div>
+              )}
+            {loading && <TrLoader label="Loading your assistants…" />}
 
 
           </>
         ) : (
           <>
             {voiceBotLoading ? (
-              <Spin indicator={antIcon} />
-            ) : voiceAssistantList?.length == 0 ? (
+              <TrLoader label="Loading your voicebots…" />
+            ) : !voiceAssistantList?.length ? (
               <div className="no-chatbots-container">
                 <Image src={noChatbotBg} alt="no-chatbot-bg" />
                 <p>
@@ -622,7 +743,12 @@ function Chatbot() {
               <>
               {voiceListType === "grid" && (
                 <div className="voicebot-list-container">
-                  {voiceAssistantList?.map((assistant: any, index: number) => (
+                  {filteredVoiceAssistantList?.length === 0 && (
+                    <div className="no-chatbots-container">
+                      <p>No voicebots match &quot;{search}&quot;.</p>
+                    </div>
+                  )}
+                  {filteredVoiceAssistantList?.map((assistant: any, index: number) => (
                     <div
                       key={index}
                       className="voicebot-list-card"
@@ -658,7 +784,7 @@ function Chatbot() {
 
               {voiceListType === "table" && (
                 <VoicebotTableLayout
-                  voiceAssistantList={voiceAssistantList}
+                  voiceAssistantList={filteredVoiceAssistantList}
                   selectedAssistantHandler={selectedAssistantHandler}
                   getDate={getDate}
                 />
@@ -672,6 +798,10 @@ function Chatbot() {
   } else if (status === "unauthenticated") {
     redirect("/account/login");
   }
+  return <TrLoader label="Loading your assistants…" fullHeight />;
 }
 
-export default dynamic((): any => Promise.resolve(Chatbot), { ssr: false });
+export default dynamic((): any => Promise.resolve(Chatbot), {
+  ssr: false,
+  loading: () => <TrLoader label="Loading your assistants…" fullHeight />,
+});

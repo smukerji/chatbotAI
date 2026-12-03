@@ -1,4 +1,5 @@
 import "./global.scss";
+import "./design-tokens.css";
 import LayoutWrapper from "./_components/LayoutWrapper";
 import { Metadata } from "next";
 import { Josefin_Sans, Quicksand, Poppins } from "next/font/google";

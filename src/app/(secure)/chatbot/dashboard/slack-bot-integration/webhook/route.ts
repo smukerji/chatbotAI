@@ -3,7 +3,12 @@ import { encode } from "gpt-tokenizer";
 import moment from "moment";
 import { ObjectId } from "mongodb";
 import { NextRequest, NextResponse } from "next/server";
+import { callAgent } from "@/agents";
 const { WebClient, LogLevel } = require("@slack/web-api");
+
+// Off by default — existing Slack behavior (raw chat-completion + prompt-stuffed
+// Pinecone context, no tool-calling at all) is unchanged unless explicitly enabled.
+const DEEPAGENTS_SLACK_ENABLED = process.env.DEEPAGENTS_SLACK_ENABLED === "true";
 
 interface SlackAppData {
   appId: string;
@@ -315,42 +320,65 @@ async function writeInDataBase(data: any) {
 
           // Fetch the response from the OpenAI API
 
-          const responseOpenAI: any = await fetch(
-            "https://api.openai.com/v1/chat/completions",
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
+          let openaiBody: any;
+          if (DEEPAGENTS_SLACK_ENABLED) {
+            const agentResult = await callAgent({
+              chatbotId: chatBotId,
+              userId: userID,
+              threadId: channelId,
+              userQuery: message,
+              model: userChatBotModel.model,
+              baseInstruction: userChatBotModel?.instruction ?? "",
+              channel: "slack",
+            });
+            const completionTokens = encode(agentResult.text).length;
+            const promptTokens = encode(message).length;
+            openaiBody = {
+              choices: [{ message: { content: agentResult.text } }],
+              usage: {
+                completion_tokens: completionTokens,
+                prompt_tokens: promptTokens,
+                total_tokens: completionTokens + promptTokens,
               },
-              body: JSON.stringify({
-                model: userChatBotModel.model,
-                temperature: userChatBotModel.temperature,
-                top_p: 1,
-                messages: [
-                  {
-                    role: "system",
-                    content: `${userChatBotModel?.instruction}
+            };
+          } else {
+            const responseOpenAI: any = await fetch(
+              "https://api.openai.com/v1/chat/completions",
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
+                },
+                body: JSON.stringify({
+                  model: userChatBotModel.model,
+                  temperature: userChatBotModel.temperature,
+                  top_p: 1,
+                  messages: [
+                    {
+                      role: "system",
+                      content: `${userChatBotModel?.instruction}
                   ----------------
                   context:
                   ${similaritySearchResults}
-                  
-                  Answer user query and include images write respect to each line if available`,
-                  },
-                  // ...messages,
-                  ...conversationMessages,
-                  {
-                    role: "user",
-                    content: `Answer user query and include images in response if available in the given context 
-                
-                            query: ${message} `,
-                  },
-                ],
-              }),
-            }
-          );
 
-          const openaiBody = JSON.parse(await responseOpenAI.text());
+                  Answer user query and include images write respect to each line if available`,
+                    },
+                    // ...messages,
+                    ...conversationMessages,
+                    {
+                      role: "user",
+                      content: `Answer user query and include images in response if available in the given context
+
+                            query: ${message} `,
+                    },
+                  ],
+                }),
+              }
+            );
+
+            openaiBody = JSON.parse(await responseOpenAI.text());
+          }
 
           // after getting response from open ai send the response to slack
           if (openaiBody.choices[0].message.content) {

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import registerBg from "../../../../../../public/sections-images/common/contact-us-bg-cover.png";
-import luciferIcon from "../../../../../../public/svgs/lucifer-ai-logo.svg";
+import luciferIcon from "../../../../../../public/svgs/lucifer-ai-logo-white.svg";
 import googleIcon from "../../../../../../public/google-icon-blue.svg";
 import githubIcon from "../../../../../../public/github-icon-blue.svg";
 import "../register.scss";

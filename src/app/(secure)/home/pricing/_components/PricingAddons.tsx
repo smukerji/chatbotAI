@@ -153,7 +153,7 @@ function PricingAddons({
                             title="Already Purchased"
                           >
                             <span className="app-integration-price-btn-text">
-                              Get Add-on
+                              Purchased
                             </span>
                           </button>
                         ) : (
@@ -196,7 +196,7 @@ function PricingAddons({
                             title="Already Purchased"
                           >
                             <span className="app-integration-price-btn-text">
-                              Get Add-on
+                              Purchased
                             </span>
                           </button>
                         ) : (
@@ -243,7 +243,7 @@ function PricingAddons({
                             title="Already Purchased"
                           >
                             <span className="app-integration-price-btn-text">
-                              Get Add-on
+                              Purchased
                             </span>
                           </button>
                         ) : (
@@ -483,7 +483,7 @@ function PricingAddons({
                     title="Already Purchased"
                   >
                     <span className="app-integration-price-btn-text">
-                      Get Add-on
+                      Purchased
                     </span>
                   </Button>
                 ) : (
@@ -525,7 +525,7 @@ function PricingAddons({
                     title="Already Purchased"
                   >
                     <span className="app-integration-price-btn-text">
-                      Get Add-on
+                      Purchased
                     </span>
                   </Button>
                 ) : (
@@ -576,7 +576,7 @@ function PricingAddons({
                     title="Already Purchased"
                   >
                     <span className="app-integration-price-btn-text">
-                      Get Add-on
+                      Purchased
                     </span>
                   </Button>
                 ) : (

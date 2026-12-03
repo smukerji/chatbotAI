@@ -56,6 +56,7 @@ export default function VoiceBot() {
     useState<string>("");
 
   const [isInputVisible, setIsInputVisible] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const handleInputBlur = () => {
     setIsInputVisible(false);
@@ -71,7 +72,6 @@ export default function VoiceBot() {
       );
       const data = await res.json();
 
-      debugger;
       let assistantDataList = data?.assistantTemplates.filter(
         (assistance: any) => assistance?.industryType === "Assistant"
       );
@@ -83,6 +83,7 @@ export default function VoiceBot() {
       setIndustryExpertList(industryExpertDataList);
     } catch (error: any) {
       console.log(error);
+      message.error("Couldn't load voicebot templates. Refresh the page to try again.");
     }
   }
 
@@ -106,7 +107,8 @@ export default function VoiceBot() {
   const assistantNameChangeHandler = (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const enteredValue = e.target.value.trim();
+    // Keep the raw value so spaces between words can be typed; trim only when validating/saving.
+    const enteredValue = e.target.value;
 
     setAssistantName(enteredValue);
     if (enteredValue.trim().length == 0) {
@@ -123,6 +125,8 @@ export default function VoiceBot() {
   const continuesChangeHandler = async () => {
     if (assistantName.trim().length === 0) {
       setinputValidationMessage("Please, Provide Name!");
+      message.warning("Please give your voicebot a name first.");
+      document.getElementById("assistantNameInput")?.focus();
       return;
     }
 
@@ -148,12 +152,13 @@ export default function VoiceBot() {
           //update the data
           
           try {
+            setIsSubmitting(true);
             const assistantUpdateResponse = await fetch(
               `${process.env.NEXT_PUBLIC_WEBSITE_URL}voicebot/dashboard/api/voice`,
               {
                 method: "PUT",
                 body: JSON.stringify({
-                  assistantName: assistantName,
+                  assistantName: assistantName.trim(),
                   assistantTemplateIDs: assistantTemplateIDs,
                   imageUrl: assistantImagePath,
                   recordId: acknowledgedData?.insertedId,
@@ -165,10 +170,20 @@ export default function VoiceBot() {
               await assistantUpdateResponse.json();
             
 
-            router.push(`/voicebot/dashboard?voicBotName=${assistantName}&firstInit=true`);
+            if (!assistantUpdateResponse.ok) {
+              setIsSubmitting(false);
+              message.error(
+                assistantUpdateResponseParse?.message ||
+                  "Couldn't save the voicebot. Try again."
+              );
+              return;
+            }
+
+            router.push(`/voicebot/dashboard?voicBotName=${encodeURIComponent(assistantName.trim())}&firstInit=true`);
           } catch (error: any) {
             console.log(error);
-            message.error(error.message);
+            setIsSubmitting(false);
+            message.error(error.message || "Couldn't save the voicebot. Try again.");
           }
 
           
@@ -176,12 +191,13 @@ export default function VoiceBot() {
           //create the data
           
           try {
+            setIsSubmitting(true);
             const assistantCreateResponse = await fetch(
               `${process.env.NEXT_PUBLIC_WEBSITE_URL}voicebot/dashboard/api/voice`,
               {
                 method: "POST",
                 body: JSON.stringify({
-                  assistantName: assistantName,
+                  assistantName: assistantName.trim(),
                   assistantTemplateIDs: assistantTemplateIDs,
                   imageUrl: assistantImagePath,
                   userId: cookies.userId,
@@ -191,17 +207,26 @@ export default function VoiceBot() {
 
             const assistantCreateResponseParse =
               await assistantCreateResponse.json();
-            
+            if (!assistantCreateResponse.ok) {
+              setIsSubmitting(false);
+              message.error(
+                assistantCreateResponseParse?.message ||
+                  "Couldn't create the voicebot. Check your plan's voicebot limit and try again."
+              );
+              return;
+            }
+
             voiceBotContextData.setAssistantMongoId(
               assistantCreateResponseParse?.result?.insertedId
             );
             let assistantData = assistantCreateResponseParse?.record;
             voiceBotContextData.setAssistantInfo(assistantData);
 
-            router.push(`/voicebot/dashboard?voicBotName=${assistantName}&firstInit=true`);
+            router.push(`/voicebot/dashboard?voicBotName=${encodeURIComponent(assistantName.trim())}&firstInit=true`);
           } catch (error: any) {
             console.log(error);
-            message.error(error.message);
+            setIsSubmitting(false);
+            message.error(error.message || "Couldn't create the voicebot. Try again.");
           }
         }
       }
@@ -375,7 +400,6 @@ export default function VoiceBot() {
               onBlur={handleInputBlur}
               id="assistantNameInput"
               value={assistantName}
-              disabled={!isInputVisible}
             />
 
             {/* </div> */}
@@ -517,6 +541,7 @@ export default function VoiceBot() {
           <Button
             className="continue-button"
             type="primary"
+            loading={isSubmitting}
             onClick={continuesChangeHandler}
           >
             Continue

@@ -1,8 +1,11 @@
 .account-setting-container {
   margin-top: 24px;
-  padding: 0 12.2vw;
+  padding: 0 12.2vw var(--tr-space-6);
+  background: var(--tr-color-bg);
+  min-height: 100%;
+
   .acc-setting-heading {
-    color: var(--Neutral-8, #141416);
+    color: var(--tr-color-heading);
     font-size: 30px;
     font-style: normal;
     font-weight: 600;

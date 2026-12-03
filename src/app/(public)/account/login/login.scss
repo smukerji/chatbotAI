@@ -3,13 +3,16 @@
   flex-wrap: wrap;
   height: 100vh;
   overflow: hidden;
+  background: var(--tr-color-bg);
   /* --------------------------left section------------------------------ */
   .left {
     flex: 1;
+    background: linear-gradient(160deg, #121735, var(--tr-color-bg));
     img {
       width: 100%;
       height: 100vh;
       // object-fit: cover;
+      opacity: 0.85;
     }
   }
 
@@ -19,11 +22,12 @@
     padding: 3.2vw 10.2vw;
     overflow-y: auto;
     max-height: 100vh;
+    background: var(--tr-color-bg);
 
     .login-form {
       h1 {
         margin-top: 137px;
-        color: #141416;
+        color: var(--tr-color-heading);
         font-size: 48px;
         font-style: normal;
         font-weight: 600;
@@ -33,7 +37,7 @@
       }
       .para {
         margin-top: 19px;
-        color: var(--Neutral-5, #777e90);
+        color: var(--tr-color-muted);
         font-family: 'General Sans';
         font-size: 16px;
         font-style: normal;
@@ -61,16 +65,21 @@
           gap: 10px;
           align-self: stretch;
           border-radius: 12px;
-          border: 1px solid #b1b5c3;
-          background: #fff;
+          border: 1px solid var(--tr-color-border);
+          background: var(--tr-color-surface);
+          color: var(--tr-color-ink);
           outline: none;
 
+          &::placeholder {
+            color: var(--tr-color-muted);
+          }
+
           &:focus-visible {
-            border: 1px solid #0035f0;
+            border: 1px solid var(--tr-color-primary);
           }
 
           &:active {
-            border: 1px solid #0035f0;
+            border: 1px solid var(--tr-color-primary);
           }
         }
 
@@ -83,10 +92,11 @@
           top: 18px;
           right: 20px;
           cursor: pointer;
+          filter: brightness(0) invert(0.75);
         }
 
         a {
-          color: #777e90;
+          color: var(--tr-color-muted);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -108,7 +118,7 @@
           align-items: center;
           gap: 10px;
           border-radius: 12px;
-          background: #0035f0;
+          background: var(--tr-color-primary);
           border: none;
           cursor: pointer;
           color: #fff;
@@ -120,13 +130,17 @@
           width: 20%;
           justify-content: center;
           /* 140% */
+
+          &:hover {
+            background: var(--tr-color-primary-hover);
+          }
         }
 
         .section {
           display: flex;
           gap: 24px;
           label {
-            color: #777e90;
+            color: var(--tr-color-muted);
             text-align: center;
             font-size: 16px;
             font-style: normal;
@@ -135,7 +149,7 @@
           }
 
           button {
-            color: #2e58ea;
+            color: var(--tr-color-primary-hover);
             text-align: center;
             font-size: 16px;
             font-style: normal;
@@ -153,7 +167,7 @@
           }
 
           a {
-            color: #2e58ea;
+            color: var(--tr-color-primary-hover);
             text-align: center;
             font-size: 16px;
             font-style: normal;

@@ -13,6 +13,7 @@ import {
   message,
 } from "antd";
 import Image from "next/image";
+import TrLoader from "@/app/_components/TrLoader";
 import ImportNumber from "./import-number/ImportNumber";
 import phoneNumberDelete from "../../../../../../public/voiceBot/phone-number/trash.svg";
 
@@ -67,7 +68,7 @@ function PhoneNumber() {
         }
       );
       const assistantResult = await assistantListFromDb.json();
-      const assistantDataMap = assistantResult?.assistants.map(
+      const assistantDataMap = (assistantResult?.assistants || []).map(
         (assistant: any) => {
           return {
             value: assistant.vapiAssistantId,
@@ -96,9 +97,11 @@ function PhoneNumber() {
         }
       );
       const twilioNumbers = await phoneNumberData.json();
-      setPhoneNumbers(twilioNumbers?.importedNumbers);
-      debugger;
-      setInboundNumberDetails(twilioNumbers?.importedNumbers[0]);
+      const importedNumbers = Array.isArray(twilioNumbers?.importedNumbers)
+        ? twilioNumbers.importedNumbers
+        : [];
+      setPhoneNumbers(importedNumbers);
+      setInboundNumberDetails(importedNumbers[0]);
       if (
         Array.isArray(twilioNumbers?.importedNumbers) &&
         twilioNumbers?.importedNumbers.length > 0 &&
@@ -122,7 +125,6 @@ function PhoneNumber() {
   }, []);
 
   function changedTheInboundNumberHandler(contact: any) {
-    debugger;
     setInboundNumberDetails(contact);
     if ("assistantId" in contact) {
       setSelectedAssistant(contact?.assistantId);
@@ -132,10 +134,6 @@ function PhoneNumber() {
   }
 
   async function assistantSelectOnPhoneNumberHandler(option: any, values: any) {
-    console.clear();
-    console.log("selected option:", option);
-    console.log("selected values:", values);
-    debugger;
     if (inboundNumberDetails) {
       const updateValue = {
         twilioId: inboundNumberDetails.twilio.id,
@@ -144,7 +142,6 @@ function PhoneNumber() {
 
       setSelectedAssistant(values?.assistantId);
 
-      debugger;
       const updatedRequest: any = await fetch(
         `${process.env.NEXT_PUBLIC_WEBSITE_URL}voicebot/dashboard/api/phone?userId=${cookies?.userId}`,
         {
@@ -163,7 +160,6 @@ function PhoneNumber() {
   }
 
   async function deletePhoneNumberHandler() {
-    console.clear();
     console.log("Phone number details ", inboundNumberDetails);
 
     if (!inboundNumberDetails || !inboundNumberDetails?._id) {
@@ -192,9 +188,7 @@ function PhoneNumber() {
   return (
     <>
       {isLoading ? (
-        <Flex align="center" gap="middle" className="loader">
-          <Spin size="large" />
-        </Flex>
+        <TrLoader label="Loading phone numbers…" fullHeight />
       ) : (
         <div className="phone-container">
           <div className="left-container">
