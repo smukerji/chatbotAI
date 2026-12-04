@@ -5,10 +5,25 @@ import { Command } from "@langchain/langgraph";
 import clientPromise from "../db";
 import { getCheckpointer } from "./checkpointer";
 import { createInitialContext, type SharedContext } from "./shared-context";
+import {
+  asVerifiedPhone,
+  customerBriefing,
+  findLeadByVerifiedPhone,
+  loadProfile,
+} from "./customer-memory";
 import { buildKnowledgeAgent } from "./subagents/knowledge-agent";
 import { buildCommerceAgent } from "./subagents/commerce-agent";
 import { buildBookingAgent } from "./subagents/booking-agent";
 import { buildLeadAgent } from "./subagents/lead-agent";
+import { buildLeadTools } from "./tools/lead-tools";
+import { StepRecorder, type AgentStep } from "./step-recorder";
+import { findContactInText } from "./rules";
+import {
+  bookingApprovalRequired,
+  consumeHandBackNote,
+  getTakeover,
+  supersedePendingApprovals,
+} from "./conversation-control";
 
 const ORCHESTRATOR_PROMPT = `
 <role>
@@ -47,12 +62,25 @@ to write. The task tool (delegating to a subagent above) is the only way to touc
   real request, delegate to lead-agent AND to the subagent that handles the request itself.
 - Never promise an action a subagent hasn't confirmed happened. If booking-agent reports a pending
   approval, tell the customer their request is being reviewed — don't say it's done.
+- When booking-agent reports a booking created, changed, or cancelled, your reply must include the
+  booking ID and the date/time exactly as booking-agent reported them.
 - You have no way to know whether a booking ID, email, or service name is valid — only
   booking-agent's tools can determine that. Any request to create, reschedule, or cancel a
   booking — including "I couldn't find that booking" style conclusions — MUST go through
   booking-agent. Never answer a cancellation/reschedule/booking request yourself, even if it
   sounds like it will fail; that conclusion is booking-agent's to reach, not yours.
 - Greetings and small talk need no delegation — reply naturally yourself.
+- A subagent sees ONLY the task description you write — never the conversation. Every task you
+  delegate must therefore carry, word for word, every detail the customer has given anywhere in
+  the conversation that the subagent could need: name, email, phone, service, date and time
+  (resolved to a real date), timezone, booking ID, product, order number. Never summarise them
+  away or write "the customer's email" instead of the email itself. A task that leaves out a
+  detail the customer already gave makes the subagent ask the customer for it again — that is a
+  mistake.
+- A <returning_customer> section, when present, comes from the channel's verified identity: use it
+  (greet them by name, don't re-ask what's listed, pass those details to subagents). If lead-agent
+  reports "returning customer" WITHOUT verification, you may say "welcome back" but must not state
+  any details on file — the customer only typed a contact detail, which proves nothing.
 </rules>
 `.trim();
 
@@ -69,12 +97,24 @@ export type CallAgentParams = {
    * Every other channel in this codebase injects this; the harness must too,
    * or every chatbot answers with no idea what business it represents. */
   baseInstruction?: string;
+  /** Identity the CHANNEL vouches for — the WhatsApp sender's number. Never
+   * pass something the customer typed; that is a claim, not proof. */
+  knownContact?: { phone?: string };
 };
 
 export type CallAgentResult = {
   text: string;
   trace: AgentTraceEntry[];
   pendingApprovalId?: string;
+  /** Set when this turn saved a lead; the owner can undo it from the dashboard. */
+  leadChangeId?: string;
+  /** Every real tool call this turn (helpers included), in order. */
+  steps?: AgentStep[];
+  /** Wall-clock time for the whole turn. */
+  ms?: number;
+  /** The owner has taken this conversation over: the AI did not run and
+   * `text` is a short holding line. */
+  takenOver?: boolean;
 };
 
 export type ResumeAgentParams = {
@@ -82,27 +122,76 @@ export type ResumeAgentParams = {
   userId: string;
   threadId: string;
   decision: { type: "approve" } | { type: "reject"; message?: string };
+  model?: string;
+  baseInstruction?: string;
+  channel?: SharedContext["channel"];
+  verifiedPhone?: string;
 };
 
 /**
- * One compiled agent per chatbot, kept for the life of this process — the
- * graph structure (subagents, tools, interrupt config) is identical across
- * every call for a given chatbot, so rebuilding it per request was pure
- * waste. Only the per-call SharedContext (threadId, etc.) changes, and
- * that's threaded through tool closures captured at build time below.
+ * Rebuilt on EVERY call, never cached. Tool closures capture the per-call
+ * SharedContext (threadId, lastBookingId), so a per-chatbot cache made every
+ * later conversation reuse the FIRST conversation's context — leads matched
+ * to the wrong thread — and owner edits to instructions/model never applied
+ * until a restart. Building the graph is local work (no network); the
+ * checkpointer client is itself cached in checkpointer.ts.
  */
-const agentCache = new Map<string, ReturnType<typeof createDeepAgent>>();
+async function todayBriefing(chatbotId: string): Promise<string> {
+  let tz = "UTC";
+  try {
+    const db = (await clientPromise).db();
+    const settings = await db.collection("chatbot-settings").findOne({ chatbotId });
+    if (typeof settings?.bookingTimezone === "string" && settings.bookingTimezone) {
+      tz = settings.bookingTimezone;
+    }
+  } catch {
+    // fall back to UTC
+  }
+  let date: string;
+  let weekday: string;
+  let time: string;
+  try {
+    const now = new Date();
+    date = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+    weekday = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long" }).format(now);
+    time = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
+  } catch {
+    tz = "UTC";
+    const iso = new Date().toISOString();
+    date = iso.slice(0, 10);
+    weekday = new Date().toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+    time = iso.slice(11, 16);
+  }
+  return `<today>\nToday is ${weekday} ${date}, current time ${time} (${tz}). Resolve every relative date ("today", "tomorrow", "next Friday") from this, and pass this timezone to booking tools.\n</today>`;
+}
 
-async function buildAgent(ctx: SharedContext, model?: string, baseInstruction?: string) {
-  const cacheKey = ctx.chatbotId;
-  const cached = agentCache.get(cacheKey);
-  if (cached) return cached;
+/** Briefing for a customer the channel has verified (WhatsApp sender). */
+async function returningCustomerBriefing(ctx: SharedContext): Promise<string> {
+  if (!ctx.verifiedPhone) return "";
+  try {
+    const lead = await findLeadByVerifiedPhone(ctx.chatbotId, ctx.userId, ctx.verifiedPhone);
+    if (!lead) return "";
+    return customerBriefing(await loadProfile(ctx.chatbotId, lead));
+  } catch {
+    return "";
+  }
+}
 
+async function buildAgent(
+  ctx: SharedContext,
+  model?: string,
+  baseInstruction?: string,
+  turnNotes: string[] = []
+) {
   const checkpointer = await getCheckpointer();
-  const systemPrompt = baseInstruction?.trim()
+  const base = baseInstruction?.trim()
     ? `${ORCHESTRATOR_PROMPT}\n\n<business_specific_instructions>\nThis tenant's own configured instructions — these describe the actual business, its tone and any extra rules, and take priority over anything generic above when they conflict:\n${baseInstruction.trim()}\n</business_specific_instructions>`
     : ORCHESTRATOR_PROMPT;
-  const agent = createDeepAgent({
+  const customer = await returningCustomerBriefing(ctx);
+  const systemPrompt = [base, await todayBriefing(ctx.chatbotId), customer, ...turnNotes]
+    .filter(Boolean)
+    .join("\n\n");
+  return createDeepAgent({
     // A bare model-name string makes deepagents build a default ChatOpenAI,
     // which only reads the standard OPENAI_API_KEY env var — this codebase
     // keys its OpenAI credential as NEXT_PUBLIC_OPENAI_KEY instead (see
@@ -124,8 +213,6 @@ async function buildAgent(ctx: SharedContext, model?: string, baseInstruction?: 
     // outright rather than relying on prompt wording alone to suppress it.
     permissions: [{ operations: ["write"], paths: ["/**"], mode: "deny" }],
   });
-  agentCache.set(cacheKey, agent);
-  return agent;
 }
 
 function extractFinalText(result: any): string {
@@ -177,7 +264,11 @@ async function priorMessageCount(agent: any, config: any): Promise<number> {
   }
 }
 
-async function persistPendingApproval(ctx: SharedContext, interruptValue: any) {
+async function persistPendingApproval(
+  ctx: SharedContext,
+  interruptValue: any,
+  agentConfig: { model?: string; baseInstruction?: string } = {}
+) {
   const db = (await clientPromise).db();
   await db.collection("agent_pending_approvals").insertOne({
     chatbotId: ctx.chatbotId,
@@ -185,66 +276,197 @@ async function persistPendingApproval(ctx: SharedContext, interruptValue: any) {
     threadId: ctx.threadId,
     channel: ctx.channel ?? null,
     request: interruptValue,
+    // Saved so the resumed run rebuilds the same bot (instructions + model).
+    model: agentConfig.model ?? null,
+    baseInstruction: agentConfig.baseInstruction ?? null,
+    verifiedPhone: ctx.verifiedPhone ?? null,
     status: "pending",
     createdAt: new Date(),
   });
 }
 
-export async function callAgent(params: CallAgentParams): Promise<CallAgentResult> {
+/**
+ * Code-owned safety net: the orchestrator is told to send every shared contact
+ * detail to lead-agent, but the model occasionally skips it and the contact is
+ * lost. If the customer's message clearly contains an email (or a phone written
+ * with a leading "+") and lead-agent wasn't called this turn, save it here.
+ * Phones without "+" are skipped on purpose — too easy to confuse with order
+ * numbers or booking references.
+ */
+async function saveMissedContact(
+  ctx: SharedContext,
+  userQuery: string,
+  result: any,
+  sinceIndex: number
+): Promise<AgentTraceEntry[]> {
+  try {
+    if (extractTrace(result, sinceIndex).some((t) => t.subagent === "lead-agent")) return [];
+    const { email, phone } = findContactInText(userQuery);
+    if (!email && !phone) return [];
+    const [saveLead] = buildLeadTools(ctx);
+    await (saveLead as any).invoke({ ...(email ? { email } : {}), ...(phone ? { phone } : {}) });
+    const saved = [email && `email ${email}`, phone && `phone ${phone}`].filter(Boolean).join(", ");
+    return [{ subagent: "lead-agent", task: `Saved contact details: ${saved}` }];
+  } catch (err) {
+    console.error("[agents] contact safety net failed:", err);
+    return [];
+  }
+}
+
+async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult> {
   const ctx = createInitialContext({
     chatbotId: params.chatbotId,
     userId: params.userId,
     threadId: params.threadId,
     channel: params.channel,
+    verifiedPhone: asVerifiedPhone(params.knownContact?.phone),
   });
+
+  // Owner has taken this conversation over: the bot stays silent.
+  const takeover = await getTakeover(params.chatbotId, params.threadId).catch(() => null);
+  if (takeover?.active) {
+    // Every channel sends `text` as-is, so return a short holding line rather
+    // than "" (which some channel APIs reject). WhatsApp QR never gets here in
+    // manual mode — its server skips the agent entirely.
+    return {
+      text: "Thanks — a member of our team is looking after this conversation and will reply shortly.",
+      trace: [],
+      steps: [],
+      ms: 0,
+      takenOver: true,
+    };
+  }
+
+  ctx.bookingApprovalRequired = await bookingApprovalRequired(params.chatbotId);
+  const turnNotes = (
+    await Promise.all([
+      supersedePendingApprovals(params.chatbotId, params.threadId).catch(() => ""),
+      consumeHandBackNote(params.chatbotId, params.threadId).catch(() => ""),
+    ])
+  ).filter(Boolean);
+
+  const agent = await buildAgent(ctx, params.model, params.baseInstruction, turnNotes);
+  const config = { configurable: { thread_id: `${params.chatbotId}:${params.threadId}` } };
+  const sinceIndex = await priorMessageCount(agent, config);
+
+  const recorder = new StepRecorder();
+  const started = Date.now();
+  const result: any = await agent.invoke(
+    { messages: [new HumanMessage(params.userQuery)] },
+    { ...config, callbacks: [recorder] }
+  );
+
+  const safetyNetTrace = await saveMissedContact(ctx, params.userQuery, result, sinceIndex);
+
+  const interruptValue = result?.__interrupt__?.[0]?.value;
+  if (interruptValue) {
+    // The approval pause happens BEFORE the tool runs, so the recorder never
+    // saw it — add the held action as a step so the timeline is complete.
+    for (const req of interruptValue?.actionRequests ?? []) {
+      if (req?.name) recorder.steps.push({ tool: req.name, ok: true, ms: 0, note: "waiting for approval" });
+    }
+    await persistPendingApproval(ctx, interruptValue, {
+      model: params.model,
+      baseInstruction: params.baseInstruction,
+    });
+    return {
+      text: "Let me check on that and get back to you shortly.",
+      trace: [...extractTrace(result, sinceIndex), ...safetyNetTrace],
+      pendingApprovalId: `${params.chatbotId}:${params.threadId}`,
+      leadChangeId: ctx.lastLeadChangeId,
+      steps: recorder.steps,
+      ms: Date.now() - started,
+    };
+  }
+
+  return {
+    text: extractFinalText(result),
+    trace: [...extractTrace(result, sinceIndex), ...safetyNetTrace],
+    leadChangeId: ctx.lastLeadChangeId,
+    steps: recorder.steps,
+    ms: Date.now() - started,
+  };
+}
+
+async function resumeAgentInner(params: ResumeAgentParams): Promise<CallAgentResult> {
+  const ctx = createInitialContext({
+    chatbotId: params.chatbotId,
+    userId: params.userId,
+    threadId: params.threadId,
+    channel: params.channel,
+    verifiedPhone: asVerifiedPhone(params.verifiedPhone),
+  });
+  // Resuming a paused approval: the graph must be rebuilt WITH the approval
+  // step it paused in, even if the owner has since switched approvals off.
+  ctx.bookingApprovalRequired = true;
 
   const agent = await buildAgent(ctx, params.model, params.baseInstruction);
   const config = { configurable: { thread_id: `${params.chatbotId}:${params.threadId}` } };
   const sinceIndex = await priorMessageCount(agent, config);
 
+  const recorder = new StepRecorder();
+  const started = Date.now();
   const result: any = await agent.invoke(
-    { messages: [new HumanMessage(params.userQuery)] },
-    config
+    new Command({ resume: { decisions: [params.decision] } }),
+    { ...config, callbacks: [recorder] }
   );
 
   const interruptValue = result?.__interrupt__?.[0]?.value;
   if (interruptValue) {
-    await persistPendingApproval(ctx, interruptValue);
+    // The approval pause happens BEFORE the tool runs, so the recorder never
+    // saw it — add the held action as a step so the timeline is complete.
+    for (const req of interruptValue?.actionRequests ?? []) {
+      if (req?.name) recorder.steps.push({ tool: req.name, ok: true, ms: 0, note: "waiting for approval" });
+    }
+    await persistPendingApproval(ctx, interruptValue, {
+      model: params.model,
+      baseInstruction: params.baseInstruction,
+    });
     return {
       text: "Let me check on that and get back to you shortly.",
       trace: extractTrace(result, sinceIndex),
       pendingApprovalId: `${params.chatbotId}:${params.threadId}`,
+      leadChangeId: ctx.lastLeadChangeId,
+      steps: recorder.steps,
+      ms: Date.now() - started,
     };
   }
 
-  return { text: extractFinalText(result), trace: extractTrace(result, sinceIndex) };
+  return {
+    text: extractFinalText(result),
+    trace: extractTrace(result, sinceIndex),
+    leadChangeId: ctx.lastLeadChangeId,
+    steps: recorder.steps,
+    ms: Date.now() - started,
+  };
+}
+
+
+/** One readable line per step in the server terminal — lets a demo show,
+ * side by side with the chat, that the backend really runs the agent. */
+function logTurn(kind: string, chatbotId: string, threadId: string, r: CallAgentResult) {
+  if (process.env.AGENT_TURN_LOG === "off") return;
+  const tag = `[agent] ${kind} · bot ${chatbotId.slice(-6)} · chat ${threadId.slice(-10)}`;
+  if (r.takenOver) {
+    console.log(`${tag} · owner has taken over — AI not run`);
+    return;
+  }
+  console.log(`${tag} · ${((r.ms ?? 0) / 1000).toFixed(1)}s`);
+  for (const t of r.trace) console.log(`   → ${t.subagent}: ${t.task.slice(0, 110)}`);
+  for (const st of r.steps ?? []) {
+    console.log(`     ${st.ok ? "✓" : "✗"} ${st.tool} (${st.ms} ms)${st.note ? ` — ${st.note}` : ""}`);
+  }
+  if (r.pendingApprovalId) console.log("   ⏸ waiting for owner approval");
+}
+
+export async function callAgent(params: CallAgentParams): Promise<CallAgentResult> {
+  const r = await callAgentInner(params);
+  logTurn("message", params.chatbotId, params.threadId, r);
+  return r;
 }
 
 export async function resumeAgent(params: ResumeAgentParams): Promise<CallAgentResult> {
-  const ctx = createInitialContext({
-    chatbotId: params.chatbotId,
-    userId: params.userId,
-    threadId: params.threadId,
-  });
-
-  const agent = await buildAgent(ctx);
-  const config = { configurable: { thread_id: `${params.chatbotId}:${params.threadId}` } };
-  const sinceIndex = await priorMessageCount(agent, config);
-
-  const result: any = await agent.invoke(
-    new Command({ resume: { decisions: [params.decision] } }),
-    config
-  );
-
-  const interruptValue = result?.__interrupt__?.[0]?.value;
-  if (interruptValue) {
-    await persistPendingApproval(ctx, interruptValue);
-    return {
-      text: "Let me check on that and get back to you shortly.",
-      trace: extractTrace(result, sinceIndex),
-      pendingApprovalId: `${params.chatbotId}:${params.threadId}`,
-    };
-  }
-
-  return { text: extractFinalText(result), trace: extractTrace(result, sinceIndex) };
+  const r = await resumeAgentInner(params);
+  logTurn(`approval ${params.decision?.type ?? ""}`.trim(), params.chatbotId, params.threadId, r);
+  return r;
 }

@@ -1,6 +1,7 @@
 import clientPromise from "@/db";
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeWhatsappQr } from "../../_lib/authorize";
+import { setTakeover } from "@/agents/conversation-control";
 
 /**
  * GET /chatbot/dashboard/whatsapp-qr/auto-reply/api?chatbotId=&userId=
@@ -59,6 +60,14 @@ export async function POST(req: NextRequest) {
         ? { $addToSet: { manualNumbers: phoneKey } }
         : { $pull: { manualNumbers: phoneKey as any } }
     );
+
+    // Mirror into the agent's takeover record, so that when AI is switched
+    // back on the agent's next reply knows staff handled this stretch.
+    try {
+      await setTakeover(chatbotId, phoneKey, !!enable, String(userId));
+    } catch (e: any) {
+      console.error("[WA-QR auto-reply POST] takeover mirror failed:", e?.message);
+    }
 
     const updated = await sessionsCol.findOne(
       { chatbotId },

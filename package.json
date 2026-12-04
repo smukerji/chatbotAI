@@ -11,6 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:agents": "node --experimental-strip-types --test scripts/agent-rules.test.ts",
     "test:hybrid-rerank": "node scripts/test-hybrid-rerank.mjs",
     "test:hybrid-query": "node scripts/test-hybrid-query.mjs",
     "hybrid:create-index": "node scripts/create-hybrid-index.mjs",

@@ -695,9 +695,12 @@ const DEEPAGENTS_HARNESS_ENABLED = process.env.DEEPAGENTS_HARNESS_ENABLED === "t
  * state lives in the LangGraph checkpointer, not a previous_response_id chain.
  */
 async function getDeepAgentReply(userMessage, chatbotDoc, chatbotSettings, phoneKey) {
+  const headers = { "Content-Type": "application/json" };
+  // Lets /api/agents/reply trust the sender number below (see that route).
+  if (process.env.AGENTS_INTERNAL_SECRET) headers["x-torri-internal"] = process.env.AGENTS_INTERNAL_SECRET;
   const r = await fetchWithTimeout(`${PINECONE_BASE}api/agents/reply`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({
       chatbotId: chatbotDoc.chatbotId,
       userId: chatbotDoc.userId,
@@ -706,6 +709,8 @@ async function getDeepAgentReply(userMessage, chatbotDoc, chatbotSettings, phone
       model: chatbotSettings?.model,
       baseInstruction: chatbotSettings?.instruction ?? "",
       channel: "whatsapp",
+      // The WhatsApp sender's own number, from the incoming message's JID.
+      knownContact: { phone: phoneKey },
     }),
   });
   if (!r.ok) {

@@ -34,7 +34,13 @@ type EventMap = {
   requiresAction: { responseId: string; toolCalls: ToolCall[] };
   completed: void;
   error: { message: string };
-  agentMeta: { trace: AgentTraceEntry[]; pendingApprovalId: string | null };
+  agentMeta: {
+    trace: AgentTraceEntry[];
+    pendingApprovalId: string | null;
+    leadChangeId?: string | null;
+    steps?: { tool: string; ok: boolean; ms: number; note?: string }[];
+    ms?: number | null;
+  };
 };
 
 export type AgentTraceEntry = { subagent: string; task: string };
@@ -188,6 +194,9 @@ export class ResponseStream {
             this.emit("agentMeta", {
               trace: event.trace ?? [],
               pendingApprovalId: event.pendingApprovalId ?? null,
+              leadChangeId: event.leadChangeId ?? null,
+              steps: event.steps ?? [],
+              ms: event.ms ?? null,
             });
           }
 

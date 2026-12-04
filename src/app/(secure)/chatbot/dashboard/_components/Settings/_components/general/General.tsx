@@ -4,7 +4,7 @@ import Icon from "@/app/_components/Icon/Icon";
 import DocumentIcon from "@/assets/svg/DocumentIcon";
 import DeleteIcon from "@/assets/svg/DeleteIcon";
 import { useCookies } from "react-cookie";
-import { message, Select } from "antd";
+import { message, Select, Switch } from "antd";
 import DeleteModal from "../../../Modal/DeleteModal";
 import { CreateBotContext } from "../../../../../../../_helpers/client/Context/CreateBotContext";
 import { UserDetailsContext } from "../../../../../../../_helpers/client/Context/UserDetailsContext";
@@ -52,6 +52,31 @@ function General({ chatbotId, chatbotName, assistantType }: any) {
     chatbotSettings?.bookingTimezone ?? "UTC"
   );
   const [savingTimezone, setSavingTimezone] = useState(false);
+  // Default ON: an owner who never changed it keeps approvals.
+  const [approvalRequired, setApprovalRequired] = useState<boolean>(
+    chatbotSettings?.bookingApprovalRequired !== false
+  );
+  const [savingApproval, setSavingApproval] = useState(false);
+
+  const saveApprovalRequired = async (next: boolean) => {
+    const prev = approvalRequired;
+    setApprovalRequired(next);
+    setSavingApproval(true);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_WEBSITE_URL}chatbot/api/setting/api`, {
+        method: "PUT",
+        body: JSON.stringify({ chatbotId, userId: cookies?.userId, bookingApprovalRequired: next }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      message.success(next ? "Bookings will wait for your approval." : "Bookings will now be made straight away.");
+      chatbotSettingContext?.loadData({ ...chatbotSettings, bookingApprovalRequired: next });
+    } catch {
+      setApprovalRequired(prev);
+      message.error("Couldn't save the approval setting");
+    } finally {
+      setSavingApproval(false);
+    }
+  };
 
   const isBookingAgent = assistantType === "booking-agent-general";
 
@@ -189,6 +214,26 @@ function General({ chatbotId, chatbotName, assistantType }: any) {
           >
             <div className="save-btn-content">{savingTimezone ? "Saving…" : "Save"}</div>
           </button>
+        </div>
+      )}
+
+      {/* Booking approvals — only shown for booking agents */}
+      {isBookingAgent && (
+        <div className="parent-name-btn" style={{ marginTop: 16 }}>
+          <div className="name-container">
+            <div className="name-container-details">
+              Bookings need my approval
+              <span style={{ fontSize: 11, color: "#888", marginLeft: 6 }}>
+                (on: every new booking, change or cancellation waits for you to approve it in the chat)
+              </span>
+            </div>
+          </div>
+          <Switch
+            checked={approvalRequired}
+            loading={savingApproval}
+            onChange={saveApprovalRequired}
+            aria-label="Bookings need my approval"
+          />
         </div>
       )}
 

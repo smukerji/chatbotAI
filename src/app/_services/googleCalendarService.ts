@@ -176,6 +176,79 @@ export async function isSlotAvailable(
   return busy.length === 0;
 }
 
+/**
+ * Find open start times on one date of the connected calendar.
+ * One freebusy query covers the whole opening window; candidate starts step
+ * every `stepMinutes`, skip anything already past, and stop at `maxSlots`.
+ * Times are returned as local "YYYY-MM-DDTHH:MM:SS" strings in `timezone`,
+ * the same format create_booking takes, so the agent can pass one straight back.
+ */
+export async function findOpenSlots(
+  chatbotId: string,
+  date: string,
+  opts: {
+    timezone?: string;
+    openTime?: string; // "HH:MM"
+    closeTime?: string; // "HH:MM"
+    durationMinutes?: number;
+    stepMinutes?: number;
+    maxSlots?: number;
+  } = {}
+): Promise<{ timezone: string; openTime: string; closeTime: string; slots: string[] }> {
+  let tz = opts.timezone;
+  if (!tz) {
+    const { default: clientPromise } = await import("@/db");
+    const db = (await clientPromise!).db();
+    const settings = await db.collection("chatbot-settings").findOne({ chatbotId });
+    tz = settings?.bookingTimezone ?? "UTC";
+  }
+  const resolvedTz: string = tz ?? "UTC";
+  const openTime = /^\d{2}:\d{2}$/.test(opts.openTime ?? "") ? opts.openTime! : "09:00";
+  const closeTime = /^\d{2}:\d{2}$/.test(opts.closeTime ?? "") ? opts.closeTime! : "18:00";
+  const duration = Math.max(15, opts.durationMinutes ?? 60);
+  const step = Math.max(15, opts.stepMinutes ?? 30);
+  const maxSlots = Math.min(10, Math.max(1, opts.maxSlots ?? 3));
+
+  const toMinutes = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const localAt = (mins: number) =>
+    `${date}T${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}:00`;
+  const msOf = (localIso: string) => new Date(toRFC3339(localIso, resolvedTz)).getTime();
+
+  const openMin = toMinutes(openTime);
+  const closeMin = toMinutes(closeTime);
+  if (closeMin - openMin < duration) {
+    return { timezone: resolvedTz, openTime, closeTime, slots: [] };
+  }
+
+  const calendar = await getCalendarClient(chatbotId);
+  const response = await calendar.freebusy.query({
+    requestBody: {
+      timeMin: toRFC3339(localAt(openMin), resolvedTz),
+      timeMax: toRFC3339(localAt(closeMin), resolvedTz),
+      items: [{ id: "primary" }],
+    },
+  });
+  const busy = (response.data.calendars?.["primary"]?.busy ?? []).map((b) => ({
+    start: new Date(b.start as string).getTime(),
+    end: new Date(b.end as string).getTime(),
+  }));
+
+  const now = Date.now();
+  const slots: string[] = [];
+  for (let start = openMin; start + duration <= closeMin && slots.length < maxSlots; start += step) {
+    const startIso = localAt(start);
+    const s = msOf(startIso);
+    const e = msOf(localAt(start + duration));
+    if (s <= now) continue;
+    const clashes = busy.some((b) => s < b.end && e > b.start);
+    if (!clashes) slots.push(startIso);
+  }
+  return { timezone: resolvedTz, openTime, closeTime, slots };
+}
+
 /** Create a calendar event and return its event ID. */
 export async function createCalendarEvent(
   chatbotId: string,

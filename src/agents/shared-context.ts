@@ -14,6 +14,12 @@ export interface SharedContext {
   lastOrderId?: string;
   pendingBookingId?: string;
   lastBookingId?: string;
+  /** Phone the CHANNEL vouches for (WhatsApp sender). Never a typed claim. */
+  verifiedPhone?: string;
+  /** agent_lead_changes _id of this turn's lead save — lets the owner undo it. */
+  lastLeadChangeId?: string;
+  /** This bot's setting: do booking changes wait for owner approval? Default true. */
+  bookingApprovalRequired?: boolean;
 }
 
 export function createInitialContext(params: {
@@ -21,11 +27,13 @@ export function createInitialContext(params: {
   userId: string;
   threadId: string;
   channel?: SharedContext["channel"];
+  verifiedPhone?: string;
 }): SharedContext {
   return {
     chatbotId: params.chatbotId,
     userId: params.userId,
     threadId: params.threadId,
     channel: params.channel,
+    verifiedPhone: params.verifiedPhone,
   };
 }

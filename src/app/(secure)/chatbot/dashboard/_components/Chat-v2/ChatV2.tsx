@@ -240,7 +240,13 @@ function ChatV2({
   /// mirrors currentToolSources' lifecycle (set on stream event, attached to
   /// the message on "completed"). Only ever populated when
   /// DEEPAGENTS_WIDGET_ENABLED is on server-side; stays empty otherwise.
-  const currentAgentMeta = useRef<{ trace: any[]; pendingApprovalId: string | null } | null>(null);
+  const currentAgentMeta = useRef<{
+    trace: any[];
+    pendingApprovalId: string | null;
+    leadChangeId?: string | null;
+    steps?: any[];
+    ms?: number | null;
+  } | null>(null);
 
   /// Responses API: tracks the last response ID for conversation chaining
   const previousResponseId = useRef<string | null>(null);
@@ -799,7 +805,14 @@ function ChatV2({
   /// the card just vanished and the stale pre-approval bubble was left
   /// looking like the final answer. Append the real reply as its own
   /// message, with its own trace/approval metadata, same as a normal turn.
-  const handleApprovalResolved = (result?: { text: string; trace: any[]; pendingApprovalId?: string }) => {
+  const handleApprovalResolved = (result?: {
+    text: string;
+    trace: any[];
+    pendingApprovalId?: string;
+    leadChangeId?: string;
+    steps?: any[];
+    ms?: number;
+  }) => {
     if (!result?.text) return;
     appendMessage("assistant", result.text);
     setMessages((prevMessages: any) => {
@@ -808,7 +821,13 @@ function ChatV2({
         if (updatedMessages[i].role === "assistant") {
           updatedMessages[i] = {
             ...updatedMessages[i],
-            agentMeta: { trace: result.trace ?? [], pendingApprovalId: result.pendingApprovalId ?? null },
+            agentMeta: {
+              trace: result.trace ?? [],
+              pendingApprovalId: result.pendingApprovalId ?? null,
+              leadChangeId: result.leadChangeId ?? null,
+              steps: result.steps ?? [],
+              ms: result.ms ?? null,
+            },
           };
           break;
         }
@@ -1604,6 +1623,8 @@ function ChatV2({
                           <AgentTrace
                             trace={message.agentMeta.trace}
                             pendingApprovalId={message.agentMeta.pendingApprovalId}
+                            steps={message.agentMeta.steps ?? []}
+                            ms={message.agentMeta.ms ?? null}
                           />
                           {message.agentMeta.pendingApprovalId && (
                             <AgentApprovalSlot
@@ -1622,6 +1643,7 @@ function ChatV2({
                                   (t: any) => t.subagent === "lead-agent"
                                 )?.task || "new contact details"
                               }
+                              changeId={message.agentMeta.leadChangeId ?? null}
                             />
                           )}
                         </>

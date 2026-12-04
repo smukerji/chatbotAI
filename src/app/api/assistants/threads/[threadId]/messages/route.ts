@@ -26,6 +26,9 @@ function streamAgentReplyAsSSE(agentResult: {
   text: string;
   trace?: { subagent: string; task: string }[];
   pendingApprovalId?: string;
+  leadChangeId?: string;
+  steps?: { tool: string; ok: boolean; ms: number; note?: string }[];
+  ms?: number;
 }): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   const fakeId = `deepagents_${Date.now()}`;
@@ -39,6 +42,9 @@ function streamAgentReplyAsSSE(agentResult: {
         type: "torri.agent_meta",
         trace: agentResult.trace ?? [],
         pendingApprovalId: agentResult.pendingApprovalId ?? null,
+        leadChangeId: agentResult.leadChangeId ?? null,
+        steps: agentResult.steps ?? [],
+        ms: agentResult.ms ?? null,
       });
       send({ type: "response.completed", response: { id: fakeId, output: [] } });
       controller.enqueue(encoder.encode("data: [DONE]\n\n"));

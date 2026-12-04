@@ -33,6 +33,10 @@ export async function POST(req: NextRequest) {
       threadId: doc.threadId,
       decision:
         decision === "approve" ? { type: "approve" } : { type: "reject", message: rejectionMessage },
+      model: doc.model ?? undefined,
+      baseInstruction: doc.baseInstruction ?? undefined,
+      channel: doc.channel ?? undefined,
+      verifiedPhone: doc.verifiedPhone ?? undefined,
     });
 
     await approvals.updateOne(

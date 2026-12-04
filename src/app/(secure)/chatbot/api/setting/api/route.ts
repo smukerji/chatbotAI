@@ -141,6 +141,7 @@ async function updateChatbotSettings(request: NextRequest) {
       rateLimitTime,
       allowIframe,
       bookingTimezone,
+      bookingApprovalRequired,
     } = body;
 
     /// extract only the field that need to be updated
@@ -184,6 +185,7 @@ async function updateChatbotSettings(request: NextRequest) {
       ...(rateLimitTime !== undefined && { rateLimitTime }),
       ...(allowIframe !== undefined && { allowIframe }),
       ...(bookingTimezone !== undefined && { bookingTimezone }),
+      ...(bookingApprovalRequired !== undefined && { bookingApprovalRequired }),
     };
     const collection = db.collection("chatbot-settings");
 
@@ -242,4 +244,5 @@ updateChatbotSettings.schema = joi.object({
   rateLimitTime: joi.number().optional(),
   allowIframe: joi.boolean().optional(),
   bookingTimezone: joi.string().optional(),
+  bookingApprovalRequired: joi.boolean().optional(),
 });

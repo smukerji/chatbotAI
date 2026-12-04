@@ -254,7 +254,7 @@ export async function PUT(req: NextRequest) {
     const db = (await clientPromise!).db();
     const booking = await db
       .collection("bookings")
-      .findOne({ bookingId, customerEmail, status: { $ne: "cancelled" } });
+      .findOne({ bookingId, customerEmail, chatbotId, status: { $ne: "cancelled" } });
 
     if (!booking) {
       return NextResponse.json(
@@ -310,7 +310,7 @@ export async function PUT(req: NextRequest) {
 
     await db
       .collection("bookings")
-      .updateOne({ bookingId }, { $set: updateFields });
+      .updateOne({ bookingId, chatbotId }, { $set: updateFields });
 
     return NextResponse.json({
       success: true,
@@ -344,7 +344,7 @@ export async function DELETE(req: NextRequest) {
     const db = (await clientPromise!).db();
     const booking = await db
       .collection("bookings")
-      .findOne({ bookingId, customerEmail, status: { $ne: "cancelled" } });
+      .findOne({ bookingId, customerEmail, chatbotId, status: { $ne: "cancelled" } });
 
     if (!booking) {
       return NextResponse.json(
@@ -363,7 +363,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     await db.collection("bookings").updateOne(
-      { bookingId },
+      { bookingId, chatbotId },
       {
         $set: {
           status: "cancelled",

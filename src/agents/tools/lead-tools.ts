@@ -2,6 +2,7 @@ import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import clientPromise from "../../db";
 import type { SharedContext } from "../shared-context";
+import { findLeadByVerifiedPhone, phoneVariants } from "../customer-memory";
 
 /** Matches either email or phone — used only as a cross-thread fallback (the same
  * contact messaging again on a different conversation) when no same-thread lead exists yet. */
@@ -10,12 +11,14 @@ function contactFilter(
   userId: string,
   contact: { email?: string; phone?: string }
 ) {
-  const or: Record<string, string>[] = [];
+  const or: Record<string, any>[] = [];
   if (contact.email) or.push({ "leadDetails.email": contact.email });
-  if (contact.phone) or.push({ "leadDetails.number": contact.phone });
+  if (contact.phone) or.push({ "leadDetails.number": { $in: phoneVariants(contact.phone) } });
   if (or.length === 0) return null;
   return { chatbotId, userId, $or: or };
 }
+
+const FIELDS = ["email", "number", "name", "notes"] as const;
 
 export function buildLeadTools(ctx: SharedContext) {
   const saveLead = tool(
@@ -35,11 +38,20 @@ export function buildLeadTools(ctx: SharedContext) {
         threadId: ctx.threadId,
       });
 
+      // Verified WhatsApp sender: their number identifies the lead outright.
+      if (!existing && ctx.verifiedPhone) {
+        existing = await findLeadByVerifiedPhone(ctx.chatbotId, ctx.userId, ctx.verifiedPhone);
+      }
+
       // No same-thread record yet — fall back to cross-thread contact matching
       // (this same person messaging again on a different conversation).
+      let returning = false;
       if (!existing) {
         const filter = contactFilter(ctx.chatbotId, ctx.userId, args);
         if (filter) existing = await leads.findOne(filter);
+        returning = !!existing;
+      } else if (existing.threadId !== ctx.threadId) {
+        returning = true;
       }
 
       const leadDetails: Record<string, string> = {};
@@ -47,31 +59,73 @@ export function buildLeadTools(ctx: SharedContext) {
       if (args.phone) leadDetails.number = args.phone;
       if (args.name) leadDetails.name = args.name;
       if (args.notes) leadDetails.notes = args.notes;
+      // WhatsApp: the sender's verified number belongs on their record even if
+      // they never typed it — it's how we recognise them next time.
+      if (!leadDetails.number && ctx.verifiedPhone && !existing?.leadDetails?.number) {
+        leadDetails.number = ctx.verifiedPhone;
+      }
 
       if (Object.keys(leadDetails).length === 0) {
         return JSON.stringify({ success: false, message: "Nothing to save" });
       }
 
+      const now = new Date();
+      let leadId: any;
+      let change: Record<string, any>;
+
       if (existing) {
+        leadId = existing._id;
+        // Record the prior value of every field this save touches (null =
+        // field was absent) so the owner can undo exactly this change.
+        const before: Record<string, any> = { threadId: existing.threadId ?? null };
+        const after: Record<string, any> = { threadId: ctx.threadId };
+        for (const [k, v] of Object.entries(leadDetails)) {
+          before[`leadDetails.${k}`] = existing.leadDetails?.[k] ?? null;
+          after[`leadDetails.${k}`] = v;
+        }
         await leads.updateOne(
           { _id: existing._id },
           {
-            $set: {
-              threadId: ctx.threadId,
-              ...Object.fromEntries(Object.entries(leadDetails).map(([k, v]) => [`leadDetails.${k}`, v])),
-            },
+            $set: { ...after, lastSeenAt: now },
+            $addToSet: { threadIds: ctx.threadId },
           }
         );
+        change = { kind: "updated", before, after };
       } else {
-        await leads.insertOne({
-          timestamp: new Date(),
+        const res = await leads.insertOne({
+          timestamp: now,
+          firstSeenAt: now,
+          lastSeenAt: now,
           chatbotId: ctx.chatbotId,
           userId: ctx.userId,
           threadId: ctx.threadId,
+          threadIds: [ctx.threadId],
           leadDetails,
         });
+        leadId = res.insertedId;
+        const after: Record<string, any> = { threadId: ctx.threadId };
+        for (const [k, v] of Object.entries(leadDetails)) after[`leadDetails.${k}`] = v;
+        change = { kind: "created", before: null, after };
       }
-      return JSON.stringify({ success: true });
+
+      const log = await db.collection("agent_lead_changes").insertOne({
+        chatbotId: ctx.chatbotId,
+        userId: ctx.userId,
+        threadId: ctx.threadId,
+        leadId,
+        ...change,
+        createdAt: now,
+        undoneAt: null,
+      });
+      ctx.lastLeadChangeId = String(log.insertedId);
+
+      // Returning customer: say so, but never echo stored details back unless
+      // the channel verified who this is (see customer-memory.ts).
+      return JSON.stringify({
+        success: true,
+        returningCustomer: returning,
+        identityVerified: !!ctx.verifiedPhone,
+      });
     },
     {
       name: "save_lead",
@@ -88,22 +142,28 @@ export function buildLeadTools(ctx: SharedContext) {
   );
 
   const getLead = tool(
-    async (args: { email?: string; phone?: string }) => {
+    async () => {
       const db = (await clientPromise).db();
       const leads = db.collection("leads");
 
+      // Only what this same conversation told us, or the verified sender's own
+      // record. Looking a lead up by a typed email/phone would let anyone read
+      // someone else's details, so that is deliberately not offered.
       let lead = await leads.findOne({ chatbotId: ctx.chatbotId, userId: ctx.userId, threadId: ctx.threadId });
-      if (!lead) {
-        const filter = contactFilter(ctx.chatbotId, ctx.userId, args);
-        if (!filter) return JSON.stringify({ success: false, message: "Need an email or phone to look up a lead" });
-        lead = await leads.findOne(filter);
+      if (!lead && ctx.verifiedPhone) {
+        lead = await findLeadByVerifiedPhone(ctx.chatbotId, ctx.userId, ctx.verifiedPhone);
       }
-      return JSON.stringify({ success: true, lead: lead?.leadDetails ?? null });
+      if (!lead) return JSON.stringify({ success: true, lead: null });
+      const d = lead.leadDetails ?? {};
+      const out: Record<string, string> = {};
+      for (const f of FIELDS) if (d[f]) out[f === "number" ? "phone" : f] = d[f];
+      return JSON.stringify({ success: true, lead: out });
     },
     {
       name: "get_lead",
-      description: "Look up what we already know about a contact by email or phone.",
-      schema: z.object({ email: z.string().optional(), phone: z.string().optional() }),
+      description:
+        "Recall what this customer has already told us in this conversation (or, on WhatsApp, what is on file for their verified number).",
+      schema: z.object({}),
     }
   );
 

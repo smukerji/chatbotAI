@@ -1332,6 +1332,9 @@ async function whatsAppOperation(res: any) {
           model: userChatBotModel.model,
           baseInstruction: userChatBotModel?.instruction ?? "",
           channel: "whatsapp",
+          // No knownContact here on purpose: this POST does not verify Meta's
+          // X-Hub-Signature-256, so the sender number could be forged. Add
+          // signature verification before trusting it as a verified identity.
         });
         aiResponse = agentResult.text;
         const completionTokens = encode(aiResponse).length;
