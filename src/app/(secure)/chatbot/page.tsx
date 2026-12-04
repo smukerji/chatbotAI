@@ -13,8 +13,6 @@ import { Modal, Spin, message, Button } from "antd";
 import React, { Suspense, useContext, useEffect, useState } from "react";
 import { useCookies } from "react-cookie";
 import "./chatbot.scss";
-import Image from "next/image";
-import noChatbotBg from "../../../../public/sections-images/common/no-chatbot-icon.svg";
 // import gridIcon from "../../../../public/svgs/grid-icon.svg";
 import GridLayout from "./_components/GridLayout";
 import TableLayout from "./_components/TableLayout";
@@ -34,7 +32,6 @@ import { CreateBotContext } from "../../_helpers/client/Context/CreateBotContext
 import { UserDetailsContext } from "../../_helpers/client/Context/UserDetailsContext";
 import { JWT_EXPIRED } from "../../_helpers/errorConstants";
 import axios from "axios";
-import voiceAssistantPreview from "../../../../public/voiceBot/voice-bot-preview.svg";
 
 import { CreateVoiceBotContext } from "../../_helpers/client/Context/VoiceBotContextApi";
 import VoicebotTableLayout from "./_components/VoicebotTableLayout";
@@ -470,86 +467,116 @@ function Chatbot() {
   const planName = userDetails?.plan?.name;
   const statsLoading = isVoiceBotActived ? voiceBotLoading : loading;
 
+  /// greeting uses the real first name from the header's user details
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const rawFirstName = String(userDetails?.firstName || "").trim();
+  const firstName = rawFirstName
+    ? rawFirstName.charAt(0).toUpperCase() + rawFirstName.slice(1)
+    : "";
+
+  /// "live" = chatbots that have finished training at least once
+  const liveCount = chatbotData.filter((bot: any) => !!bot?.lastTrained).length;
+
+  /// plan limits (stored as strings on some plans)
+  const chatbotLimit = Number(userDetails?.plan?.numberOfChatbot) || 0;
+  const chatbotsCreated = Number(userDetails?.noOfChatbotsUserCreated);
+  const usedSlots = Number.isFinite(chatbotsCreated) && chatbotsCreated > 0
+    ? chatbotsCreated
+    : chatbotData.length;
+  const slotsLeft = chatbotLimit ? Math.max(chatbotLimit - usedSlots, 0) : undefined;
+
+  const numericMessageLimit = Number(messageLimit) || 0;
+  const messagePercent =
+    planMessagesUsed !== undefined && numericMessageLimit
+      ? Math.min((planMessagesUsed / numericMessageLimit) * 100, 100)
+      : undefined;
+  const messagePercentLabel =
+    messagePercent === undefined
+      ? ""
+      : messagePercent > 0 && messagePercent < 1
+      ? "<1%"
+      : `${Math.round(messagePercent)}%`;
+
+  const planEndDate = user?.endDate ? new Date(user.endDate) : null;
+  const planEndValid = planEndDate && !isNaN(planEndDate.getTime());
+  const planExpired = !!(planEndValid && planEndDate! < new Date());
+
+  const formatNumber = (value: any) => Number(value || 0).toLocaleString();
+
+  /// create a new chatbot (same rules as before: expired plan → pricing, limit → modal)
+  const createChatbotHandler = () => {
+    if (user && new Date(user?.endDate) < new Date()) {
+      message.warning(
+        "Your plan has expired. Renew or upgrade to create a new chatbot."
+      );
+      router.push("/home/pricing");
+      return;
+    }
+    if (
+      userDetails?.noOfChatbotsUserCreated + 1 >
+      userDetails?.plan?.numberOfChatbot
+    ) {
+      setOpenLimitModel(true);
+      return;
+    }
+    window.location.href = "/create-first-assistant?source=chatbot";
+  };
+
   if (status === "authenticated" || cookies?.userId) {
     return (
       <div
         className="chatbot-list-container"
         onClick={() => openMenu && setOpenMenu(null)}
       >
-        {/*------------------------------------------stat strip----------------------------------------------*/}
-        <div className="stat-strip">
-          <div className="stat-tile">
-            <div className="stat-label">Active assistants</div>
-            <div className="stat-value">
-              {statsLoading ? (
-                <span className="stat-skeleton" />
-              ) : isVoiceBotActived ? (
-                voiceAssistantList?.length || 0
-              ) : (
-                chatbotData.length
-              )}
-            </div>
-          </div>
-          <div className="stat-tile">
-            <div className="stat-label">Messages used</div>
-            <div className="stat-value">
-              {loading ? (
-                <span className="stat-skeleton" />
-              ) : planMessagesUsed !== undefined && messageLimit ? (
-                /// plan usage — same counter the header shows, so the two always agree
-                <>
-                  {planMessagesUsed}
-                  <span className="stat-value-limit"> / {messageLimit}</span>
-                </>
-              ) : (
-                totalMessagesSent
-              )}
-            </div>
-            {!loading && planMessagesUsed !== undefined && messageLimit ? (
-              <div
-                style={{
-                  fontSize: 12,
-                  marginTop: 4,
-                  color: "var(--tr-color-muted)",
-                }}
+        {/*------------------------------------------hero----------------------------------------------*/}
+        <div className="cl-hero">
+          <div className="cl-hero-text">
+            {firstName ? (
+              <span className="cl-greeting">
+                {greeting}, {firstName}
+              </span>
+            ) : null}
+            <h1 className="cl-headline">
+              Your <span className="cl-gradient-text">assistants</span> are
+              working
+            </h1>
+            {isVoiceBotActived ? null : loading ? (
+              <span className="cl-live-badge cl-live-placeholder" aria-hidden="true" />
+            ) : chatbotData.length > 0 ? (
+              <span
+                className={`cl-live-badge${liveCount ? "" : " cl-live-badge-idle"}`}
               >
-                {totalMessagesSent} all-time across your chatbots
-              </div>
+                <span className="cl-pulse-dot" aria-hidden="true" />
+                {liveCount
+                  ? `${liveCount} live`
+                  : "No trained assistants yet"}
+                {liveCount && liveCount < chatbotData.length
+                  ? ` · ${chatbotData.length - liveCount} still in draft`
+                  : ""}
+              </span>
             ) : null}
           </div>
-          <div className="stat-tile stat-tile-plan">
-            <div className="stat-label">Plan</div>
-            <div className="stat-value stat-value-plan">
-              {loading || !userDetails?.plan ? (
-                loading ? <span className="stat-skeleton stat-skeleton-wide" /> : "No active plan"
-              ) : (
-                planName
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/*------------------------------------------title----------------------------------------------*/}
-        <div className="title-container">
-          <div className="title-header-container">
-            <h1
-              className={!isVoiceBotActived ? "title activate-title" : "title"}
-              onClick={() => voiceBotActiveDeactiveHandler(false)}
+          <div className="cl-search">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
             >
-              My Chatbots
-            </h1>
-            <h1
-              className={isVoiceBotActived ? "title activate-title" : "title"}
-              onClick={() => voiceBotActiveDeactiveHandler(true)}
-            >
-              My Voicebot
-            </h1>
-          </div>
-
-          <div className="action-container">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
             <input
               className="assistant-search-input"
               type="text"
+              aria-label={
+                isVoiceBotActived ? "Search voicebots" : "Search assistants"
+              }
               placeholder={
                 isVoiceBotActived ? "Search voicebots" : "Search assistants"
               }
@@ -557,6 +584,137 @@ function Chatbot() {
               onChange={(event) => setSearch(event.target.value)}
               onClick={(event) => event.stopPropagation()}
             />
+          </div>
+        </div>
+
+        {/*------------------------------------------stat cards----------------------------------------------*/}
+        <div className="stat-strip">
+          <div className="stat-tile stat-tile-blue">
+            <span className="stat-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="8" width="18" height="12" rx="3" />
+                <path d="M12 8V4M8 14h.01M16 14h.01" />
+              </svg>
+            </span>
+            <div className="stat-body">
+              <div className="stat-label">
+                {isVoiceBotActived ? "Voicebots" : "Active assistants"}
+              </div>
+              <div className="stat-value">
+                {statsLoading ? (
+                  <span className="stat-skeleton" />
+                ) : isVoiceBotActived ? (
+                  voiceAssistantList?.length || 0
+                ) : (
+                  <>
+                    {chatbotData.length}
+                    {chatbotLimit ? (
+                      <span className="stat-value-limit"> / {chatbotLimit}</span>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="stat-tile stat-tile-violet">
+            {messagePercent !== undefined && !loading ? (
+              <div
+                className="stat-ring"
+                role="img"
+                aria-label={`${formatNumber(planMessagesUsed)} of ${formatNumber(numericMessageLimit)} messages used`}
+                style={{
+                  background: `conic-gradient(#A78BFA 0 ${Math.max(messagePercent, planMessagesUsed ? 1.5 : 0)}%, rgba(255,255,255,.1) 0 100%)`,
+                }}
+              >
+                <span>{messagePercentLabel}</span>
+              </div>
+            ) : (
+              <span className="stat-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" aria-hidden="true">
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+                </svg>
+              </span>
+            )}
+            <div className="stat-body">
+              <div className="stat-label">Messages used</div>
+              <div className="stat-value">
+                {loading ? (
+                  <span className="stat-skeleton" />
+                ) : planMessagesUsed !== undefined && numericMessageLimit ? (
+                  /// plan usage — same counter the header shows, so the two always agree
+                  <>
+                    {formatNumber(planMessagesUsed)}
+                    <span className="stat-value-limit">
+                      {" "}/ {formatNumber(numericMessageLimit)}
+                    </span>
+                  </>
+                ) : (
+                  formatNumber(totalMessagesSent)
+                )}
+              </div>
+              {!loading && planMessagesUsed !== undefined && numericMessageLimit ? (
+                <div className="stat-caption">
+                  {formatNumber(totalMessagesSent)} all-time across your chatbots
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="stat-tile stat-tile-orange">
+            <span className="stat-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" aria-hidden="true">
+                <path d="M12 2 15 9l7 .5-5.5 4.5L18 21l-6-4-6 4 1.5-7L2 9.5 9 9z" />
+              </svg>
+            </span>
+            <div className="stat-body">
+              <div className="stat-label">Plan</div>
+              <div className="stat-value stat-value-plan">
+                {loading ? (
+                  <span className="stat-skeleton stat-skeleton-wide" />
+                ) : userDetails?.plan?.name ? (
+                  planName
+                ) : (
+                  "No active plan"
+                )}
+              </div>
+              {!loading && planEndValid ? (
+                <div className={`stat-caption${planExpired ? " stat-caption-warn" : ""}`}>
+                  {planExpired ? "Expired" : "Renews"}{" "}
+                  {format(planEndDate as Date, "d MMM yyyy")}
+                </div>
+              ) : null}
+            </div>
+            <Link href="/home/pricing" className="stat-link">
+              {planExpired ? "Renew" : "Upgrade"}
+            </Link>
+          </div>
+        </div>
+
+        {/*------------------------------------------tabs + view toggle----------------------------------------------*/}
+        <div className="title-container">
+          <div className="cl-tabs" role="tablist" aria-label="Assistant type">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isVoiceBotActived}
+              className={!isVoiceBotActived ? "cl-tab active" : "cl-tab"}
+              onClick={() => voiceBotActiveDeactiveHandler(false)}
+            >
+              Chatbots
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isVoiceBotActived}
+              className={isVoiceBotActived ? "cl-tab active" : "cl-tab"}
+              onClick={() => voiceBotActiveDeactiveHandler(true)}
+            >
+              Voicebots
+            </button>
+          </div>
+
+          <div className="action-container">
             <div className="chatbot-list-action">
               <Icon
                 className={
@@ -598,46 +756,26 @@ function Chatbot() {
                 }}
               />
             </div>
-            {/* <Link href={`${process.env.NEXT_PUBLIC_WEBSITE_URL}home`}> */}
             {isVoiceBotActived ? (
-              <button onClick={createVoiceBotHandler}>New Voicebot</button>
-            ) : (
+              /// empty voicebot list shows its own CTA in the empty state
+              !voiceBotLoading && !voiceAssistantList?.length ? null : (
+              <button className="cl-new-btn" onClick={createVoiceBotHandler}>
+                + New voicebot
+              </button>
+              )
+            ) : listType === "table" || chatbotData.length === 0 ? (
+              /// grid view has its own glowing "New assistant" tile
               <button
-                onClick={() => {
-                  // showModal()
-                  /// expired plan: explain instead of a silently disabled button
-                  if (user && new Date(user?.endDate) < new Date()) {
-                    message.warning(
-                      "Your plan has expired. Renew or upgrade to create a new chatbot."
-                    );
-                    router.push("/home/pricing");
-                    return;
-                  }
-                  /// check if user has exceeded the number of creation of bots
-                  if (
-                    userDetails?.noOfChatbotsUserCreated + 1 >
-                    userDetails?.plan?.numberOfChatbot
-                  ) {
-                    setOpenLimitModel(true);
-                    return;
-                  }
-
-                  // setOpenNewChatbotNameModal(true);
-                  window.location.href =
-                    "/create-first-assistant?source=chatbot";
-                }}
+                className="cl-new-btn"
+                onClick={createChatbotHandler}
                 disabled={loading}
                 title={
-                  user && new Date(user?.endDate) < new Date()
-                    ? "Plan expired — renew to create chatbots"
-                    : undefined
+                  planExpired ? "Plan expired — renew to create chatbots" : undefined
                 }
               >
-                New Chatbot
+                + New assistant
               </button>
-            )}
-
-            {/* </Link> */}
+            ) : null}
           </div>
 
           {openLimitModal ? (
@@ -660,6 +798,10 @@ function Chatbot() {
                 setChatbotId={setChatbotId}
                 setOpenDeleteModal={setOpenDeleteModal}
                 setOpenRenameModal={setOpenRenameModal}
+                onCreate={createChatbotHandler}
+                createDisabled={loading}
+                slotsLeft={slotsLeft}
+                planExpired={planExpired}
                 // disabled={user && new Date(user?.endDate) < new Date()}
               />
             )}
@@ -708,11 +850,16 @@ function Chatbot() {
 
             {/*------------------------------------------loading/no-chatbots----------------------------------------------*/}
             {!loading && chatbotData?.length == 0 && (
-              <div className="no-chatbots-container">
-                <Image src={noChatbotBg} alt="no-chatbot-bg" />
-                <p>
-                  You haven&apos;t created any Chatbots. Go ahead and create a
-                  New Chatbot!
+              <div className="no-chatbots-container cl-empty">
+                <span className="cl-empty-icon" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2">
+                    <rect x="3" y="8" width="18" height="12" rx="3" />
+                    <path d="M12 8V4M8 14h.01M16 14h.01" />
+                  </svg>
+                </span>
+                <p className="cl-empty-title">No chatbots yet</p>
+                <p className="cl-empty-sub">
+                  Create your first assistant — 3 quick questions and it&apos;s ready.
                 </p>
               </div>
             )}
@@ -732,12 +879,20 @@ function Chatbot() {
             {voiceBotLoading ? (
               <TrLoader label="Loading your voicebots…" />
             ) : !voiceAssistantList?.length ? (
-              <div className="no-chatbots-container">
-                <Image src={noChatbotBg} alt="no-chatbot-bg" />
-                <p>
-                  You haven&apos;t created any Voicebot. Go ahead and create a
-                  New Voicebot!
+              <div className="no-chatbots-container cl-empty cl-empty-voice">
+                <span className="cl-empty-icon" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2">
+                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                  </svg>
+                </span>
+                <p className="cl-empty-title">No voicebots yet</p>
+                <p className="cl-empty-sub">
+                  Give your business a voice that answers calls for you.
                 </p>
+                <button type="button" className="cl-new-btn" onClick={createVoiceBotHandler}>
+                  + New voicebot
+                </button>
               </div>
             ) : (
               <>
@@ -754,14 +909,16 @@ function Chatbot() {
                       className="voicebot-list-card"
                       onClick={() => selectedAssistantHandler(assistant)}
                     >
-                      <div className="assistant-image">
-                        <Image
-                          alt="assistant image"
-                          src={voiceAssistantPreview}
-                        ></Image>
-                      </div>
-                      <div className="assistant-title">
-                        {assistant.assistantName}
+                      <div className="voicebot-card-top">
+                        <span className="voicebot-avatar" aria-hidden="true">
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2">
+                            <rect x="9" y="3" width="6" height="11" rx="3" />
+                            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                          </svg>
+                        </span>
+                        <div className="assistant-title">
+                          {assistant.assistantName}
+                        </div>
                       </div>
                       <div className="info-content">
                         <div className="info">

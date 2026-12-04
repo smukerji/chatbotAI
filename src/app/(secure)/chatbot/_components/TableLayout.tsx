@@ -12,10 +12,11 @@ import { UserDetailsContext } from "../../../_helpers/client/Context/UserDetails
 
 /// gradient avatar backgrounds, cycled by index - purely decorative, not data
 const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg, #5C8DFF, #2E58EA)",
-  "linear-gradient(135deg, #FFB454, #FF8A3D)",
-  "linear-gradient(135deg, #34D399, #159672)",
-  "linear-gradient(135deg, #9AA3C9, #5A6189)",
+  "linear-gradient(135deg, #2E58EA, #5C8DFF)",
+  "linear-gradient(135deg, #EC4899, #F472B6)",
+  "linear-gradient(135deg, #10B981, #34D399)",
+  "linear-gradient(135deg, #F59E0B, #FCD34D)",
+  "linear-gradient(135deg, #7C5CFF, #A78BFA)",
 ];
 
 /// derive up to two initials from the real chatbot name

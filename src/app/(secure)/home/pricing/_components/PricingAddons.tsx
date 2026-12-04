@@ -9,14 +9,6 @@ import messenger from "../../../../../../public/svgs/messenger.svg";
 import sevenrooms from "../../../../../../public/svgs/sevenrooms.svg";
 import mindbody from "../../../../../../public/svgs/mindbody.svg";
 import instagram from "../../../../../../public/svgs/instagram.svg";
-import { Button } from "antd";
-import ArrowDown from "../../../../../../public/svgs/arrow-down-bold.svg";
-import Msgs from "../../../../../../public/svgs/messages-svg.svg";
-import Training from "../../../../../../public/svgs/training-data.svg";
-import Conversation from "../../../../../../public/svgs/conversationhistory.svg";
-import Leads from "../../../../../../public/svgs/leads.svg";
-import Sentiment from "../../../../../../public/svgs/sentimentdashboard.svg";
-import Onboarding from "../../../../../../public/svgs/onboarding.svg";
 import axios from "axios";
 import { useCookies } from "react-cookie";
 
@@ -46,6 +38,47 @@ function findPrice(prices: any, envPriceId: string) {
   return priceObj ? priceObj.unit_amount / 100 : null;
 }
 
+const fmt = (n: number | null | undefined) =>
+  n === null || n === undefined ? "—" : `$${n.toLocaleString()}`;
+
+const Icon = ({ d }: { d: string }) => (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="#fff"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d={d} />
+  </svg>
+);
+
+const D = {
+  msg: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
+  history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
+  users:
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
+  chart: "M3 3v18h18M7 15l4-4 3 3 5-6",
+  star: "M12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.8 5.8 21 7 14 2 9.3 9 8.5z",
+};
+
+type Item = {
+  name: string;
+  logo?: any;
+  icon?: string;
+  tone?: string;
+  price?: number | null;
+  period?: string;
+  purchased?: boolean;
+  soon?: boolean;
+  onClick?: () => void;
+};
+
 function PricingAddons({
   pricing,
   handleAddonClick,
@@ -53,16 +86,16 @@ function PricingAddons({
   isNextPlan,
 }: any) {
   const [isOpen, setIsOpen] = useState(true);
-  const [cookies, setCookie] = useCookies(["userId"]);
+  const [cookies] = useCookies(["userId"]);
   const [addonData, setAddonData] = useState<any>();
-  const [isNextAddon, setIsNextAddon] = useState<any>(null);
+  const [, setIsNextAddon] = useState<any>(null);
 
   const handleClick = () => {
     setIsOpen(!isOpen);
   };
 
   // Utility function to check if a plan is active
-  const isPlanActive = (planId: number) => {
+  const isPlanActive = (planId: any) => {
     return addonData?.some((item: any) => item.id === planId);
   };
 
@@ -111,489 +144,197 @@ function PricingAddons({
     fetchAddonDetail();
   }, []);
 
-  return (
-    <>
-      <div>
-        <p className="add-ons-head add-ons-title" onClick={handleClick}>
-          Add-ons{" "}
-          <span>
-            <Image src={ArrowDown} alt="down-arrow" />
-          </span>
-        </p>
+  const locked = isNextPlan == false;
 
-        {isOpen && (
-          <>
-            <div className="add-ons">
-              <div className="integration-head">
-                <span className=" integration-title">Integration Options</span>
-              </div>
-              <div className="add-ons-container add-ons-new-container">
-                <div className="add-ons-left">
-                  <div className="add-ons-integration">
-                    <div className="integration-list">
-                      <div className="app-integration">
-                        <div className="integration-name-container">
-                          <Image
-                            src={whatsapp}
-                            alt="no image"
-                            style={{ width: "40px", height: "40px" }}
-                          />
-                          <div className="integration">
-                            <p className="integration-name">Whatsapp</p>
-                            <p className="price">
-                              ${whatsappPrice} <span>per month</span>
-                            </p>
-                          </div>
-                        </div>
-                        {isPlanActive(whatsappIdMonthly) ||
-                        isPlanActive(whatsappIdYearly) ? (
-                          <button
-                            className="app-integration-price-btn"
-                            disabled
-                            title="Already Purchased"
-                          >
-                            <span className="app-integration-price-btn-text">
-                              Purchased
-                            </span>
-                          </button>
-                        ) : (
-                          <button
-                            className="app-integration-price-btn"
-                            onClick={() =>
-                              handleAddonClick(
-                                isYearlyPlan
-                                  ? whatsappIdYearly
-                                  : whatsappIdMonthly
-                              )
-                            }
-                            disabled={isNextPlan == false}
-                          >
-                            <span className="app-integration-price-btn-text">
-                              Get Add-on
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                      <div className="app-integration">
-                        <div className="integration-name-container">
-                          <Image
-                            src={telegram}
-                            alt="no image"
-                            style={{ width: "40px", height: "40px" }}
-                          />
-                          <div className="integration">
-                            <p className="integration-name">Telegram</p>
-                            <p className="price">
-                              ${telegramPrice} <span>per month</span>
-                            </p>
-                          </div>
-                        </div>
-                        {isPlanActive(telegramIdMonthly) ||
-                        isPlanActive(telegramIdYearly) ? (
-                          <button
-                            className="app-integration-price-btn"
-                            disabled
-                            title="Already Purchased"
-                          >
-                            <span className="app-integration-price-btn-text">
-                              Purchased
-                            </span>
-                          </button>
-                        ) : (
-                          <button
-                            className="app-integration-price-btn"
-                            onClick={() =>
-                              handleAddonClick(
-                                isYearlyPlan
-                                  ? telegramIdYearly
-                                  : telegramIdMonthly
-                              )
-                            }
-                            disabled={isNextPlan == false}
-                          >
-                            <span className="app-integration-price-btn-text">
-                              Get Add-on
-                            </span>
-                          </button>
-                        )}
-                        {/* <div className="app-integration-price coming-soon">
-                      Coming soon
-                    </div> */}
-                      </div>
-                      <div className="app-integration">
-                        <div className="integration-name-container">
-                          <Image
-                            src={slack}
-                            height={40}
-                            width={40}
-                            alt="no image"
-                          />
-                          <div className="integration">
-                            <p className="integration-name">Slack</p>
-                            <p className="price">
-                              ${slackPrice} <span>per month</span>
-                            </p>
-                          </div>
-                        </div>
-                        {isPlanActive(slackIdMonthly) ||
-                        isPlanActive(slackIdYearly) ? (
-                          <button
-                            className="app-integration-price-btn"
-                            disabled
-                            title="Already Purchased"
-                          >
-                            <span className="app-integration-price-btn-text">
-                              Purchased
-                            </span>
-                          </button>
-                        ) : (
-                          <button
-                            className="app-integration-price-btn"
-                            onClick={() =>
-                              handleAddonClick(
-                                isYearlyPlan ? slackIdYearly : slackIdMonthly
-                              )
-                            }
-                            disabled={isNextPlan == false}
-                          >
-                            <span className="app-integration-price-btn-text">
-                              Get Add-on
-                            </span>
-                          </button>
-                        )}
-                      </div>
+  const integrations: Item[] = [
+    {
+      name: "WhatsApp",
+      logo: whatsapp,
+      price: whatsappPrice,
+      period: "per month",
+      purchased:
+        isPlanActive(whatsappIdMonthly) || isPlanActive(whatsappIdYearly),
+      onClick: () =>
+        handleAddonClick(isYearlyPlan ? whatsappIdYearly : whatsappIdMonthly),
+    },
+    {
+      name: "Telegram",
+      logo: telegram,
+      price: telegramPrice,
+      period: "per month",
+      purchased:
+        isPlanActive(telegramIdMonthly) || isPlanActive(telegramIdYearly),
+      onClick: () =>
+        handleAddonClick(isYearlyPlan ? telegramIdYearly : telegramIdMonthly),
+    },
+    {
+      name: "Slack",
+      logo: slack,
+      price: slackPrice,
+      period: "per month",
+      purchased: isPlanActive(slackIdMonthly) || isPlanActive(slackIdYearly),
+      onClick: () =>
+        handleAddonClick(isYearlyPlan ? slackIdYearly : slackIdMonthly),
+    },
+    { name: "Instagram", logo: instagram, soon: true },
+    { name: "Messenger", logo: messenger, soon: true },
+    { name: "Sevenrooms", logo: sevenrooms, soon: true },
+    { name: "Mindbody", logo: mindbody, soon: true },
+    { name: "Hubspot", logo: hubspot, soon: true },
+    { name: "Zoho CRM", logo: zoho, soon: true },
+  ];
 
-                      <div className="app-integration">
-                        <div className="integration-name-container">
-                          <Image
-                            src={instagram}
-                            height={40}
-                            width={40}
-                            alt="no image"
-                          />
-                          <p className="integration-name">Instagram</p>
-                        </div>
+  const boosts: Item[] = [
+    {
+      name: "5K Messages",
+      icon: D.msg,
+      tone: "blue",
+      price: msgSmallPrice,
+      period: "per month",
+      onClick: () => handleAddonClick(msgSmall),
+    },
+    {
+      name: "10K Messages",
+      icon: D.msg,
+      tone: "violet",
+      price: msgLargePrice,
+      period: "per month",
+      onClick: () => handleAddonClick(msgLarge),
+    },
+    {
+      name: "Training Data (1M)",
+      icon: D.book,
+      tone: "green",
+      price: trainingDataPrice,
+      period: "per month",
+      onClick: () => handleAddonClick(trainingData),
+    },
+    {
+      name: "Conversation History (3 Years)",
+      icon: D.history,
+      tone: "pink",
+      price: conversationHistoryPrice,
+      period: "per month",
+      purchased:
+        isPlanActive(conversationHistoryMonthly) ||
+        isPlanActive(conversationHistoryYearly),
+      onClick: () =>
+        handleAddonClick(
+          isYearlyPlan ? conversationHistoryYearly : conversationHistoryMonthly
+        ),
+    },
+    {
+      name: "Lead (Unlimited) Individual",
+      icon: D.users,
+      tone: "orange",
+      price: leadsPrice,
+      period: "per month",
+      purchased: isPlanActive(leadsMonthly) || isPlanActive(leadsYearly),
+      onClick: () =>
+        handleAddonClick(isYearlyPlan ? leadsYearly : leadsMonthly),
+    },
+    { name: "Sentiment Dashboard", icon: D.chart, tone: "muted", soon: true },
+  ];
 
-                        <div className="app-integration-price coming-soon">
-                          Coming soon
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div className="add-ons-right">
-                  <div className="add-ons-integration">
-                    {/* <p className="integration-head">Messaging Per Chatbot</p> */}
-                    <div className="integration-list">
-                      <div className="app-integration">
-                        <div className="integration-name-container">
-                          <Image
-                            src={messenger}
-                            height={40}
-                            width={40}
-                            alt="no image"
-                          />
-                          <p className="integration-name">Messenger</p>
-                        </div>
-                        {/* <button
-                      className='app-integration-price-btn'
-                      disabled={hubspotDisable || !enableOne}
-                      onClick={HubspotAddOn}
-                    >
-                      <span className='app-integration-price-btn-text'>Get for $7 USD</span>
-                    </button> */}
-                        <div className="app-integration-price coming-soon">
-                          Coming soon
-                        </div>
-                      </div>
+  const onboardingItem: Item = {
+    name: "Onboarding",
+    icon: D.star,
+    tone: "brand",
+    price: onBoardingPrice,
+    period: "one-off",
+    purchased: isPlanActive(onBoarding),
+    onClick: () => handleAddonClick(onBoarding),
+  };
 
-                      <div className="app-integration">
-                        <div className="integration-name-container">
-                          <Image
-                            src={sevenrooms}
-                            height={40}
-                            width={40}
-                            alt="no image"
-                          />
-                          <p className="integration-name">Sevenrooms</p>
-                        </div>
-                        {/* <button
-                      className='app-integration-price-btn'
-                      disabled={hubspotDisable || !enableOne}
-                      onClick={HubspotAddOn}
-                    >
-                      <span className='app-integration-price-btn-text'>Get for $7 USD</span>
-                    </button> */}
-                        <div className="app-integration-price coming-soon">
-                          Coming soon
-                        </div>
-                      </div>
-
-                      <div className="app-integration">
-                        <div className="integration-name-container">
-                          <Image
-                            src={mindbody}
-                            height={40}
-                            width={40}
-                            alt="no image"
-                          />
-                          <p className="integration-name">Mindbody</p>
-                        </div>
-                        {/* <button
-                      className='app-integration-price-btn'
-                      disabled={hubspotDisable || !enableOne}
-                      onClick={HubspotAddOn}
-                    >
-                      <span className='app-integration-price-btn-text'>Get for $7 USD</span>
-                    </button> */}
-                        <div className="app-integration-price coming-soon">
-                          Coming soon
-                        </div>
-                      </div>
-
-                      <div className="app-integration">
-                        <div className="integration-name-container">
-                          <Image
-                            src={hubspot}
-                            height={40}
-                            width={40}
-                            alt="no image"
-                          />
-                          <p className="integration-name">Hubspot</p>
-                        </div>
-                        {/* <button
-                      className='app-integration-price-btn'
-                      disabled={hubspotDisable || !enableOne}
-                      onClick={HubspotAddOn}
-                    >
-                      <span className='app-integration-price-btn-text'>Get for $7 USD</span>
-                    </button> */}
-                        <div className="app-integration-price coming-soon">
-                          Coming soon
-                        </div>
-                      </div>
-
-                      <div className="app-integration">
-                        <div className="integration-name-container">
-                          <Image
-                            src={zoho}
-                            height={40}
-                            width={40}
-                            alt="no image"
-                          />
-                          <p className="integration-name">Zoho CRM</p>
-                        </div>
-                        <div className="app-integration-price coming-soon">
-                          Coming soon
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="pricing-grid">
-              <div className="pricing-card">
-                <div className="pricing-info">
-                  <div>
-                    <Image src={Msgs} alt="msgs" />
-                  </div>
-                  <div>
-                    <div className="pricing-title">5K Messages</div>
-                    <div className="pricing-amount">
-                      ${msgSmallPrice}{" "}
-                      <span className="pricing-period">per month</span>
-                    </div>
-                  </div>
-                </div>
-
-                <Button
-                  className="pricing-button"
-                  onClick={() => handleAddonClick(msgSmall)}
-                  disabled={isNextPlan == false}
-                >
-                  Get Add-on
-                </Button>
-              </div>
-              <div className="pricing-card">
-                <div className="pricing-info">
-                  <div>
-                    <Image src={Msgs} alt="msgs" />
-                  </div>
-                  <div>
-                    <div className="pricing-title">10K Messages</div>
-                    <div className="pricing-amount">
-                      ${msgLargePrice}{" "}
-                      <span className="pricing-period">per month</span>
-                    </div>
-                  </div>
-                </div>
-
-                <Button
-                  className="pricing-button"
-                  onClick={() => handleAddonClick(msgLarge)}
-                  disabled={isNextPlan == false}
-                >
-                  Get Add-on
-                </Button>
-              </div>
-
-              <div className="pricing-card">
-                <div className="pricing-info">
-                  <div>
-                    <Image src={Training} alt="training" />
-                  </div>
-                  <div>
-                    <div className="pricing-title">Training Data (1M)</div>
-                    <div className="pricing-amount">
-                      ${trainingDataPrice}{" "}
-                      <span className="pricing-period">per month</span>
-                    </div>
-                  </div>
-                </div>
-
-                <Button
-                  className="pricing-button"
-                  onClick={() => handleAddonClick(trainingData)}
-                  disabled={isNextPlan == false}
-                >
-                  Get Add-on
-                </Button>
-              </div>
-              <div className="pricing-card">
-                <div className="pricing-info">
-                  <div>
-                    <Image src={Conversation} alt="conversation" />
-                  </div>
-                  <div>
-                    <div className="pricing-title">
-                      Conversation History (3 Years)
-                    </div>
-                    <div className="pricing-amount">
-                      ${conversationHistoryPrice}{" "}
-                      <span className="pricing-period">per month</span>
-                    </div>
-                  </div>
-                </div>
-                {isPlanActive(conversationHistoryMonthly) ||
-                isPlanActive(conversationHistoryYearly) ? (
-                  <Button
-                    className="pricing-button"
-                    disabled
-                    title="Already Purchased"
-                  >
-                    <span className="app-integration-price-btn-text">
-                      Purchased
-                    </span>
-                  </Button>
-                ) : (
-                  <Button
-                    className="pricing-button"
-                    onClick={() =>
-                      handleAddonClick(
-                        isYearlyPlan
-                          ? conversationHistoryYearly
-                          : conversationHistoryMonthly
-                      )
-                    }
-                    disabled={isNextPlan == false}
-                  >
-                    Get Add-on
-                  </Button>
-                )}
-              </div>
-
-              <div className="pricing-card">
-                <div className="pricing-info">
-                  <div>
-                    <Image src={Leads} alt="leads" />
-                  </div>
-                  <div>
-                    <div className="pricing-title">
-                      Lead (Unlimited) Individual
-                    </div>
-                    <div className="pricing-amount">
-                      ${leadsPrice}{" "}
-                      <span className="pricing-period">per month</span>
-                    </div>
-                  </div>
-                </div>
-                {isPlanActive(leadsMonthly) || isPlanActive(leadsYearly) ? (
-                  <Button
-                    className="pricing-button"
-                    disabled
-                    title="Already Purchased"
-                  >
-                    <span className="app-integration-price-btn-text">
-                      Purchased
-                    </span>
-                  </Button>
-                ) : (
-                  <Button
-                    className="pricing-button"
-                    onClick={() =>
-                      handleAddonClick(
-                        isYearlyPlan ? leadsYearly : leadsMonthly
-                      )
-                    }
-                    disabled={isNextPlan == false}
-                  >
-                    Get Add-on
-                  </Button>
-                )}
-              </div>
-              <div className="pricing-card coming-soon">
-                <div className="pricing-info">
-                  <div className="upcoming">
-                    <Image src={Sentiment} alt="sentiment" />
-                    <div className="pricing-title">Sentiment Dashboard</div>
-                  </div>
-                  <div className="pricing-period">Coming soon</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="onboarding">
-              <p className="title">Onboarding</p>
-              <div className="pricing-card highlight">
-                <div className="pricing-info">
-                  <div>
-                    <Image src={Onboarding} alt="onboarding" />
-                  </div>
-
-                  <div>
-                    <div className="pricing-title">Onboarding</div>
-                    <div className="pricing-amount">
-                      ${onBoardingPrice}{" "}
-                      <span className="pricing-period">One off</span>
-                    </div>
-                  </div>
-                </div>
-                {isPlanActive(onBoarding) ? (
-                  <Button
-                    className="pricing-button"
-                    disabled
-                    title="Already Purchased"
-                  >
-                    <span className="app-integration-price-btn-text">
-                      Purchased
-                    </span>
-                  </Button>
-                ) : (
-                  <Button
-                    className="pricing-button"
-                    onClick={() => handleAddonClick(onBoarding)}
-                    disabled={isNextPlan == false}
-                  >
-                    Get Add-on
-                  </Button>
-                )}
-              </div>
-            </div>
-          </>
-        )}
+  const renderItem = (it: Item) => (
+    <div key={it.name} className={`pv2-addon ${it.soon ? "is-soon" : ""}`}>
+      {it.logo ? (
+        <span className="pv2-addon-logo">
+          <Image src={it.logo} alt="" width={26} height={26} />
+        </span>
+      ) : (
+        <span className={`pv2-addon-icon pv2-g-${it.tone}`}>
+          <Icon d={it.icon as string} />
+        </span>
+      )}
+      <div className="pv2-addon-body">
+        <div className="pv2-addon-name">{it.name}</div>
+        <div className="pv2-addon-price">
+          {it.soon ? (
+            "Coming soon"
+          ) : (
+            <>
+              <strong>{fmt(it.price)}</strong> {it.period}
+            </>
+          )}
+        </div>
       </div>
-    </>
+      {!it.soon &&
+        (it.purchased ? (
+          <button
+            type="button"
+            className="pv2-addon-btn is-owned"
+            disabled
+            title="Already Purchased"
+          >
+            Purchased
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="pv2-addon-btn"
+            onClick={it.onClick}
+            disabled={locked}
+          >
+            Get Add-on
+          </button>
+        ))}
+    </div>
+  );
+
+  return (
+    <section className="pv2-addons" aria-label="Add-ons">
+      <button
+        type="button"
+        className="pv2-section-toggle"
+        onClick={handleClick}
+        aria-expanded={isOpen}
+      >
+        <span>
+          <span className="pv2-section-title">Add-ons</span>
+          <span className="pv2-section-sub">
+            Boost any plan with extra channels, messages and memory
+          </span>
+        </span>
+        <svg
+          className={`pv2-chev ${isOpen ? "is-open" : ""}`}
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <div className="pv2-addons-body">
+          <h4 className="pv2-group-title">Integration options</h4>
+          <div className="pv2-addon-grid">{integrations.map(renderItem)}</div>
+
+          <h4 className="pv2-group-title">Boosts</h4>
+          <div className="pv2-addon-grid">{boosts.map(renderItem)}</div>
+
+          <h4 className="pv2-group-title">Onboarding</h4>
+          <div className="pv2-addon-grid">{renderItem(onboardingItem)}</div>
+        </div>
+      )}
+    </section>
   );
 }
 

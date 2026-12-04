@@ -2,21 +2,16 @@
 import React, { useEffect, useState } from "react";
 import TrLoader from "@/app/_components/TrLoader";
 import "../stripe.scss";
+import "./pricing-v2.scss";
 import { useSession } from "next-auth/react";
 import { useCookies } from "react-cookie";
-import StarterPlanBox from "./StarterPlanBox";
-import IndividualPlanBox from "./IndividualPlanBox";
-import BusinessplanBox from "./BusinessplanBox";
+import StarterPlanBox, { findStarterPlanPrice } from "./StarterPlanBox";
+import IndividualPlanBox, { findIndividualPlanPrice } from "./IndividualPlanBox";
+import BusinessplanBox, { findBusinessPlanPrice } from "./BusinessplanBox";
 import { useRouter } from "next/navigation";
-import { Avatar, Badge, Button } from "antd";
 import CryptoJS from "crypto-js";
 import axios from "axios";
 import PricingAddons from "./PricingAddons";
-import img1 from "../../../../../../public/pricingImages/image 47.svg";
-import img2 from "../../../../../../public/pricingImages/image 52.svg";
-import img3 from "../../../../../../public/pricingImages/messages-3.svg";
-import img4 from "../../../../../../public/pricingImages/voice-cricle.svg";
-import Image from "next/image";
 import SecondaryHeader from "@/app/_components/Secondary-Header/SecondaryHeader";
 
 const msgSmall: any = process.env.NEXT_PUBLIC_MESSAGESMALL_PLAN_ID;
@@ -39,10 +34,6 @@ function PricingWrapperNew({ firstPurchase = false }) {
   const { status } = useSession();
 
   const u_id: any = cookies.userId;
-
-  const handlePlanType = () => {
-    setIsYearlyPlan(!isYearlyPlan);
-  };
 
   function encryptPriceId(priceId: string) {
     if (!cryptoSecret) {
@@ -145,86 +136,101 @@ function PricingWrapperNew({ firstPurchase = false }) {
 
   // console.log("active plan", activePlan);
 
+  const yearlySavePct = (() => {
+    let best = 0;
+    [findStarterPlanPrice, findIndividualPlanPrice, findBusinessPlanPrice].forEach(
+      (fn) => {
+        const { monthlyPrice, yearlyPrice } = fn(prices) as {
+          monthlyPrice: number | null;
+          yearlyPrice: number | null;
+        };
+        if (monthlyPrice && yearlyPrice) {
+          const pct = Math.round((1 - yearlyPrice / (monthlyPrice * 12)) * 100);
+          if (pct > best) best = pct;
+        }
+      }
+    );
+    return best;
+  })();
+
   return (
     <>
       {status === "unauthenticated" && !u_id && <SecondaryHeader />}
       {loading ? (
         <TrLoader label="Loading plans…" size="large" fullHeight />
       ) : (
-      <div className="main new-main">
-        <Image className="img1" src={img1} alt="img1" />
-        <Image className="img2" src={img2} alt="img2" />
-        <Image className="img3" src={img3} alt="img3" />
-        <Image className="img4" src={img4} alt="img4" />
-        <h2 className="choose-plan">Choose your plan</h2>
-        <p className="price-description">
-          Please choose your plan to continue using your AI chatagent
-        </p>
-        <div className="plan-change-container ">
-          <Badge
-            count={"20% OFF"}
-            color="#FE632F"
-            style={{
-              height: "28px",
-              fontSize: "14px",
-              lineHeight: "24px",
-              display: "flex",
-              alignItems: "center",
-              borderRadius: "32px",
-              position: "absolute",
-              top: "-10px",
-              right: "37px",
-            }}
-          >
-            <Button
-              className={`plan-type ${!isYearlyPlan && "plan-active"}`}
-              onClick={handlePlanType}
-              shape="round"
+        <div className={`pv2-root ${firstPurchase ? "pv2-root--embedded" : ""}`}>
+          <div className="pv2-glow" aria-hidden="true" />
+          {!firstPurchase && (
+            <header className="pv2-hero">
+              <span className="pv2-pill">Monthly or yearly · upgrade anytime</span>
+              <h1 className="pv2-title">
+                Pick the plan that
+                <br />
+                <span className="pv2-grad">grows with you</span>
+              </h1>
+              <p className="pv2-sub">
+                Choose a plan to keep your AI assistant answering customers 24/7.
+              </p>
+            </header>
+          )}
+
+          <div className="pv2-toggle" role="radiogroup" aria-label="Billing period">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!isYearlyPlan}
+              className={!isYearlyPlan ? "is-on" : ""}
+              onClick={() => setIsYearlyPlan(false)}
             >
               Monthly
-            </Button>
-            <Button
-              className={`plan-type ${isYearlyPlan && "plan-active"}`}
-              onClick={handlePlanType}
-              shape="round"
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={isYearlyPlan}
+              className={isYearlyPlan ? "is-on" : ""}
+              onClick={() => setIsYearlyPlan(true)}
             >
               Yearly
-            </Button>
-          </Badge>
-        </div>
-        <br></br>
+              {yearlySavePct > 0 && (
+                <span className="pv2-toggle-save">Save {yearlySavePct}%</span>
+              )}
+            </button>
+          </div>
 
-        <div className="plan-container">
-          <StarterPlanBox
-            handleClick={(priceId: string) => handleClick(priceId)}
-            prices={prices}
+          <div className="pv2-plans">
+            <StarterPlanBox
+              handleClick={(priceId: string) => handleClick(priceId)}
+              prices={prices}
+              isYearlyPlan={isYearlyPlan}
+              activePlan={activePlan}
+              isNextPlan={isNextPlan}
+            />
+            <IndividualPlanBox
+              handleClick={(priceId: string) => handleClick(priceId)}
+              prices={prices}
+              isYearlyPlan={isYearlyPlan}
+              activePlan={activePlan}
+              isNextPlan={isNextPlan}
+              popular
+            />
+            <BusinessplanBox
+              handleClick={(priceId: string) => handleClick(priceId)}
+              prices={prices}
+              isYearlyPlan={isYearlyPlan}
+              activePlan={activePlan}
+              isNextPlan={isNextPlan}
+            />
+          </div>
+
+          <PricingAddons
+            pricing={prices}
             isYearlyPlan={isYearlyPlan}
-            activePlan={activePlan}
-            isNextPlan={isNextPlan}
-          />
-          <IndividualPlanBox
-            handleClick={(priceId: string) => handleClick(priceId)}
-            prices={prices}
-            isYearlyPlan={isYearlyPlan}
-            activePlan={activePlan}
-            isNextPlan={isNextPlan}
-          />
-          <BusinessplanBox
-            handleClick={(priceId: string) => handleClick(priceId)}
-            prices={prices}
-            isYearlyPlan={isYearlyPlan}
-            activePlan={activePlan}
+            handleAddonClick={(priceId: string) => handleAddonClick(priceId)}
             isNextPlan={isNextPlan}
           />
         </div>
-
-        <PricingAddons
-          pricing={prices}
-          isYearlyPlan={isYearlyPlan}
-          handleAddonClick={(priceId: string) => handleAddonClick(priceId)}
-          isNextPlan={isNextPlan}
-        />
-      </div>
       )}
     </>
   );

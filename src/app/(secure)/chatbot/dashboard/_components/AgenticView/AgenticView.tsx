@@ -10,6 +10,7 @@ import {
   MessagesSquare,
   Code2,
 } from "lucide-react";
+import AgenticKpis from "./AgenticKpis";
 import "./agentic.css";
 import TrLoader from "@/app/_components/TrLoader";
 import JustCreatedBanner from "./JustCreatedBanner";
@@ -47,6 +48,27 @@ const DEFAULT_ICONS: Record<string, React.ReactNode> = {
   settings: <Settings2 />,
 };
 
+/** Colour family per section — drives the rail tile gradient, its glow and
+ * the panel header tile (see .a-tone-* in agentic.css). */
+const PANEL_TONES: Record<string, string> = {
+  leads: "orange",
+  bookings: "green",
+  history: "blue",
+  embedSite: "pink",
+  sources: "teal",
+  integrations: "amber",
+  settings: "slate",
+};
+
+/** Stable gradient per bot so each one keeps its colour in the rail. */
+// No amber: white initials on a yellow tile fail contrast.
+const BOT_TONES = ["blue", "violet", "orange", "green", "pink", "teal"];
+function botTone(id: string): string {
+  let h = 0;
+  for (let i = 0; i < (id || "").length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return BOT_TONES[h % BOT_TONES.length];
+}
+
 /** Panels that host full legacy forms (multi-column layouts, code blocks)
  * get a wider slot so they don't collapse into a cramped column. */
 const WIDE_PANELS = new Set(["embedSite", "sources", "integrations", "settings"]);
@@ -64,6 +86,23 @@ function initials(name: string): string {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
+/** Header title: last word gets the gradient treatment (mock DashboardV2). */
+function nameHead(name: string): string {
+  const words = (name || "").trim().split(/\s+/);
+  return words.length > 1 ? words.slice(0, -1).join(" ") + " " : name;
+}
+function nameTail(name: string): string {
+  const words = (name || "").trim().split(/\s+/);
+  return words.length > 1 ? words[words.length - 1] : "";
+}
+
+/** Header shortcuts — they only open the existing panels. */
+const QUICK_ACTIONS = [
+  { key: "embedSite", label: "Get embed code" },
+  { key: "sources", label: "Sources" },
+  { key: "integrations", label: "Channels" },
+];
+
 export default function AgenticView({
   primary,
   panels,
@@ -77,7 +116,9 @@ export default function AgenticView({
 }: AgenticViewProps) {
   const [pendingCount, setPendingCount] = useState(0);
   const [bots, setBots] = useState<any[]>([]);
+  const [botsLoaded, setBotsLoaded] = useState(false);
   const activePanel = panels.find((p) => p.key === activeKey) ?? null;
+  const currentBot = bots.find((b: any) => b?.id === chatbotId) ?? null;
 
   // Reuses the same `POST chatbot/api {userId}` source the real "My Chatbots"
   // list page (src/app/(secure)/chatbot/page.tsx) already fetches from —
@@ -93,7 +134,10 @@ export default function AgenticView({
       .then((data) => {
         if (!cancelled) setBots(data?.chatbots ?? []);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setBotsLoaded(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -139,8 +183,10 @@ export default function AgenticView({
         {bots.map((b: any) => (
           <button
             key={b.id}
-            className={`a-bot-dot${b.id === chatbotId ? " a-active" : ""}`}
+            className={`a-bot-dot a-tone-${botTone(b.id)}${b.id === chatbotId ? " a-active" : ""}`}
             title={b.name}
+            aria-label={b.id === chatbotId ? `${b.name} (current)` : `Switch to ${b.name}`}
+            aria-current={b.id === chatbotId ? "page" : undefined}
             onClick={() => b.id !== chatbotId && switchToBot(b)}
           >
             {initials(b.name)}
@@ -148,8 +194,9 @@ export default function AgenticView({
           </button>
         ))}
         <button
-          className="a-bot-dot"
+          className="a-bot-dot a-bot-new"
           title="New chatbot"
+          aria-label="New chatbot"
           onClick={() => {
             setSwitchingTo("new chatbot setup");
             window.location.href = "/create-first-assistant?source=chatbot";
@@ -161,17 +208,37 @@ export default function AgenticView({
 
       <div className="a-main">
         <div className="a-topbar">
-          <div className="a-bot-id">
-            <div className="a-name">{botName}</div>
-            <div className="a-sub">{botSub}</div>
+          <div className={`a-hero-avatar a-tone-${botTone(chatbotId)}`} aria-hidden="true">
+            {initials(botName)}
           </div>
-          <div className="a-live-chip">
-            <span className="a-ring" />
-            Agent live
+          <div className="a-bot-id">
+            <h1 className="a-name">
+              {nameHead(botName)}
+              {nameTail(botName) && <span className="a-grad-text">{nameTail(botName)}</span>}
+            </h1>
+            <div className="a-sub">
+              <span className="a-live-chip">
+                <span className="a-ring" />
+                Live
+              </span>
+              <span>{botSub}</span>
+            </div>
           </div>
           <div className="a-spacer" />
+          <div className="a-quick" aria-label="Quick actions">
+            {QUICK_ACTIONS.filter((q) => panels.some((p) => p.key === q.key)).map((q) => (
+              <button
+                key={q.key}
+                className={`a-quick-chip a-tone-${PANEL_TONES[q.key]}${activeKey === q.key ? " a-active" : ""}`}
+                onClick={() => onActiveKeyChange(activeKey === q.key ? null : q.key)}
+              >
+                {DEFAULT_ICONS[q.key]}
+                <span>{q.label}</span>
+              </button>
+            ))}
+          </div>
           {pendingCount > 0 && (
-            <div
+            <button
               className="a-approval-pill"
               onClick={() => {
                 const bookingsPanel = panels.find((p) => p.key === "bookings");
@@ -181,7 +248,7 @@ export default function AgenticView({
               <CalendarClock />
               <span className="lbl">Needs approval</span>
               <span className="a-count">{pendingCount}</span>
-            </div>
+            </button>
           )}
         </div>
         <JustCreatedBanner
@@ -190,38 +257,57 @@ export default function AgenticView({
           botName={botName}
           onOpenPanel={(key) => onActiveKeyChange(key)}
         />
-        <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", position: "relative" }}>
-          {primaryLoading && (
-            <div className="a-primary-loading">
-              <TrLoader label="Loading assistant…" />
-            </div>
-          )}
-          {primary}
+        <AgenticKpis
+          chatbotId={chatbotId}
+          userId={userId}
+          messagesSent={botsLoaded ? Number(currentBot?.noOfMessagesSent || 0) : null}
+          onOpenPanel={(key) => panels.some((p) => p.key === key) && onActiveKeyChange(key)}
+        />
+        <div className="a-chat-card">
+          <div className="a-chat-label">
+            <span className="a-chat-dot" />
+            Try your assistant
+            <span className="a-chat-hint">Test chats here work like your live widget</span>
+          </div>
+          <div className="a-chat-body">
+            {primaryLoading && (
+              <div className="a-primary-loading">
+                <TrLoader label="Loading assistant…" />
+              </div>
+            )}
+            {primary}
+          </div>
         </div>
       </div>
 
-      <div className="a-rightrail">
+      <nav className="a-rightrail" aria-label="Assistant tools">
         {panels.map((p) => (
           <button
             key={p.key}
-            className={`a-rail-btn${activeKey === p.key ? " a-active" : ""}`}
+            className={`a-rail-btn a-tone-${PANEL_TONES[p.key] ?? "slate"}${activeKey === p.key ? " a-active" : ""}`}
             onClick={() => onActiveKeyChange(activeKey === p.key ? null : p.key)}
             title={p.label}
+            aria-label={p.label}
+            aria-pressed={activeKey === p.key}
           >
-            {p.icon ?? DEFAULT_ICONS[p.key] ?? <Plus />}
+            <span className="a-rail-ico">{p.icon ?? DEFAULT_ICONS[p.key] ?? <Plus />}</span>
+            <span className="a-rail-lbl">{p.label}</span>
             {!!p.badge && <span className="a-badge">{p.badge}</span>}
           </button>
         ))}
-      </div>
+      </nav>
 
       {activePanel && (
         <div className={`a-panel${WIDE_PANELS.has(activePanel.key) ? " a-panel-wide" : ""}`}>
           <div className="a-phead">
-            <div>
-              <div className="a-t">{activePanel.label}</div>
+            <span className={`a-phead-ico a-tone-${PANEL_TONES[activePanel.key] ?? "slate"}`} aria-hidden="true">
+              {activePanel.icon ?? DEFAULT_ICONS[activePanel.key] ?? <Plus />}
+            </span>
+            <div className="a-phead-txt">
+              <h2 className="a-t">{activePanel.label}</h2>
               {activePanel.description && <div className="a-d">{activePanel.description}</div>}
             </div>
-            <button className="a-close" onClick={() => onActiveKeyChange(null)}>
+            <button className="a-close" onClick={() => onActiveKeyChange(null)} aria-label={`Close ${activePanel.label}`}>
               &times;
             </button>
           </div>
