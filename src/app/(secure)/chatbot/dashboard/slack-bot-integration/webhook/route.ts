@@ -4,11 +4,7 @@ import moment from "moment";
 import { ObjectId } from "mongodb";
 import { NextRequest, NextResponse } from "next/server";
 import { callAgent } from "@/agents";
-const { WebClient, LogLevel } = require("@slack/web-api");
-
-// Off by default — existing Slack behavior (raw chat-completion + prompt-stuffed
-// Pinecone context, no tool-calling at all) is unchanged unless explicitly enabled.
-const DEEPAGENTS_SLACK_ENABLED = process.env.DEEPAGENTS_SLACK_ENABLED === "true";
+const { WebClient } = require("@slack/web-api");
 
 interface SlackAppData {
   appId: string;
@@ -67,445 +63,121 @@ export async function POST(req: NextRequest) {
   }
 }
 
+/**
+ * Answers one @mention on the agent harness (callAgent): knowledge / booking /
+ * commerce / lead agents with real tools, approvals, owner takeover, and a turn
+ * in Live agent activity. Each Slack thread is one conversation.
+ */
 async function writeInDataBase(data: any) {
-  let updatedMessageCount: {
-    isUpdated: boolean;
-    updatedResult: any;
-    userInfo: any;
-  } = {
-    isUpdated: false,
-    updatedResult: null,
-    userInfo: null,
-  };
+  const db = (await clientPromise!)?.db();
+  const userDetails = db.collection("user-details");
+  let counted: string | null = null;
 
   try {
     const appId = data.api_app_id;
     const channelId = data.event.channel;
+    const threadTs = data.event.thread_ts ?? data.event.ts;
 
-    //find is AppId is available
-    const db = (await clientPromise!)?.db();
-    let slackCollection = db.collection("slack-app-details");
+    const appDetails = await db
+      .collection("slack-app-details")
+      .findOne<SlackAppData>({ appId });
+    if (!appDetails) return;
 
-    let appDetails: SlackAppData | null = await slackCollection.findOne<SlackAppData>({
-      appId: appId,
+    const chatBotId = appDetails.chatBotId;
+    const userID = appDetails.userId;
+    const message = String(data.event.text ?? "").replace(/<@.*?>\s*\n?/, "").trim();
+    const client = new WebClient(appDetails.authOToken);
+    const say = (text: string) =>
+      client.chat.postMessage({ channel: channelId, text, thread_ts: threadTs });
+
+    if (message.length === 0) {
+      await say("I guess you sent me an empty message.");
+      return;
+    }
+
+    const limits = await userDetails.findOne({ userId: userID });
+    if (limits && limits.totalMessageCount >= limits.messageLimit) {
+      await say("You have reached the limit of message count. Please try again later.");
+      return;
+    }
+    const inc = await userDetails.updateOne({ userId: userID }, { $inc: { totalMessageCount: 1 } });
+    if (inc.modifiedCount > 0) counted = userID;
+
+    // This bot's own settings (was looked up by userId, which picked whichever
+    // of the owner's bots came first).
+    const settings = await db.collection("chatbot-settings").findOne({ chatbotId: chatBotId });
+    const reply = await callAgent({
+      chatbotId: chatBotId,
+      userId: userID,
+      threadId: `${channelId}:${threadTs}`,
+      userQuery: message,
+      model: settings?.model,
+      baseInstruction: settings?.instruction ?? "",
+      channel: "slack",
     });
 
-    const tokenLimit = [
-      {
-        model: "gpt-3.5-turbo",
-        tokens: 15385,
-      },
-      {
-        model: "gpt-4",
-        tokens: 8000,
-      },
-      {
-        model: "gpt-4o",
-        tokens: 16000,
-      },
-    ];
-
-    if (appDetails) {
-      const authOToken = appDetails.authOToken;
-      const chatBotId = appDetails.chatBotId;
-      const message = data.event.text.replace(/<@.*?>\s*\n?/, "");
-      const userID = appDetails.userId;
-      //get the user's chatbot setting
-      let userChatBotSetting = db.collection("chatbot-settings");
-
-      //find the user's chatbot model
-      let userChatBotModel = await userChatBotSetting.findOne({
-        userId: userID,
-      });
-
-      const client = new WebClient(authOToken, {
-        // LogLevel can be imported and used to make debugging simpler
-        logLevel: LogLevel.DEBUG,
-      });
-
-      //if message is empty then return the message
-      if (message.length === 0) {
-        await client.chat.postMessage({
-          channel: channelId,
-          text: "I guess you sent me an empty message.",
-          threadId: data.event.ts,
-        });
-
-        return new NextResponse("", { status: 200 });
-      } else {
-        //check if user chat count has reached the limit if not then increment the count
-        let userDetailsCollection: any = await db.collection("user-details");
-        let cursor = await userDetailsCollection.aggregate([
-          {
-            $match: { userId: userID },
-          },
-          {
-            $addFields: {
-              limitCross: {
-                $cond: [
-                  {
-                    $gte: ["$totalMessageCount", "$messageLimit"],
-                  },
-                  true,
-                  false,
-                ],
-              },
-            },
-          },
-        ]);
-
-        let limitCrossResult = await cursor.toArray();
-
-        await cursor.close();
-        //if limitCross is false then increment the message count
-        if (limitCrossResult[0].limitCross === false) {
-          //increment the message count
-          let updatedResult = await userDetailsCollection.updateOne(
-            { userId: userID },
-            { $inc: { totalMessageCount: 1 } }
-          );
-          if (updatedResult.modifiedCount > 0) {
-            updatedMessageCount.isUpdated = true;
-            updatedMessageCount.userInfo = userID;
-          }
-          // Fetch the response from the Pinecone API
-          const response: any = await fetch(
-            `${process.env.NEXT_PUBLIC_WEBSITE_URL}api/pinecone`,
-            {
-              method: "POST",
-              body: JSON.stringify({
-                userQuery: message,
-                chatbotId: chatBotId,
-                userId: userID,
-              }),
-            }
-          );
-
-          /// parse the response and extract the similarity results
-          const respText = await response.text();
-          const similaritySearchResults = JSON.parse(respText).join("\n");
-
-          let userChatHistoryCollection = db.collection("slack-chat-history");
-
-          let userChatHistory: SlackChatHistoryType | null =
-            await userChatHistoryCollection.findOne<SlackChatHistoryType>({
-              userId: userID,
-              date: moment().utc().format("YYYY-MM-DD"),
-            });
-
-          if (userChatHistory) {
-            // If chat history for today exists, update it
-            if (!userChatHistory.chats[appId]) {
-              userChatHistory.chats[appId] = {
-                messages: [],
-                usage: {
-                  completion_tokens: 0,
-                  prompt_tokens: 0,
-                  total_tokens: 0,
-                },
-              };
-              await userChatHistoryCollection.updateOne(
-                { userId: userID, date: moment().utc().format("YYYY-MM-DD") },
-                { $set: { chats: userChatHistory.chats } }
-              );
-            }
-          } else {
-            // If chat history for today does not exist, create it
-            userChatHistory = {
-              userId: userID,
-              chatbotId: chatBotId,
-              chats: {
-                [appId]: {
-                  messages: [],
-                  usage: {
-                    completion_tokens: 0,
-                    prompt_tokens: 0,
-                    total_tokens: 0,
-                  },
-                },
-              },
-              date: moment().utc().format("YYYY-MM-DD"),
-            };
-
-            await userChatHistoryCollection.insertOne(userChatHistory);
-          }
-
-          //calculate the total tokens based on user message
-          let previousTotalTokens = 0;
-          let similarSearchToken = encode(similaritySearchResults).length;
-          let conversationMessages: any = [];
-          let currentQuestionsTotalTokens: any = encode(message).length;
-
-          previousTotalTokens = userChatHistory?.chats[`${appId}`]?.usage
-            ?.total_tokens as number;
-          let totalCountedToken =
-            previousTotalTokens +
-            currentQuestionsTotalTokens +
-            similarSearchToken;
-          conversationMessages = [
-            ...userChatHistory?.chats[`${appId}`]?.messages,
-          ];
-
-          // console.log(
-          //   "{{{{{{{{{{{{{{{{{{{[",
-          //   tokenLimit[1]["model"],
-          //   userChatBotModel.model,
-          //   conversationMessages
-          // );
-
-          if (!userChatBotModel) throw new Error("Chatbot settings not found");
-          if (
-            tokenLimit[0]["model"] == userChatBotModel.model &&
-            totalCountedToken >= tokenLimit[0].tokens
-          ) {
-            let tokensToRemove = totalCountedToken - tokenLimit[0].tokens;
-            let index = 0;
-            let tokens = 0;
-
-            // Find the index where the sum of tokens reaches the limit
-            while (
-              tokens < tokensToRemove &&
-              index < conversationMessages.length
-            ) {
-              tokens += calculateTokens(conversationMessages[index]);
-              index++;
-            }
-
-            conversationMessages.splice(0, index);
-          } else if (
-            tokenLimit[1]["model"] == userChatBotModel.model &&
-            totalCountedToken >= tokenLimit[1].tokens
-          ) {
-            let tokensToRemove = totalCountedToken - tokenLimit[1].tokens;
-            let index = 0;
-            let tokens = 0;
-
-            console.log("goessss in else ifff model 444");
-
-            // Find the index where the sum of tokens reaches the limit
-            while (
-              tokens < tokensToRemove &&
-              index < conversationMessages.length
-            ) {
-              tokens += calculateTokens(conversationMessages[index]);
-              console.log("tokeeeeennnnnnnnnssssssss", tokens, index);
-
-              index++;
-            }
-            console.log("LLLLLLLLLLLLLLL", conversationMessages);
-
-            // Remove the messages from the start of the array up to the found index
-            conversationMessages.splice(0, index);
-          } else if (
-            tokenLimit[2]["model"] == userChatBotModel.model &&
-            totalCountedToken >= tokenLimit[2].tokens
-          ) {
-            let tokensToRemove = totalCountedToken - tokenLimit[2].tokens;
-            let index = 0;
-            let tokens = 0;
-
-            // Find the index where the sum of tokens reaches the limit
-            while (
-              tokens < tokensToRemove &&
-              index < conversationMessages.length
-            ) {
-              tokens += calculateTokens(conversationMessages[index]);
-              index++;
-            }
-
-            // Remove the messages from the start of the array up to the found index
-            conversationMessages.splice(0, index);
-          }
-
-          console.log(">>>>>>>>>>>>>>>", conversationMessages);
-
-          // Fetch the response from the OpenAI API
-
-          let openaiBody: any;
-          if (DEEPAGENTS_SLACK_ENABLED) {
-            const agentResult = await callAgent({
-              chatbotId: chatBotId,
-              userId: userID,
-              threadId: channelId,
-              userQuery: message,
-              model: userChatBotModel.model,
-              baseInstruction: userChatBotModel?.instruction ?? "",
-              channel: "slack",
-            });
-            const completionTokens = encode(agentResult.text).length;
-            const promptTokens = encode(message).length;
-            openaiBody = {
-              choices: [{ message: { content: agentResult.text } }],
-              usage: {
-                completion_tokens: completionTokens,
-                prompt_tokens: promptTokens,
-                total_tokens: completionTokens + promptTokens,
-              },
-            };
-          } else {
-            const responseOpenAI: any = await fetch(
-              "https://api.openai.com/v1/chat/completions",
-              {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
-                },
-                body: JSON.stringify({
-                  model: userChatBotModel.model,
-                  temperature: userChatBotModel.temperature,
-                  top_p: 1,
-                  messages: [
-                    {
-                      role: "system",
-                      content: `${userChatBotModel?.instruction}
-                  ----------------
-                  context:
-                  ${similaritySearchResults}
-
-                  Answer user query and include images write respect to each line if available`,
-                    },
-                    // ...messages,
-                    ...conversationMessages,
-                    {
-                      role: "user",
-                      content: `Answer user query and include images in response if available in the given context
-
-                            query: ${message} `,
-                    },
-                  ],
-                }),
-              }
-            );
-
-            openaiBody = JSON.parse(await responseOpenAI.text());
-          }
-
-          // after getting response from open ai send the response to slack
-          if (openaiBody.choices[0].message.content) {
-            const tokenUsage = openaiBody.usage;
-            let similarSearchToken = encode(similaritySearchResults).length;
-            let instructionTokenLength = encode(
-              userChatBotModel?.instruction
-            ).length;
-            await client.chat.postMessage({
-              channel: channelId,
-              text: openaiBody.choices[0].message.content,
-              thread_ts: data.event.ts,
-            });
-
-            // after sending the message store history in database
-
-            const newChatEntry = {
-              role: "user",
-              content: `${message}`,
-            };
-
-            const assistantResponse = {
-              role: "assistant",
-              content: openaiBody.choices[0].message.content,
-            };
-
-            const newChatData = {
-              messages: [newChatEntry, assistantResponse],
-              usage: {
-                completion_tokens: tokenUsage.completion_tokens,
-                prompt_tokens:
-                  tokenUsage.prompt_tokens -
-                  instructionTokenLength -
-                  similarSearchToken,
-                total_tokens:
-                  tokenUsage.total_tokens -
-                  instructionTokenLength -
-                  similarSearchToken,
-              },
-            };
-
-            //stores chat history
-            if (userChatHistory) {
-              userChatHistory.chats[appId].messages.push(
-                newChatEntry,
-                assistantResponse
-              );
-
-              userChatHistory.chats[appId].usage.completion_tokens +=
-                openaiBody.usage.completion_tokens;
-              userChatHistory.chats[appId].usage.prompt_tokens +=
-                openaiBody.usage.prompt_tokens -
-                instructionTokenLength -
-                similarSearchToken;
-              userChatHistory.chats[appId].usage.total_tokens +=
-                openaiBody.usage.total_tokens -
-                instructionTokenLength -
-                similarSearchToken;
-
-              await userChatHistoryCollection.updateOne(
-                { userId: userID, date: moment().utc().format("YYYY-MM-DD") },
-                { $set: { chats: userChatHistory.chats } }
-              );
-            } else {
-              // If no chat history for today exists, create a new entry
-
-              await userChatHistoryCollection.insertOne({
-                userId: userID,
-                chatbotId: chatBotId,
-                chats: {
-                  [`${appId}`]: newChatData,
-                },
-                date: moment().utc().format("YYYY-MM-DD"),
-              });
-            }
-
-            return new NextResponse("", { status: 200 });
-          } else {
-            //if update result is true and open ai didn't respond then decrement the message count
-            if (updatedMessageCount.isUpdated) {
-              await userDetailsCollection.updateOne(
-                { userId: userID },
-                { $inc: { totalMessageCount: -1 } }
-              );
-            }
-
-            //if open ai didn't respond then send the message to slack
-            await client.chat.postMessage({
-              channel: channelId,
-              text: "Torri AI is not able to answer for your query. Please try again later.",
-              thread_ts: data.event.ts,
-            });
-
-            return new NextResponse("", { status: 200 });
-          }
-        } else {
-          await client.chat.postMessage({
-            channel: channelId,
-            text: "You have reached the limit of message count. Please try again later.",
-            thread_ts: data.event.ts,
-          });
-          return new NextResponse("", { status: 200 });
-        }
-      }
+    if (!reply.text) {
+      await say("Torri AI is not able to answer for your query. Please try again later.");
+      throw new Error("empty agent reply");
     }
+    await say(reply.text);
+    counted = null; // answered: the message stays counted
+
+    await saveSlackExchange({ userId: userID, chatbotId: chatBotId, appId, question: message, answer: reply.text });
   } catch (error: any) {
-    //in case if any error occurs with open ai or slack api then decrement the message count
-    try {
-      const db = (await clientPromise!)?.db();
-      let userDetailsCollection: any = await db.collection("user-details");
-      if (updatedMessageCount.isUpdated) {
-        await userDetailsCollection.updateOne(
-          { userId: updatedMessageCount.userInfo },
-          { $inc: { totalMessageCount: -1 } }
-        );
-      }
-    } catch (error: any) {
-      console.log("error", error);
+    console.log("error", error?.message ?? error);
+    // Not answered: give the message back.
+    if (counted) {
+      await userDetails
+        .updateOne({ userId: counted }, { $inc: { totalMessageCount: -1 } })
+        .catch(() => null);
     }
   }
 }
 
-function calculateTokens(conversationMessages: {
-  role: string;
-  content: string;
+/** Appends one exchange to the day's slack-chat-history document (same shape as before). */
+async function saveSlackExchange(opts: {
+  userId: string;
+  chatbotId: string;
+  appId: string;
+  question: string;
+  answer: string;
 }) {
-  const token = encode(conversationMessages.content).length;
-  return token;
+  const db = (await clientPromise!).db();
+  const col = db.collection<SlackChatHistoryType>("slack-chat-history");
+  const date = moment().utc().format("YYYY-MM-DD");
+  const promptTokens = encode(opts.question).length;
+  const completionTokens = encode(opts.answer).length;
+  const key = `chats.${opts.appId}`;
+  const filter = { userId: opts.userId, date } as any;
+  const exchange = [
+    { role: "user", content: opts.question },
+    { role: "assistant", content: opts.answer },
+  ];
+  if (!(await col.findOne(filter))) {
+    await col.insertOne({
+      userId: opts.userId,
+      chatbotId: opts.chatbotId,
+      date,
+      chats: {
+        [opts.appId]: {
+          messages: exchange,
+          usage: {
+            completion_tokens: completionTokens,
+            prompt_tokens: promptTokens,
+            total_tokens: promptTokens + completionTokens,
+          },
+        },
+      },
+    });
+    return;
+  }
+  await col.updateOne(filter, {
+    $push: { [`${key}.messages`]: { $each: exchange } },
+    $inc: {
+      [`${key}.usage.completion_tokens`]: completionTokens,
+      [`${key}.usage.prompt_tokens`]: promptTokens,
+      [`${key}.usage.total_tokens`]: promptTokens + completionTokens,
+    },
+  } as any);
 }
