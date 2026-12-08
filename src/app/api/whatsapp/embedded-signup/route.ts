@@ -16,6 +16,20 @@ export const runtime = "nodejs";
 
 const META_ID = /^\d{5,25}$/;
 
+/** The page that opened Meta's popup, if it is on this site; otherwise "". */
+function samePageUrl(req: NextRequest, pageUrl: unknown): string {
+  if (typeof pageUrl !== "string" || pageUrl.length > 2048) return "";
+  try {
+    const u = new URL(pageUrl);
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
+    if (u.host !== host || !/^https?:$/.test(u.protocol)) return "";
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return "";
+  }
+}
+
 function fail(err: unknown) {
   if (err instanceof EngineRequestError) {
     return NextResponse.json({ error: err.message, step: err.step }, { status: err.status });
@@ -40,7 +54,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const { chatbotId, code, wabaId, phoneNumberId, businessId } = body ?? {};
+  const { chatbotId, code, wabaId, phoneNumberId, businessId, pageUrl } = body ?? {};
   if (!(await ownerOf(chatbotId))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   if (typeof code !== "string" || !code || code.length > 2048) {
     return NextResponse.json({ error: "Missing signup code from Meta." }, { status: 400 });
@@ -58,6 +72,8 @@ export async function POST(req: NextRequest) {
       waba_id: wabaId ? String(wabaId) : "",
       phone_number_id: phoneNumberId ? String(phoneNumberId) : "",
       business_id: businessId ? String(businessId) : "",
+      // Meta may tie the code to the page that opened its popup; only our own origin.
+      page_url: samePageUrl(req, pageUrl),
     });
     return NextResponse.json(result);
   } catch (err) {
