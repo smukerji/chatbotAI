@@ -6,6 +6,7 @@ import { ObjectId } from "mongodb";
 import { encodeChat, encode, decode, isWithinTokenLimit } from "gpt-tokenizer";
 import moment from "moment";
 import { callAgent } from "@/agents";
+import { must } from "@/app/_helpers/server/must";
 export const maxDuration = 300;
 
 // Off by default — existing Telegram behavior (raw chat-completion + prompt-stuffed
@@ -189,7 +190,7 @@ export async function POST(request: NextRequest) {
     step = 6;
     // const db = (await clientPromise!).db();
     const collections = db?.collection("user-details");
-    const result = await collections.findOne({ userId });
+    const result = must(await collections.findOne({ userId }), "User details");
     if (result.totalMessageCount >= result.messageLimit) {
       await sendMessageToTelegram(
         telegramToken,
@@ -222,16 +223,16 @@ export async function POST(request: NextRequest) {
       step = 8;
       //get the user's chatbot history
       let userChatHistoryCollection = db.collection("telegram-chat-history");
-      let userChatHistory: WhatsAppChatHistoryType =
-        await userChatHistoryCollection.findOne({
+      let userChatHistory: WhatsAppChatHistoryType | null =
+        await userChatHistoryCollection.findOne<WhatsAppChatHistoryType>({
           userId: userId,
           date: moment().utc().format("YYYY-MM-DD"),
         });
 
       //find the user's chatbot model
-      let userChatBotModel = await userChatBotSetting.findOne({
+      let userChatBotModel = must(await userChatBotSetting.findOne({
         userId: userId,
-      });
+      }), "Chatbot settings");
 
       step = 9;
       //if user chat history is not available, create a new chat history

@@ -3,6 +3,7 @@ import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { NextApiRequest, NextApiResponse } from "next";
 import Stripe from "stripe";
+import { must } from "@/app/_helpers/server/must";
 
 const stripeKey: any = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;
 const stripe = new Stripe(stripeKey);
@@ -136,7 +137,7 @@ const createSubscription = async (req: any, res: NextApiResponse) => {
 
     const db = (await clientPromise!).db();
     const collection = db.collection("users");
-    const data = await collection.findOne({ _id: new ObjectId(u_id) });
+    const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), "User");
 
     const subId = data.subId;
 

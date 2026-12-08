@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import twilio from "twilio";
 import clientPromise from "../../../db";
+import { must } from "@/app/_helpers/server/must";
 
 // Extract Twilio credentials from environment variables
 const { NEXT_PUBLIC_TWILIO_TOKEN, NEXT_PUBLIC_TWILIO_SID } = process.env;
@@ -88,7 +89,7 @@ export async function POST(request: any) {
     }
 
     /// get the chatbot associated to the userNumber
-    const userInfo = await whatsAppCollection.findOne({ userNo: body.From });
+    const userInfo = must(await whatsAppCollection.findOne({ userNo: body.From }), "WhatsApp user");
     const chatbotId = userInfo.activeChatbot;
 
     /// fecth the userId from database

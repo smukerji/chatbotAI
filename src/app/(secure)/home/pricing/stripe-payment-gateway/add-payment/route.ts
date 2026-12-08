@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
+import { must } from "@/app/_helpers/server/must";
 
 module.exports = apiHandler({
   POST: addPaymentDetails,
@@ -170,30 +171,31 @@ async function addPaymentDetails(req: any, res: NextResponse) {
 
       //ANCHOR - getting plan details
       const collectionPlan = db.collection("plans");
-      const plan_data = await collectionPlan.findOne({ name: plan_name });
+      const plan_data = must(await collectionPlan.findOne({ name: plan_name }), `Plan ${plan_name}`);
       let currentDate = new Date();
-      if (userData?.endDate > currentDate && userData.plan == "") {
+      if (userData && userData.endDate > currentDate && userData.plan == "") {
         currentDate = userData.startDate;
+        const addOnLimits = must(userDataAdd, "User details");
         const updateUserDetails = await collectionAdd.updateMany(
           { userId: String(u_id) },
           {
             $set: {
-              totalMessageCount: userDataAdd.totalMessageCount,
+              totalMessageCount: addOnLimits.totalMessageCount,
               chatbotLimit:
                 Number(plan_data.numberOfChatbot) +
-                Number(userDataAdd.chatbotLimit) -
+                Number(addOnLimits.chatbotLimit) -
                 1,
               messageLimit:
                 Number(plan_data.messageLimit) +
-                Number(userDataAdd.messageLimit) -
+                Number(addOnLimits.messageLimit) -
                 2000,
               trainingDataLimit:
                 Number(plan_data.trainingDataLimit) +
-                Number(userDataAdd.trainingDataLimit) -
+                Number(addOnLimits.trainingDataLimit) -
                 1000000,
               websiteCrawlingLimit:
                 Number(plan_data.websiteCrawlingLimit) +
-                Number(userDataAdd.websiteCrawlingLimit) -
+                Number(addOnLimits.websiteCrawlingLimit) -
                 10,
             },
           }

@@ -3,6 +3,7 @@ import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { NextApiResponse } from "next";
 import Stripe from "stripe";
+import { must } from "@/app/_helpers/server/must";
 
 const stripeKey: any = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;
 const stripe = new Stripe(stripeKey);
@@ -87,9 +88,10 @@ const createPayment = async (req: any, res: NextApiResponse) => {
     customerId = data.customerId;
   } else {
     //ANCHOR - create user's customerId
+    const user = must(data, "User");
     const customer = await stripe.customers.create({
-      email: data.email,
-      name: data.username,
+      email: user.email,
+      name: user.username,
     });
     const add = await collection.updateOne(
       { _id: new ObjectId(u_id) },

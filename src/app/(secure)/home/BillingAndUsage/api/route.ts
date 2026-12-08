@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
 import { number } from "joi";
 import { ObjectId } from "mongodb";
+import { must } from "@/app/_helpers/server/must";
 const stripe = new Stripe(String(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY));
 
 module.exports = apiHandler({
@@ -16,10 +17,10 @@ async function getUserDetails(req: any, res: NextResponse) {
     let { u_id } = await req.json();
     const collectionUser = db.collection("users");
     const collectionPlan = db.collection("plans");
-    const data = await collectionUser.findOne({ _id: new ObjectId(u_id) });
+    const data = must(await collectionUser.findOne({ _id: new ObjectId(u_id) }), "User");
 
     const planId = data.planId;
-    const data_plan = await collectionPlan.findOne({ _id: planId });
+    const data_plan = must(await collectionPlan.findOne({ _id: planId }), "Plan");
 
     return {
       plan: data.plan,

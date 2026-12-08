@@ -3,6 +3,7 @@ import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { NextApiRequest, NextApiResponse } from "next";
 import Stripe from "stripe";
+import { must } from "@/app/_helpers/server/must";
 
 const msgSmall: any = process.env.NEXT_PUBLIC_MESSAGESMALL_PLAN_ID;
 const msgLarge: any = process.env.NEXT_PUBLIC_MESSAGELARGE_PLAN_ID;
@@ -183,7 +184,7 @@ const addAddon = async (req: any, res: NextApiResponse) => {
           }
         );
       } else if (planId === process.env.NEXT_PUBLIC_MESSAGELARGE_PLAN_ID) {
-        const planData = await collectionPlan.findOne({ priceId: planId });
+        const planData = must(await collectionPlan.findOne({ priceId: planId }), "Plan");
         const Details = await collectionDetails.findOne({
           userId: String(userData._id),
         });
@@ -199,7 +200,7 @@ const addAddon = async (req: any, res: NextApiResponse) => {
           }
         );
       } else if (planId === process.env.NEXT_PUBLIC_TRAINING_DATA_MONTHLY) {
-        const planData = await collectionPlan.findOne({ priceId: planId });
+        const planData = must(await collectionPlan.findOne({ priceId: planId }), "Plan");
 
         const Details = await collectionDetails.findOne({
           userId: String(userData._id),
@@ -216,7 +217,7 @@ const addAddon = async (req: any, res: NextApiResponse) => {
           }
         );
       } else if (planId === process.env.NEXT_PUBLIC_LEADS_MONTHLY) {
-        const planData = await collectionPlan.findOne({ priceId: planId });
+        const planData = must(await collectionPlan.findOne({ priceId: planId }), "Plan");
 
         const Details = await collectionDetails.findOne({
           userId: String(userData._id),
@@ -236,7 +237,7 @@ const addAddon = async (req: any, res: NextApiResponse) => {
       } else if (
         planId === process.env.NEXT_PUBLIC_CONVERSATION_HISTORY_MONTHLY
       ) {
-        const planData = await collectionPlan.findOne({ priceId: planId });
+        const planData = must(await collectionPlan.findOne({ priceId: planId }), "Plan");
 
         const Details = await collectionDetails.findOne({
           userId: String(userData._id),

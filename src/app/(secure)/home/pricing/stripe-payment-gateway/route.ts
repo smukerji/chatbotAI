@@ -3,6 +3,7 @@ import clientPromise from '@/db';
 import { Stripe as s } from 'stripe';
 import { ObjectId } from 'mongodb';
 import { apiHandler } from '@/app/_helpers/server/api/api-handler';
+import { must } from '@/app/_helpers/server/must';
 import { Card } from 'antd';
 const stripe = new s(String(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY));
 import express from 'express';
@@ -21,7 +22,7 @@ async function createPaymentIntent(req: any, res: NextResponse) {
       let { plan, price, u_id, isWhatsapp, isSlack } = await req.json();
       const collection = db.collection('users');
       const collectionPlan = db.collection('plans');
-      const data = await collection.findOne({ _id: new ObjectId(u_id) });
+      const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), 'User');
       let currentDate = new Date();
       //ANCHOR - checking existing plan of user
       if (data.plan == 'individual' && data.endDate > currentDate && plan == 1 && plan == 3) {
@@ -34,32 +35,32 @@ async function createPaymentIntent(req: any, res: NextResponse) {
         let planID;
         if (plan == 6) {
           name = 'MessageSmall';
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           planID = planData.planId;
         }
         if (plan == 7) {
           name = 'MessageLarge';
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           planID = planData.planId;
         }
         if (plan == 5) {
           name = 'Character';
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           planID = planData.planId;
         }
         if (plan == 8) {
           name = 'WhatsApp';
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           planID = planData.planId;
         }
         if (plan == 9) {
           name = 'Slack';
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           planID = planData.planId;
         }
         if (plan == 10) {
           name = 'Telegram';
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           planID = planData.planIdMonth;
         }
 
@@ -70,11 +71,11 @@ async function createPaymentIntent(req: any, res: NextResponse) {
           name = 'agency';
         }
         if (plan == 1 || plan == 2) {
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           planID = planData.planIdMonth;
         }
         if (plan == 3 || plan == 4) {
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           planID = planData.planIdYear;
         }
         let subscription: any;
@@ -99,8 +100,8 @@ async function createPaymentIntent(req: any, res: NextResponse) {
                 stripePlanId: subscription.plan.id,
                 duration: subscription.plan.interval,
                 endDate: date,
-                plan: planData.name,
-                planId: planData._id
+                plan: must(planData, 'Plan').name,
+                planId: must(planData, 'Plan')._id
               }
             }
           );
@@ -133,7 +134,7 @@ async function createPaymentIntent(req: any, res: NextResponse) {
         }
         if (isWhatsapp == true) {
           let name = 'WhatsApp';
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           let plan_ID = planData.planId;
           subscription = await stripe.subscriptions.create({
             customer: data.customerId,
@@ -158,7 +159,7 @@ async function createPaymentIntent(req: any, res: NextResponse) {
         }
         if (isSlack == true) {
           name = 'Slack';
-          planData = await collectionPlan.findOne({ name: name });
+          planData = must(await collectionPlan.findOne({ name: name }), 'Plan');
           let plan_ID = planData.planId;
           subscription = await stripe.subscriptions.create({
             customer: data.customerId,
@@ -192,7 +193,7 @@ async function checkCurrentPlan(req: any, res: NextResponse) {
   const collection = db.collection('users');
   const collectionUserDetails = db.collection('user-details');
   const details = await collectionUserDetails.findOne({ userId: u_id });
-  const data = await collection.findOne({ _id: new ObjectId(u_id) });
+  const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), 'User');
   let currentDate = new Date();
   const date2: any = new Date(data.endDate);
   const date1: any = new Date();
@@ -208,9 +209,9 @@ async function checkCurrentPlan(req: any, res: NextResponse) {
         duration: data.duration,
         text: 'Current Plan',
         whatsAppIntegration: data.isWhatsapp,
-        slackIntegration: details.isSlack,
-        telegramIntegration: details.isTelegram,
-        hubspotIntegration: details.isHubspot
+        slackIntegration: details?.isSlack,
+        telegramIntegration: details?.isTelegram,
+        hubspotIntegration: details?.isHubspot
       };
     } else if (data.plan == 'agency') {
       return {
@@ -218,9 +219,9 @@ async function checkCurrentPlan(req: any, res: NextResponse) {
         duration: data.duration,
         text: 'Current Plan',
         whatsAppIntegration: data.isWhatsapp,
-        slackIntegration: details.isSlack,
-        telegramIntegration: details.isTelegram,
-        hubspotIntegration: details.isHubspot
+        slackIntegration: details?.isSlack,
+        telegramIntegration: details?.isTelegram,
+        hubspotIntegration: details?.isHubspot
       };
     } else {
       return {

@@ -4,6 +4,7 @@ import clientPromise from "@/db";
 import Stripe from "stripe";
 import { ObjectId } from "mongodb";
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
+import { must } from "@/app/_helpers/server/must";
 const stripe = new Stripe(String(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY));
 
 module.exports = apiHandler({
@@ -17,7 +18,7 @@ async function getCustomer(req: any, res: NextResponse) {
       let { u_id } = await req.json();
       const db = (await clientPromise!).db();
       const collection = db.collection("users");
-      const data = await collection.findOne({ _id: new ObjectId(u_id) });
+      const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), "User");
 
       console.log("data.customerId", data.customerId === "");
 
@@ -55,7 +56,7 @@ async function getCustomerWhatsappDetails(req: any, res: NextResponse) {
     let { u_id } = await req.json();
     const db = (await clientPromise!)?.db();
     const collection = db.collection("users");
-    const data = await collection.findOne({ _id: new ObjectId(u_id) });
+    const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), "User");
     const currentDate = new Date();
     if (data?.endDate > currentDate && data.plan != null) {
       return { msg: false };

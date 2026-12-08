@@ -4,6 +4,7 @@ import { generateAndGetToken } from "../../../dashboard/services/vapi-services";
 import { VapiClient } from "@vapi-ai/server-sdk";
 import clientPromise from "../../../../../../db";
 import { ObjectId } from "mongodb";
+import { must } from "@/app/_helpers/server/must";
 
 module.exports = apiHandler({
     PUT: updateUserVoicebotCostCredits,//dashboard/api/costs-wallates
@@ -22,7 +23,7 @@ async function getUserVoiceBotCredits(req: NextRequest) {
 
         // get the user's voice credits
         const usersDetailsCollection = db?.collection("user-details");
-        const userRecord = await usersDetailsCollection?.findOne({ userId: userId});
+        const userRecord = must(await usersDetailsCollection?.findOne({ userId: userId}), "User details");
          // if the user has credits
          if(userRecord.voicebotDetails && userRecord.voicebotDetails.credits){
            
@@ -74,7 +75,7 @@ async function updateUserVoicebotCostCredits(req: NextRequest) {
 
         // get the user's voice credits
         const usersDetailsCollection = db?.collection("user-details");
-        const userRecord = await usersDetailsCollection?.findOne({ userId: userId});
+        const userRecord = must(await usersDetailsCollection?.findOne({ userId: userId}), "User details");
 
         // if the user has credits
         if(userRecord.voicebotDetails && userRecord.voicebotDetails.credits){
@@ -98,7 +99,7 @@ async function updateUserVoicebotCostCredits(req: NextRequest) {
                 await voicCallCostLogsTable?.insertOne(totalCallCostLogs);
             }
 
-            const updatedCreditsRecord = await usersDetailsCollection?.findOne({ userId: userId});
+            const updatedCreditsRecord = must(await usersDetailsCollection?.findOne({ userId: userId}), "User details");
 
             return { message: 'credits updated', data: updatedCreditsRecord.voicebotDetails.credits };
 

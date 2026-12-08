@@ -3,6 +3,7 @@ import clientPromise from "@/db";
 import Stripe from "stripe";
 import { ObjectId } from "mongodb";
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
+import { must } from "@/app/_helpers/server/must";
 const stripe = new Stripe(String(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY));
 
 module.exports = apiHandler({
@@ -17,7 +18,7 @@ async function updateUserPaymentMethod(req: any, res: NextResponse) {
       const collection = db.collection("users");
 
       //ANCHOR - Get data of user by user_id
-      const data = await collection.findOne({ _id: new ObjectId(u_id) });
+      const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), "User");
 
       //ANCHOR - attach paymentId with customerId
       const attachedPaymentMethod = await stripe.paymentMethods.attach(

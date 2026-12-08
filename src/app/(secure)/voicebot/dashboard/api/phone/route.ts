@@ -4,6 +4,7 @@ import { generateAndGetToken } from "../../../dashboard/services/vapi-services";
 import { VapiClient } from "@vapi-ai/server-sdk";
 import clientPromise from "../../../../../../db";
 import { ObjectId } from "mongodb";
+import { must } from "@/app/_helpers/server/must";
 
 interface ImportNumberData {
   phoneNumber: string;
@@ -167,9 +168,9 @@ async function deleteSingleAssistant(req: NextRequest) {
       "voice-assistance-phone-numbers"
     );
     //find the record
-    const recordResult = await voiceAssistantCollection?.findOne({
+    const recordResult = must(await voiceAssistantCollection?.findOne({
       _id: new ObjectId(phoneNumberId),
-    });
+    }), "Voice assistant");
 
     console.log("Record found:", recordResult);
     //delete the record from twilio

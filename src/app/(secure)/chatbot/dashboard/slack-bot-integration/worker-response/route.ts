@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     const db = (await clientPromise!)?.db();
     let slackCollection = db.collection("slack-app-details");
 
-    let appDetails: SlackAppData = await slackCollection.findOne({
+    let appDetails: SlackAppData | null = await slackCollection.findOne<SlackAppData>({
       appId: appId,
     });
     if (appDetails) {
@@ -188,8 +188,8 @@ export async function POST(req: NextRequest) {
             // after sending the message store history in database
             let userChatHistoryCollection = db.collection("slack-chat-history");
 
-            let userChatHistory: SlackChatHistoryType =
-              await userChatHistoryCollection.findOne({
+            let userChatHistory: SlackChatHistoryType | null =
+              await userChatHistoryCollection.findOne<SlackChatHistoryType>({
                 userId: userID,
                 date: moment().utc().format("YYYY-MM-DD"),
               });

@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { apiHandler } from "../../../../../../_helpers/server/api/api-handler";
 import { generateAndGetToken } from "../../../../dashboard/services/vapi-services";
 import clientPromise from "../../../../../../../db";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Document } from "mongodb";
 
 module.exports = apiHandler({
   DELETE: deleteEval,
@@ -54,7 +54,7 @@ async function deleteEval(req: NextRequest) {
     const evalCollection = db.collection("voice-assistance");
     const deleteResult = await evalCollection.updateOne(
     { _id: new ObjectId(assistantId) },
-    { $pull: { evals: { evalId } }, $set: { updatedAt: new Date() } }
+    { $pull: { evals: { evalId } } as Document, $set: { updatedAt: new Date() } }
 );
 console.log("Deleted result:", deleteResult);
 

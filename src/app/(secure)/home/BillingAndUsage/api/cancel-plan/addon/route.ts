@@ -3,6 +3,7 @@ import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { must } from "@/app/_helpers/server/must";
 
 module.exports = apiHandler({
   PUT: delPlan,
@@ -19,9 +20,9 @@ async function delPlan(req: any, res: NextResponse) {
     let { u_id, price_id, plan_name } = await req.json();
     const collectionUser = db.collection("users");
     const collectionData = db.collection("user-details");
-    const userData = await collectionUser.findOne({
+    const userData = must(await collectionUser.findOne({
       _id: new ObjectId(u_id),
-    });
+    }), "User");
 
     const Details = await collectionData.findOne({
       userId: String(userData._id),
@@ -109,9 +110,9 @@ async function getAddonDetail(req: any, res: NextResponse) {
     let { u_id } = await req.json();
     const collectionUser = db.collection("users");
     const collectionDetails = db.collection("user-details");
-    const userData = await collectionUser.findOne({
+    const userData = must(await collectionUser.findOne({
       _id: new ObjectId(u_id),
-    });
+    }), "User");
 
     const Details = await collectionDetails.findOne({
       userId: String(userData._id),

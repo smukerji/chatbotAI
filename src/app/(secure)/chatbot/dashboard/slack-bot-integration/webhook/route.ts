@@ -86,7 +86,7 @@ async function writeInDataBase(data: any) {
     const db = (await clientPromise!)?.db();
     let slackCollection = db.collection("slack-app-details");
 
-    let appDetails: SlackAppData = await slackCollection.findOne({
+    let appDetails: SlackAppData | null = await slackCollection.findOne<SlackAppData>({
       appId: appId,
     });
 
@@ -187,8 +187,8 @@ async function writeInDataBase(data: any) {
 
           let userChatHistoryCollection = db.collection("slack-chat-history");
 
-          let userChatHistory: SlackChatHistoryType =
-            await userChatHistoryCollection.findOne({
+          let userChatHistory: SlackChatHistoryType | null =
+            await userChatHistoryCollection.findOne<SlackChatHistoryType>({
               userId: userID,
               date: moment().utc().format("YYYY-MM-DD"),
             });
@@ -253,6 +253,7 @@ async function writeInDataBase(data: any) {
           //   conversationMessages
           // );
 
+          if (!userChatBotModel) throw new Error("Chatbot settings not found");
           if (
             tokenLimit[0]["model"] == userChatBotModel.model &&
             totalCountedToken >= tokenLimit[0].tokens

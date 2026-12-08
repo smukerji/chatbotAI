@@ -4,6 +4,7 @@ import { duration } from "moment";
 import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { must } from "@/app/_helpers/server/must";
 
 module.exports = apiHandler({
   // POST: createPaymentIntent,
@@ -16,7 +17,7 @@ async function checkCurrentPlan(req: any, res: NextResponse) {
   const collection = db.collection("users");
   const collectionUserDetails = db.collection("user-details");
   const details = await collectionUserDetails.findOne({ userId: u_id });
-  const data = await collection.findOne({ _id: new ObjectId(u_id) });
+  const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), "User");
   let currentDate = new Date();
   const date2: any = new Date(data.endDate);
   const date1: any = new Date();
@@ -43,8 +44,8 @@ async function checkCurrentPlan(req: any, res: NextResponse) {
       price: price,
       duration: data?.duration ?? null,
       whatsAppIntegration: data.isWhatsapp,
-      slackIntegration: details.isSlack,
-      telegramIntegration: details.isTelegram,
+      slackIntegration: details?.isSlack,
+      telegramIntegration: details?.isTelegram,
       hubspotIntegration: true,
       isNextPlan: data?.isNextPlan,
     };

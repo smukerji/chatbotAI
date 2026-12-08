@@ -2,6 +2,7 @@ import { apiHandler } from "@/app/_helpers/server/api/api-handler";
 import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
+import { must } from "@/app/_helpers/server/must";
 
 async function getVoicebotUsageDetail(req: any, res: NextResponse) {
   try {
@@ -9,9 +10,9 @@ async function getVoicebotUsageDetail(req: any, res: NextResponse) {
     let { u_id } = await req.json();
     const collectionUser = db.collection("users");
     const collectionDetails = db.collection("user-details");
-    const userData = await collectionUser.findOne({
+    const userData = must(await collectionUser.findOne({
       _id: new ObjectId(u_id),
-    });
+    }), "User");
 
     const details = await collectionDetails.findOne({
       userId: String(userData._id),
