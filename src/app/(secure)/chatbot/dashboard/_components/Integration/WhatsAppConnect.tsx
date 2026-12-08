@@ -22,6 +22,8 @@ const SDK_VERSION = process.env.NEXT_PUBLIC_META_GRAPH_VERSION || "v21.0";
 const API = "/api/whatsapp/embedded-signup";
 // Must be listed exactly in the Meta app's Valid OAuth redirect URIs.
 const CALLBACK_PATH = "/whatsapp/meta-callback";
+// Same key in /whatsapp/meta-callback/page.tsx.
+const PENDING_KEY = "torri-wa-oauth";
 
 type Status = {
   connected: boolean;
@@ -170,17 +172,15 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
 
   const connect = () => {
     setError("");
-    sessionInfo.current = {};
-    lastEvent.current = "";
     // Our own Meta dialog with one fixed redirect_uri (not FB.login): a code from the SDK
     // popup is tied to a redirect_uri Meta never tells us, so the server can't swap it
-    // (error 100 / 36008). With an explicit one, the swap uses exactly the same address.
+    // (error 100 / 36008). It runs in this same tab (no popup: no blockers, no lost
+    // opener); /whatsapp/meta-callback finishes the connection and comes back here.
     const redirectUri = `${window.location.origin}${CALLBACK_PATH}`;
     const state =
       typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    pendingState.current = state;
     const params = new URLSearchParams({
       client_id: APP_ID,
       config_id: CONFIG_ID,
@@ -190,30 +190,17 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
       state,
       extras: JSON.stringify({ setup: {}, featureType: "", sessionInfoVersion: "3" }),
     });
-    const w = 640;
-    const h = 760;
-    const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);
-    const top = Math.max(0, window.screenY + (window.outerHeight - h) / 2);
-    // Opened straight from the click (no await before it) so pop-up blockers allow it.
-    const popup = window.open(
-      `https://www.facebook.com/${SDK_VERSION}/dialog/oauth?${params.toString()}`,
-      "torri-wa-signup",
-      `popup=yes,width=${w},height=${h},left=${left},top=${top}`
-    );
-    if (!popup) {
-      pendingState.current = "";
-      setError("Your browser blocked Meta's window. Allow pop-ups for this site and try again.");
+    try {
+      sessionStorage.setItem(
+        PENDING_KEY,
+        JSON.stringify({ state, chatbotId, returnUrl: window.location.href, at: Date.now() })
+      );
+    } catch {
+      setError("Your browser blocked site storage, which WhatsApp setup needs. Allow it and try again.");
       return;
     }
     setBusy("popup");
-    // If the owner closes Meta's window, let them try again. A code that still arrives
-    // later (pendingState is kept) is handled normally.
-    const timer = window.setInterval(() => {
-      if (popup.closed) {
-        window.clearInterval(timer);
-        window.setTimeout(() => setBusy((b) => (b === "popup" ? "" : b)), 1500);
-      }
-    }, 800);
+    window.location.assign(`https://www.facebook.com/${SDK_VERSION}/dialog/oauth?${params.toString()}`);
   };
 
   const disconnect = async () => {
