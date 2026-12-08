@@ -1,6 +1,40 @@
 /** @type {import('next').NextConfig} */
 
 const nextConfig = {
+   reactStrictMode: false,
+
+  // Keep heavy / dynamic-require-using server-only packages out of the
+  // webpack bundle. googleapis is 97MB — bundling it causes OOM crashes in
+  // dev. The deepagents harness needs the same treatment: deepagents resolves
+  // a bare model-name string (e.g. "gpt-4o") to a provider package via a
+  // dynamic require, which webpack can't statically trace, so bundling these
+  // throws "Cannot find module '@langchain/openai'" at runtime even though
+  // the package is genuinely installed.
+  //
+  // NOTE: `serverExternalPackages` is a Next 14+ option — this repo is on
+  // Next 13.4.12, where it's silently ignored (see the webpack() externals
+  // push below, which is what actually does the work here).
+  serverExternalPackages: ["googleapis", "google-auth-library"],
+
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      // Also ensure these are treated as externals by webpack directly
+      // (for Next 13 pages router compatibility)
+      const originalExternals = config.externals || [];
+      config.externals = [
+        ...(Array.isArray(originalExternals) ? originalExternals : [originalExternals]),
+        "googleapis",
+        "google-auth-library",
+        "deepagents",
+        "@langchain/openai",
+        "@langchain/core",
+        "@langchain/langgraph",
+        "@langchain/langgraph-checkpoint-mongodb",
+      ];
+    }
+    return config;
+  },
+
   images: {
     remotePatterns: [
       { hostname: "via.placeholder.com" },

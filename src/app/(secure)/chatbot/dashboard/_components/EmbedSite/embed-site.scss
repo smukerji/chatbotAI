@@ -3,11 +3,11 @@
   // flex-direction: column;
   align-items: flex-start;
   gap: 20px;
-  border-radius: 8px;
-  border: 1px solid #e6e8ec;
-  background: #fcfcfd;
-  margin: 24px 45px 0 45px;
-  padding: 24px;
+  border-radius: var(--tr-radius-sm);
+  border: 1px solid var(--tr-color-border);
+  background: var(--tr-color-surface);
+  margin: var(--tr-space-5) 45px 0 45px;
+  padding: var(--tr-space-5);
   position: relative;
 
   @media only screen and (max-width: 767px) {
@@ -17,46 +17,47 @@
   .script {
     width: 50%;
     .share-note {
-      color: #353945;
-      font-size: 16px;
+      color: var(--tr-color-heading);
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--tr-font-medium);
       line-height: 24px; /* 150% */
     }
 
     .script-container {
       display: flex;
-      padding: 12px 16px;
+      padding: var(--tr-space-3) var(--tr-space-4);
       align-items: center;
       gap: 10px;
       align-self: stretch;
-      border-radius: 12px;
-      border: 1px solid #e6e8ec;
-      background: #fff;
-      margin-top: 8px;
+      border-radius: var(--tr-radius-md);
+      border: 1px solid var(--tr-color-border);
+      background: var(--tr-color-surface);
+      color: var(--tr-color-ink);
+      margin-top: var(--tr-space-2);
     }
 
     button {
       border: none;
       display: flex;
-      padding: 12px 24px;
+      padding: var(--tr-space-3) var(--tr-space-5);
       justify-content: center;
       align-items: center;
       gap: 10px;
-      border-radius: 12px;
-      background: #e6e8ec;
-      color: #141416;
+      border-radius: var(--tr-radius-md);
+      background: var(--tr-color-border);
+      color: var(--tr-color-ink);
       text-align: center;
-      font-size: 16px;
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 600;
+      font-weight: var(--tr-font-semibold);
       cursor: pointer;
-      margin-top: 8px;
+      margin-top: var(--tr-space-2);
     }
   }
 
   @media only screen and (max-width: 767px) {
-    margin: 24px 5px;
+    margin: var(--tr-space-5) 5px;
     .script {
       width: 100%;
 

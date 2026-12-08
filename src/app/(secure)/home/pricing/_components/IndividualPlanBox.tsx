@@ -1,16 +1,14 @@
-import Image from "next/image";
 import React from "react";
-import tickCircleBlue from "../../../../../../public/svgs/tick-circle.svg";
-import tickCircleWhite from "../../../../../../public/svgs/tick-circle-white.svg";
+import PlanCardV2 from "./PlanCardV2";
 
 const monthlyStarterPlanId: any =
   process.env.NEXT_PUBLIC_INDIVIDUAL_PLAN_MONTHLY;
 const yearlyStarterPlanId: any = process.env.NEXT_PUBLIC_INDIVIDUAL_PLAN_YEARLY;
 
 // Function to find the correct price based on the ID and interval
-function findStarterPlanPrice(prices: any) {
-  let monthlyPrice = null;
-  let yearlyPrice = null;
+export function findIndividualPlanPrice(prices: any) {
+  let monthlyPrice: number | null = null;
+  let yearlyPrice: number | null = null;
 
   prices.forEach((price: any) => {
     if (price.priceId === monthlyStarterPlanId && price.interval === "month") {
@@ -30,121 +28,44 @@ function IndividualPlanBox({
   isYearlyPlan,
   activePlan,
   isNextPlan,
+  popular,
 }: any) {
-  const { monthlyPrice, yearlyPrice } = findStarterPlanPrice(prices);
+  const { monthlyPrice, yearlyPrice } = findIndividualPlanPrice(prices);
 
-  const isPlanActive =
+  const isPlanActive = Boolean(
     (activePlan?.id === monthlyStarterPlanId ||
       activePlan?.id === yearlyStarterPlanId) &&
-    activePlan?.active;
-
-  const tickCircle = isPlanActive ? tickCircleWhite : tickCircleBlue;
+      activePlan?.active
+  );
 
   return (
-    <>
-      <div className={`plan-box ${isPlanActive && "plan-box-even"}`}>
-        <div className="plan-plan plan-row">
-          <div className="plan-name-price">
-            <span className="plan-name">Individual Plan</span>
-            <span className="plan-placeholder">
-              For small and medium businesses
-            </span>
-          </div>
-          <div className="plan-price-container">
-            <div className="plan-price-frame">
-              <span className="price-sign">$</span>
-              <span className="price-number">
-                {isYearlyPlan ? yearlyPrice : monthlyPrice}
-              </span>
-            </div>
-          </div>
-        </div>
-        <div className="plan-container-list">
-          <div className="plan-details plan-details-new">
-            <div className="plan-item">
-              <Image src={tickCircle} alt="no-svg" />
-              <span className="plan-text plan-text-small">1 Agent</span>
-            </div>
-            <div className="plan-item">
-              <Image src={tickCircle} alt="no-svg" />
-              <span className="plan-text plan-text-small">{`${
-                isYearlyPlan ? "24,000 messages/month" : "2000 messages/month"
-              }`}</span>
-            </div>
-            <div className="plan-item">
-              <Image src={tickCircle} alt="no-svg" />
-              <span className="plan-text plan-text-small">
-                10 website links allowed for training
-              </span>
-            </div>
-            <div className="plan-item">
-              <Image src={tickCircle} alt="no-svg" />
-              <span className="plan-text plan-text-small">
-                Website integration
-              </span>
-            </div>
-            <div className="plan-item">
-              <Image src={tickCircle} alt="no-svg" />
-              <span className="plan-text plan-text-small">1M characters</span>
-            </div>
-            <div className="plan-item">
-              <Image src={tickCircle} alt="no-svg" />
-              <span className="plan-text plan-text-small">
-                {`${
-                  isYearlyPlan
-                    ? "Most recent 500 leads"
-                    : "Most recent 100 leads"
-                }`}
-              </span>
-            </div>
-
-            <div className="plan-item">
-              <Image src={tickCircle} alt="no-svg" />
-              <span className="plan-text plan-text-small">
-                30 days conversation history
-                {`${
-                  isYearlyPlan
-                    ? "Included 1 year conversation history"
-                    : "30 days conversation history"
-                }`}
-              </span>
-            </div>
-
-            <div className="plan-item">
-              <Image src={tickCircle} alt="no-svg" />
-              <span className="plan-text plan-text-small">
-                3.5 & 4 & 4o LLM Models
-              </span>
-            </div>
-          </div>
-
-          {isPlanActive && isNextPlan == false ? (
-            <button
-              className="pay-btn plan1 select-plan-btn"
-              disabled={isPlanActive}
-              title={isPlanActive ? "Cancelled" : undefined}
-            >
-              <span className="btn-text">Cancelled</span>
-            </button>
-          ) : (
-            <button
-              className="pay-btn select-plan-btn"
-              onClick={() =>
-                handleClick(
-                  isYearlyPlan ? yearlyStarterPlanId : monthlyStarterPlanId
-                )
-              }
-              disabled={isPlanActive}
-              title={isPlanActive ? "Active Plan" : undefined}
-            >
-              <span className="btn-text">
-                {isPlanActive ? "Current Plan" : "Get Started"}
-              </span>
-            </button>
-          )}
-        </div>
-      </div>
-    </>
+    <PlanCardV2
+      name="Individual"
+      tagline="For small and medium businesses"
+      icon="bolt"
+      tone="blue"
+      popular={popular}
+      monthlyPrice={monthlyPrice}
+      yearlyPrice={yearlyPrice}
+      isYearlyPlan={isYearlyPlan}
+      isActive={isPlanActive}
+      isCancelled={isPlanActive && isNextPlan == false}
+      onSelect={() =>
+        handleClick(isYearlyPlan ? yearlyStarterPlanId : monthlyStarterPlanId)
+      }
+      features={[
+        "1 Agent",
+        isYearlyPlan ? "24,000 messages/month" : "2000 messages/month",
+        "10 website links allowed for training",
+        "Website integration",
+        "1M characters",
+        isYearlyPlan ? "Most recent 500 leads" : "Most recent 100 leads",
+        isYearlyPlan
+          ? "Included 1 year conversation history"
+          : "30 days conversation history",
+        "3.5 & 4 & 4o LLM Models",
+      ]}
+    />
   );
 }
 

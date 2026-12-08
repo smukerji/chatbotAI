@@ -254,7 +254,7 @@ function Model() {
     <div className="model-container">
 
       <div className="left-column">
-        <h4 className="input-header">First Message <span style={{ fontWeight: 'bold', color: inputValidationMessage ? 'red' : 'black' }}>*</span>
+        <h4 className="input-header">First Message <span style={{ fontWeight: 'bold', color: inputValidationMessage ? 'var(--tr-color-danger)' : 'var(--tr-color-muted)' }}>*</span>
 
         </h4>
         <p className="input-description">The first message that the assistant will say.</p>
@@ -265,7 +265,7 @@ function Model() {
 
         {inputValidationMessage && <p className="invalidation-message">{inputValidationMessage}</p>}
 
-        <h4 className="input-header second">System Prompt <span style={{ fontWeight: 'bold', color: systemPromptValidationMessage ? 'red' : 'black' }}>*</span></h4>
+        <h4 className="input-header second">System Prompt <span style={{ fontWeight: 'bold', color: systemPromptValidationMessage ? 'var(--tr-color-danger)' : 'var(--tr-color-muted)' }}>*</span></h4>
         <p className="input-description">The context allows you to customize your voicebot&lsquo;s personality, role and instructions. </p>
         
         <TextArea className={systemPromptValidationMessage ? "text-area invalid-input" : "text-area"}
@@ -278,7 +278,7 @@ function Model() {
       </div>
 
       <div className="right-column">
-        <h4 className="provider">Provider <span style={{ fontWeight: 'bold', color: providerValidationMessage ? 'red' : 'black' }}>*</span></h4>
+        <h4 className="provider">Provider <span style={{ fontWeight: 'bold', color: providerValidationMessage ? 'var(--tr-color-danger)' : 'var(--tr-color-muted)' }}>*</span></h4>
         <Select
           className={providerValidationMessage ? "select-field error-provider" : "select-field"}
           placeholder="Select the provider"
@@ -289,7 +289,7 @@ function Model() {
         />
         {providerValidationMessage && <p className="invalidation-message">{providerValidationMessage}</p>}
 
-        <h4 className="provider model">Model <span style={{ fontWeight: 'bold', color: modelValidationMessage ? 'red' : 'black' }}>*</span></h4>
+        <h4 className="provider model">Model <span style={{ fontWeight: 'bold', color: modelValidationMessage ? 'var(--tr-color-danger)' : 'var(--tr-color-muted)' }}>*</span></h4>
         <Select
           className={modelValidationMessage ? "select-field error-model" : "select-field"}
           placeholder="Select the model"
@@ -319,7 +319,7 @@ function Model() {
 
         <Slider className="slider" step={0.1} min={0} max={2} value={stepsCount} onChange={stepsCountChangeHandler} />
 
-        <h4 className="man-token">Max Token <span style={{ fontWeight: 'bold', color: validationMessage ? 'red' : 'black' }}>*</span></h4>
+        <h4 className="man-token">Max Token <span style={{ fontWeight: 'bold', color: validationMessage ? 'var(--tr-color-danger)' : 'var(--tr-color-muted)' }}>*</span></h4>
 
         <Input
           className={validationMessage ? "max-token-input invalid-input" : "max-token-input"}

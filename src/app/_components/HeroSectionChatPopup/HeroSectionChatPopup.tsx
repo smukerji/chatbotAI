@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import MessageContent from "@/app/_components/MessageContent/MessageContent";
 import RefreshIcon from "../../../../public/svgs/refreshbtn.svg";
 import CallIcon from "../../../../public/voiceBot/SVG/call-outgoing.svg";
 import CloseIcon from "../../../../public/svgs/close-circle.svg";
@@ -8,8 +9,7 @@ import SendIcon from "../../../../public/svgs/send-3.svg";
 import "./hero-section-chat-popup.scss";
 import { getDate } from "@/app/_helpers/client/getTime";
 import { message } from "antd";
-import { AssistantStream } from "openai/lib/AssistantStream.mjs";
-import { AssistantStreamEvent } from "openai/resources/beta/assistants.mjs";
+import { ResponseStream } from "@/app/_helpers/client/ResponseStream";
 import { functionCallHandler } from "@/app/_helpers/client/functionCallHandler";
 import VapiAssistantCall from "./VapiCall/VapiAssistantCall";
 import JessicaImg from "../../../../public/sections-images/header-background/jessica.png";
@@ -26,7 +26,9 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
   const [loading, setLoading] = useState(false);
   const [messagesTime, setMessagesTime]: any = useState([]);
   const [sessionStartDate, setSessionStartDate]: any = useState();
-  const [threadId, setThreadId] = useState();
+  const [threadId, setThreadId] = useState<string | undefined>();
+  // Responses API: tracks the last response ID for conversation chaining
+  const previousResponseId = useRef<string | null>(null);
   const chatWindowRef: any = useRef(null);
   const inputRef: any = useRef(null);
   const messageLimit = process.env.NEXT_PUBLIC_MESSAGE_LIMIT;
@@ -34,79 +36,106 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
 
   const createThread = async () => {
     const res = await fetch(`/api/assistants/threads`, {
-      method: "POST"
+      method: "POST",
     });
     const data = await res.json();
     setThreadId(data.threadId);
   };
 
-  /// handle the user message stream
-  const handleReadableStream = (stream: AssistantStream) => {
-    // messages
+  /// handle the user message stream (Responses API)
+  const handleReadableStream = (body: ReadableStream<Uint8Array>) => {
+    const stream = new ResponseStream(body);
+
     stream.on("textCreated", handleTextCreated);
     stream.on("textDelta", handleTextDelta);
-
-    // // image
-    // stream.on("imageFileDone", handleImageFileDone);
-
-    // // code interpreter
-    // stream.on("toolCallCreated", toolCallCreated);
-    // stream.on("toolCallDelta", toolCallDelta);
-
-    // events without helpers yet (e.g. requires_action and run.done)
-    stream.on("event", (event) => {
-      if (event.event === "thread.run.requires_action")
-        handleRequiresAction(event);
-      if (event.event === "thread.run.completed") {
-        /// setting the response time when completed
-        setMessagesTime((prev: any) => {
-          return [...prev];
-        });
-      }
+    stream.on("requiresAction", ({ responseId, toolCalls }) => {
+      // Keep loading spinner visible while tools execute and response comes back
+      handleRequiresAction(responseId, toolCalls);
     });
+    stream.on("completed", () => {
+      setMessagesTime((prev: any) => [...prev]);
+    });
+    stream.on("error", ({ message: errMsg }) => {
+      console.error("ResponseStream error:", errMsg);
+      setLoading(false);
+    });
+
+    stream.start();
   };
 
-  // handleRequiresAction - handle function call
-  const handleRequiresAction = async (
-    event: AssistantStreamEvent.ThreadRunRequiresAction
-  ) => {
-    const runId = event.data.id;
-    const toolCalls: any =
-      event?.data?.required_action?.submit_tool_outputs.tool_calls;
+  // handleRequiresAction - handle function calls
+  const handleRequiresAction = async (responseId: string, toolCalls: any[]) => {
+    previousResponseId.current = responseId;
 
-    // loop over tool calls and call function handler
+    const collectedImageUrls: string[] = [];
+    // Execute all tool calls in parallel
     const toolCallOutputs = await Promise.all(
       toolCalls.map(async (toolCall: any) => {
         const result = await functionCallHandler(
-          toolCall,
+          // Normalise shape so functionCallHandler still works
+          { type: "function" as const, id: toolCall.id, function: { name: toolCall.name, arguments: toolCall.arguments } },
           torriAssistantId,
           "",
           messages,
           false
         );
+        let parsed: any = result;
+        if (typeof result === "string") {
+          try {
+            parsed = JSON.parse(result);
+          } catch {
+            /* ignore */
+          }
+        }
+        if (parsed?.data && Array.isArray(parsed.data)) {
+          for (const item of parsed.data) {
+            const imgFromMeta = String(item.image_path || "").trim();
+            const imgFromHtml = String(item.content || "").match(
+              /<img\s+src=([^\s>]+)/i
+            );
+            const imgUrl =
+              imgFromMeta || (imgFromHtml?.[1] || "").replace(/["']/g, "");
+            if (imgUrl && /^https?:\/\//i.test(imgUrl)) {
+              collectedImageUrls.push(imgUrl);
+            }
+          }
+          return {
+            output: parsed.data
+              .map((item: any) =>
+                typeof item.content === "string"
+                  ? item.content
+                  : JSON.stringify(item.content)
+              )
+              .join("\n"),
+            tool_call_id: toolCall.id,
+          };
+        }
         return { output: result, tool_call_id: toolCall.id };
       })
     );
-    // setInputDisabled(true);
-    submitActionResult(runId, toolCallOutputs);
+
+    submitActionResult(responseId, toolCallOutputs, collectedImageUrls);
   };
 
-  const submitActionResult = async (runId: any, toolCallOutputs: any) => {
-    const response: any = await fetch(
+  const submitActionResult = async (
+    responseId: string,
+    toolCallOutputs: any,
+    imageUrls: string[] = []
+  ) => {
+    const res: any = await fetch(
       `/api/assistants/threads/${threadId}/actions`,
       {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          runId: runId,
-          toolCallOutputs: toolCallOutputs
-        })
+          assistantId: torriAssistantId,
+          previousResponseId: responseId,
+          toolCallOutputs,
+          imageUrls,
+        }),
       }
     );
-    const stream = AssistantStream.fromReadableStream(response.body);
-    handleReadableStream(stream);
+    handleReadableStream(res.body);
   };
 
   // textCreated - create new assistant message
@@ -128,7 +157,7 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
   const appendMessage = (role: string, text: string) => {
     setMessages((prevMessages: [{ role: string; content: string }]) => [
       ...prevMessages,
-      { role, content: text }
+      { role, content: text },
     ]);
     /// setting the response time when completed
     setMessagesTime((prev: any) => [
@@ -136,8 +165,8 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
       {
         role,
         content: text,
-        messageTime: getDate()
-      }
+        messageTime: getDate(),
+      },
     ]);
   };
 
@@ -146,7 +175,7 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
       const lastMessage = prevMessages[prevMessages.length - 1];
       const updatedLastMessage = {
         ...lastMessage,
-        content: lastMessage.content + text
+        content: lastMessage.content + text,
       };
       return [...prevMessages.slice(0, -1), updatedLastMessage];
     });
@@ -157,7 +186,7 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
       const lastMessage = prev[prev.length - 1];
       const updatedLastMessage = {
         ...lastMessage,
-        content: lastMessage.content + text
+        content: lastMessage.content + text,
       };
       return [...prev.slice(0, -1), updatedLastMessage];
     });
@@ -167,7 +196,7 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
     setMessages((prevMessages: any) => {
       const lastMessage = prevMessages[prevMessages.length - 1];
       const updatedLastMessage = {
-        ...lastMessage
+        ...lastMessage,
       };
       annotations.forEach((annotation: any) => {
         if (annotation.type === "file_path") {
@@ -183,23 +212,23 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
 
   /// send the user message
   const sendMessage = async (text: string) => {
-    const response: any = await fetch(
+    const res: any = await fetch(
       `/api/assistants/threads/${threadId}/messages`,
       {
         method: "POST",
         body: JSON.stringify({
           content: text,
-          assistantId: torriAssistantId
-        })
+          assistantId: torriAssistantId,
+        }),
       }
     );
-    const stream = AssistantStream.fromReadableStream(response.body);
-    handleReadableStream(stream);
+    handleReadableStream(res.body);
   };
 
   /// refresh the chat window
   const refreshChat = () => {
     createThread();
+    previousResponseId.current = null;
     setMessages([]);
     setMessagesTime([]);
 
@@ -230,15 +259,15 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
       /// set the user query
       setMessages((prev: any) => [
         ...prev,
-        { role: "user", content: userMessage }
+        { role: "user", content: userMessage },
       ]);
       setMessagesTime((prev: any) => [
         ...prev,
         {
           role: "user",
           content: userMessage,
-          messageTime: tempUserMessageTime
-        }
+          messageTime: tempUserMessageTime,
+        },
       ]);
 
       try {
@@ -285,8 +314,6 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
   }, []);
 
   useEffect(() => {
-
-
     const handleFirstMessage = async () => {
       const jessicaMsg =
         "Hello, I am Jessica. Torri's customer service agent. How can I help you?";
@@ -299,7 +326,7 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
       const zaraMsg =
         "Hello, I am Zara. Your HR assistant. How can I help you today?";
 
-        console.log("agent",agent)
+      console.log("agent", agent);
 
       let firstMessage =
         agent === "jessica"
@@ -318,15 +345,15 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
 
         setMessages((prev: any) => [
           ...prev,
-          { role: "assistant", content: firstMessage }
+          { role: "assistant", content: firstMessage },
         ]);
         setMessagesTime((prev: any) => [
           ...prev,
           {
             role: "assistant",
             content: firstMessage,
-            messageTime: tempUserMessageTime
-          }
+            messageTime: tempUserMessageTime,
+          },
         ]);
         setFirstMsgSent(true);
 
@@ -342,8 +369,7 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
       }
     };
 
-    if(agent){
-
+    if (agent) {
       handleFirstMessage();
     }
   }, [agent]);
@@ -382,19 +408,17 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
                     position:
                       messagesTime[index]?.messageType === "initial"
                         ? "unset"
-                        : "relative"
+                        : "relative",
                   }}
                 >
-                  <div
+                  <MessageContent
                     className="assistant-message"
                     style={{
                       display: "flex",
-                      flexDirection: "column"
+                      flexDirection: "column",
                     }}
-                    dangerouslySetInnerHTML={{
-                      __html: message.content
-                    }}
-                  ></div>
+                    content={message.content}
+                  />
                   {/* {messagesTime[index]?.messageType !== "initial" && (
                     <div className="time">
                       {messagesTime[index]?.messageTime}
@@ -438,17 +462,16 @@ function HeroSectionChatPopup({ onClose, agent, torriAssistantId }: any) {
         })}
         {response && (
           <div className="assistant-message-container">
-            <div
+            <MessageContent
               className="assistant-message"
               style={{
                 display: "flex",
                 flexDirection: "column",
                 backgroundColor: "#353945",
-                color: "#FCFCFD"
+                color: "#FCFCFD",
               }}
-              dangerouslySetInnerHTML={{
-                __html: response.concat("<b> |</b>")
-              }}
+              content={response}
+              isStreaming
             />
           </div>
         )}

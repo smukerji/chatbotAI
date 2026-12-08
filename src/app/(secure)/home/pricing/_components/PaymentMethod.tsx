@@ -15,6 +15,7 @@ import Image from "next/image";
 import { useCookies } from "react-cookie";
 import DangerIcon from "../../../../../../public/svgs/danger.svg";
 import PaymentSucessmodal from "./PaymentSucessmodal";
+import { stripeElementOptions } from "./stripeElementStyle";
 
 const whatsappPriceIdMonthly: any =
   process.env.NEXT_PUBLIC_WHATSAPP_PLAN_ID_MONTHLY;
@@ -1086,7 +1087,7 @@ function PaymentMethod({
                 <div className="card-element">
                   <label className="card-label">Card Number</label>
                   <div className="cardNumber">
-                    <CardNumberElement onChange={handleCardInputChange} />
+                    <CardNumberElement options={stripeElementOptions} onChange={handleCardInputChange} />
                   </div>
                   {cardErrors.cardNumber && (
                     <div className="card-error cvc-error">
@@ -1095,7 +1096,7 @@ function PaymentMethod({
                   )}
                   <label className="card-label">Card Expiry</label>
                   <div className="cardExpiry">
-                    <CardExpiryElement onChange={handleCardInputChange} />
+                    <CardExpiryElement options={stripeElementOptions} onChange={handleCardInputChange} />
                   </div>
                   {cardErrors.expiryDate && (
                     <div className="card-error cvc-error">
@@ -1104,14 +1105,14 @@ function PaymentMethod({
                   )}
                   <label className="card-label">Card CVC</label>
                   <div className="cardCvc">
-                    <CardCvcElement onChange={handleCardInputChange} />
+                    <CardCvcElement options={stripeElementOptions} onChange={handleCardInputChange} />
                   </div>
                   {cardErrors.cvc && (
                     <div className="card-error cvc-error">{cardErrors.cvc}</div>
                   )}
                 </div>
                 {/* <form onSubmit={handleSubmit}>
-              <CardElement onChange={handleCardInputChange} />
+              <CardElement options={stripeElementOptions} onChange={handleCardInputChange} />
             </form> */}
 
                 <Button

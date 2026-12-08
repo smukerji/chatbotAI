@@ -1,33 +1,37 @@
 .ant-modal {
     .ant-modal-title {
-        color: #141416;
-        font-size: 20px;
+        color: var(--tr-color-ink);
+        font-size: var(--tr-text-xl);
         font-style: normal;
-        font-weight: 500;
+        font-weight: var(--tr-font-medium);
         line-height: 28px; /* 140% */
     }
 
     input {
         display: flex;
-        padding: 16px;
+        padding: var(--tr-space-4);
         align-items: center;
         gap: 10px;
         align-self: stretch;
-        border-radius: 12px;
-        border: 1px solid #b1b5c3;
-        background: #fff;
+        border-radius: var(--tr-radius-md);
+        border: 1px solid var(--tr-color-border-strong);
+        background: var(--tr-color-surface-alt);
 
-        color: #141416;
-        font-size: 16px;
+        color: var(--tr-color-ink);
+        font-size: var(--tr-text-base);
         font-style: normal;
-        font-weight: 500;
+        font-weight: var(--tr-font-medium);
         line-height: 24px; /* 150% */
 
         width: 100%;
 
+        &::placeholder {
+            color: var(--tr-color-muted-soft);
+        }
+
         &:focus-visible {
             border: none;
-            outline: 1px solid #b1b5c3;
+            outline: 1px solid var(--tr-color-primary);
         }
 
         &:focus {
@@ -40,35 +44,35 @@
     }
 
     .rename-btn-wrapper {
-        margin-top: 24px;
+        margin-top: var(--tr-space-5);
         display: flex;
         justify-content: flex-end;
-        gap: 12px;
+        gap: var(--tr-space-3);
         button {
             cursor: pointer;
             display: flex;
-            padding: 12px 24px;
+            padding: var(--tr-space-3) var(--tr-space-5);
             justify-content: center;
             align-items: center;
             gap: 10px;
-            border-radius: 12px;
+            border-radius: var(--tr-radius-md);
 
             text-align: center;
-            font-size: 16px;
+            font-size: var(--tr-text-base);
             font-style: normal;
-            font-weight: 600;
+            font-weight: var(--tr-font-semibold);
             line-height: 28px;
 
             border: none;
 
             &:first-child {
-                background: #e6e8ec;
-                color: #141416;
+                background: var(--tr-color-border);
+                color: var(--tr-color-ink);
             }
 
             &:last-child {
-                background: #2e58ea;
-                color: #fcfcfd;
+                background: var(--tr-color-primary);
+                color: #fff;
             }
         }
     }

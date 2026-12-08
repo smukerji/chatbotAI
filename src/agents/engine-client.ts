@@ -1,0 +1,236 @@
+import { summarizeToolResult } from "./rules";
+
+/**
+ * Server-side client for the Torri agent engine (torri-v2). The engine runs the
+ * agents; this app shows their work. Disabled unless TORRI_ENGINE_URL (e.g.
+ * http://127.0.0.1:8200/api/v1) and TORRI_ENGINE_API_KEY are both set.
+ */
+const ENGINE_URL = (process.env.TORRI_ENGINE_URL || "").replace(/\/+$/, "");
+const ENGINE_KEY = process.env.TORRI_ENGINE_API_KEY || "";
+
+export const engineEnabled = () => !!ENGINE_URL && !!ENGINE_KEY;
+
+/** One step of an engine reply, as GET /engine/bots/{id}/activity returns it. */
+type EngineStep = {
+  kind: "delegate" | "tool";
+  agent: string;
+  specialist?: string;
+  summary?: string;
+  tool?: string;
+  status: string; // running | done | failed | awaiting_approval
+  output?: string | null;
+  error?: string | null;
+  startedAt?: string | null;
+  ms?: number | null;
+};
+
+type EngineActivityItem = {
+  message_id: string;
+  session_id: string;
+  channel: string;
+  conversation_id: string | null;
+  customer_message: string | null;
+  kind?: string; // "message" | "approval approve" | "approval reject"
+  reply: string;
+  at: string;
+  timeline: EngineStep[];
+};
+
+/** Same shape the activity panel already renders for in-app turns. */
+export type ActivityTurn = {
+  id: string;
+  threadId: string;
+  channel: string;
+  kind: string;
+  customerMessage: string | null;
+  reply: string;
+  trace: { subagent: string; task: string }[];
+  steps: { tool: string; ok: boolean; ms: number; note?: string; agent?: string }[];
+  ms: number | null;
+  pendingApproval: boolean;
+  takenOver: boolean;
+  createdAt: string;
+};
+
+/** Engine timeline -> the trace/steps the dashboard's AgentTrace renders. */
+function toTraceAndSteps(timeline: EngineStep[]) {
+  const delegations = timeline.filter((s) => s.kind === "delegate");
+  return {
+    trace: delegations.map((s) => ({ subagent: s.specialist || "specialist", task: s.summary || "" })),
+    steps: timeline
+      .filter((s) => s.kind === "tool")
+      .map((s) => {
+        const base = { tool: s.tool || "tool", ms: s.ms ?? 0, agent: s.agent };
+        if (s.status === "awaiting_approval") return { ...base, ok: true, note: "waiting for approval" };
+        if (s.status === "failed") return { ...base, ok: false, note: (s.error || "error").slice(0, 80) };
+        return { ...base, ...summarizeToolResult(s.output ?? "") };
+      }),
+    totalMs: delegations.reduce((n, s) => n + (s.ms ?? 0), 0),
+  };
+}
+
+function toTurn(item: EngineActivityItem): ActivityTurn {
+  const { trace, steps, totalMs } = toTraceAndSteps(item.timeline);
+  const pending = item.timeline.some((s) => s.status === "awaiting_approval");
+  return {
+    id: `engine:${item.message_id}`,
+    threadId: item.session_id,
+    channel: item.channel,
+    kind: item.kind || "message",
+    customerMessage: item.customer_message,
+    reply: item.reply,
+    trace,
+    steps,
+    ms: totalMs || null,
+    pendingApproval: pending,
+    takenOver: false,
+    // engine timestamps are naive UTC
+    createdAt: item.at.endsWith("Z") || /[+-]\d\d:\d\d$/.test(item.at) ? item.at : `${item.at}Z`,
+  };
+}
+
+/**
+ * This bot's recent agent replies from the engine (every channel), newest first.
+ * Returns [] when the engine is off, the bot isn't on the engine, or it's down —
+ * the dashboard must keep working on in-app activity alone.
+ */
+export async function engineActivity(chatbotId: string, since?: Date, limit = 30): Promise<ActivityTurn[]> {
+  if (!engineEnabled()) return [];
+  const qs = new URLSearchParams({ limit: String(Math.min(limit, 100)) });
+  // engine compares against naive UTC
+  if (since) qs.set("since", since.toISOString().replace("Z", ""));
+  try {
+    const r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/activity?${qs}`, {
+      headers: { "X-Engine-Key": ENGINE_KEY },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (r.status === 404) return []; // bot not linked to the engine
+    if (!r.ok) {
+      console.error("[engine] activity HTTP", r.status);
+      return [];
+    }
+    const data = (await r.json()) as { items?: EngineActivityItem[] };
+    const turns = (data.items ?? []).map(toTurn);
+    // engine times carry microseconds; JS dates don't — without this the newest
+    // turn would come back on every poll.
+    return since ? turns.filter((t) => Date.parse(t.createdAt) > since.getTime()) : turns;
+  } catch (err) {
+    console.error("[engine] activity unavailable:", (err as any)?.message);
+    return [];
+  }
+}
+
+export type EngineTurnResult = {
+  reply: string;
+  /** Actions held for the owner (name, args, description) when the turn paused. */
+  pendingActions: { name?: string; args?: Record<string, any>; description?: string }[];
+  trace: { subagent: string; task: string }[];
+  steps: { tool: string; ok: boolean; ms: number; note?: string; agent?: string }[];
+};
+
+/** A bot's WhatsApp number as the engine reports it (never any secret). */
+export type EngineWhatsApp = {
+  connected: boolean;
+  status?: string;
+  transport?: string;
+  phone?: string;
+  verified_name?: string;
+  quality_rating?: string;
+  waba_id?: string;
+  onboarded_via?: string;
+  connected_at?: string | null;
+  last_error?: string;
+};
+
+export class EngineRequestError extends Error {
+  constructor(public status: number, message: string, public step?: string) {
+    super(message);
+  }
+}
+
+/**
+ * WhatsApp connection calls for one bot (Embedded Signup). Unlike engineTurn these
+ * never fall back: if the engine is off or the bot isn't on it, the owner is told.
+ */
+export async function engineWhatsApp(
+  chatbotId: string,
+  method: "GET" | "POST" | "DELETE",
+  body?: { code: string; waba_id: string; phone_number_id: string; business_id?: string }
+): Promise<EngineWhatsApp | { disconnected: boolean }> {
+  if (!engineEnabled()) throw new EngineRequestError(503, "The Torri agent engine is not configured.");
+  const path = method === "POST" ? "/whatsapp/embedded-signup" : "/whatsapp";
+  let r: Response;
+  try {
+    r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}${path}`, {
+      method,
+      headers: { "X-Engine-Key": ENGINE_KEY, ...(body ? { "Content-Type": "application/json" } : {}) },
+      cache: "no-store",
+      signal: AbortSignal.timeout(60_000),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new EngineRequestError(503, "The Torri agent engine is unreachable. Please try again.");
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const detail = data?.detail;
+    if (r.status === 404 && detail === "bot not linked") {
+      throw new EngineRequestError(409, "Turn on the AI agent for this assistant before connecting WhatsApp.");
+    }
+    const message =
+      (typeof detail === "object" && detail?.message) ||
+      (typeof detail === "string" ? detail : "") ||
+      "WhatsApp connection failed.";
+    throw new EngineRequestError(r.status, message, typeof detail === "object" ? detail?.step : undefined);
+  }
+  return data;
+}
+
+/** Linked-bot cache: an unlinked bot costs one engine call per minute, not per message. */
+const notLinkedUntil = new Map<string, number>();
+const NOT_LINKED_TTL_MS = 60_000;
+
+/**
+ * Run one turn of an app conversation on the engine. Returns null when this bot
+ * is not on the engine (or the engine is off) — the caller then runs the in-app
+ * agent. Throws if the engine is configured, the bot is linked, and the turn
+ * fails: a customer must not silently get a different agent mid-conversation.
+ */
+export async function engineTurn(
+  chatbotId: string,
+  turn: {
+    threadId: string;
+    message?: string;
+    decision?: { type: "approve" } | { type: "reject"; message?: string };
+    channel?: string;
+    verifiedPhone?: string;
+  }
+): Promise<EngineTurnResult | null> {
+  if (!engineEnabled()) return null;
+  if ((notLinkedUntil.get(chatbotId) ?? 0) > Date.now()) return null;
+  const r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/chat`, {
+    method: "POST",
+    headers: { "X-Engine-Key": ENGINE_KEY, "Content-Type": "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(170_000),
+    body: JSON.stringify({
+      thread_id: turn.threadId,
+      message: turn.message ?? null,
+      decision: turn.decision ?? null,
+      channel: turn.channel || "web",
+      verified_phone: turn.verifiedPhone || "",
+    }),
+  });
+  if (r.status === 404) {
+    const detail = await r.json().catch(() => ({}));
+    if (detail?.detail === "bot not linked") {
+      notLinkedUntil.set(chatbotId, Date.now() + NOT_LINKED_TTL_MS);
+      return null;
+    }
+  }
+  if (!r.ok) throw new Error(`engine turn failed (HTTP ${r.status})`);
+  const data = await r.json();
+  const { trace, steps } = toTraceAndSteps(data.timeline ?? []);
+  return { reply: String(data.reply ?? ""), pendingActions: data.pending_actions ?? [], trace, steps };
+}

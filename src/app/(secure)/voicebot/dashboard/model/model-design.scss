@@ -1,4 +1,4 @@
-* {
+﻿* {
   scroll-behavior: unset;
 }
 
@@ -9,15 +9,15 @@
   align-items: flex-start;
   gap: 24px;
   border-radius: 8px;
-  // border: 1px solid #E6E8EC;
-  background: #fff;
+  // border: 1px solid var(--tr-color-border);
+  background: var(--tr-color-surface-alt);
 
   .left-column {
     width: 50%;
     padding: 24px;
-    background: #FCFCFD;
+    background: var(--tr-color-surface);
     border-radius: 8px;
-    border: 1px solid #E6E8EC;
+    border: 1px solid var(--tr-color-border);
     min-height: 724px;
 
     .input-header {
@@ -25,7 +25,7 @@
       font-style: normal;
       font-weight: 500;
       line-height: 1.5rem;
-      color: #353945;
+      color: var(--tr-color-ink);
       margin-bottom: 8px;
     }
 
@@ -38,28 +38,33 @@
       font-style: normal;
       font-weight: 500;
       line-height: 24px;
-      color: #777E90;
+      color: var(--tr-color-muted);
       margin-bottom: 8px;
     }
 
     .input-field {
       font-size: 16px;
       font-style: normal;
-      font-family: "General Sans";
+      font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       font-weight: 500;
       line-height: 24px;
       padding: 12px 16px;
       border-radius: 12px;
-      border: 1px solid #E6E8EC;
-      background: #FFF;
+      border: 1px solid var(--tr-color-border);
+      background: var(--tr-color-surface-alt);
+      color: var(--tr-color-ink);
+
+      &::placeholder {
+        color: var(--tr-color-muted-soft);
+      }
     }
 
     .invalid-input {
-      border-color: #F00000;
+      border-color: var(--tr-color-danger);
     }
 
     .invalidation-message{
-      color: #F00000;
+      color: var(--tr-color-danger);
       font-size: 14px;
       font-style: normal;
       font-weight: 500;
@@ -67,20 +72,20 @@
     }
 
     .text-area {
-      color: #23262F;
-      font-family: "General Sans";
+      color: var(--tr-color-ink);
+      font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       font-size: 16px;
       font-style: normal;
       font-weight: 500;
       line-height: 24px;
       padding: 12px 16px;
       border-radius: 12px;
-      border: 1px solid #E6E8EC;
-      background: #FFF;
+      border: 1px solid var(--tr-color-border);
+      background: var(--tr-color-surface-alt);
       min-height: 400px;
 
       &::-webkit-scrollbar-thumb {
-        background-color: #B1B5C3;
+        background-color: var(--tr-color-muted-soft);
         /* Color of the track */
         border-radius: 6px;
         /* Rounded corners of the track */
@@ -92,12 +97,12 @@
 
       /* Track */
       &::-webkit-scrollbar-track {
-        background: #f1f1f1;
+        background: var(--tr-color-surface-alt);
       }
     }
 
     .invalid-input{
-      border-color: #F00000;
+      border-color: var(--tr-color-danger);
     }
 
 
@@ -108,13 +113,13 @@
   .right-column {
     width: 50%;
     padding: 24px;
-    background: #FCFCFD;
+    background: var(--tr-color-surface);
     border-radius: 8px;
-    border: 1px solid #E6E8EC;
+    border: 1px solid var(--tr-color-border);
     min-height: 724px;
 
     .provider {
-      color: #353945;
+      color: var(--tr-color-ink);
       font-size: 16px;
       font-style: normal;
       font-weight: 500;
@@ -124,14 +129,14 @@
     .ant-select{
       &.error-provider{
         .ant-select-selector{
-          // border: #F00000;
-          border-color: #F00000 !important;
+          // border: var(--tr-color-danger);
+          border-color: var(--tr-color-danger) !important;
         }
       }
       
       &.error-model{
         .ant-select-selector{
-          border-color: #F00000 !important;
+          border-color: var(--tr-color-danger) !important;
         }
       }
     }
@@ -143,7 +148,7 @@
       margin-top: 8px;
 
       input {
-        color: #23262F;
+        color: var(--tr-color-ink);
 
         font-size: 16px;
         font-style: normal;
@@ -153,7 +158,7 @@
       }
 
       .ant-select-selection-placeholder {
-        // color: #23262F;
+        // color: var(--tr-color-ink);
 
         font-size: 16px;
         font-style: normal;
@@ -162,7 +167,7 @@
       }
 
       .ant-select-selection-search-input {
-        color: #23262F;
+        color: var(--tr-color-ink);
 
         font-size: 16px;
         font-style: normal;
@@ -171,7 +176,7 @@
       }
 
       .ant-select-selection-item {
-        color: #23262F;
+        color: var(--tr-color-ink);
 
         font-size: 16px;
         font-style: normal;
@@ -181,11 +186,11 @@
     }
 
     .invalid-input {
-      border-color: #F00000;
+      border-color: var(--tr-color-danger);
     }
 
     .invalidation-message {
-      color: #F00000;
+      color: var(--tr-color-danger);
       font-size: 14px;
       font-style: normal;
       font-weight: 500;
@@ -198,8 +203,8 @@
     }
 
     .model-info {
-      color: #777E90;
-      /* font-family: "General Sans"; */
+      color: var(--tr-color-muted);
+      /* font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; */
       font-size: 14px;
       font-style: normal;
       font-weight: 500;
@@ -217,9 +222,9 @@
       align-items: center;
 
       .temprature_title {
-        color: #353945;
+        color: var(--tr-color-ink);
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -227,9 +232,9 @@
       }
 
       .temprature_value {
-        color: #353945;
+        color: var(--tr-color-ink);
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -238,7 +243,7 @@
 
       .temparature-input{
         width: 10%;
-        color:  #353945;
+        color:  var(--tr-color-ink);
         /* Body/Medium */
         font-size: 16px;
         font-style: normal;
@@ -259,7 +264,7 @@
       font-style: normal;
       font-weight: 500;
       line-height: 1.5rem;
-      color: #353945;
+      color: var(--tr-color-ink);
       margin-bottom: 8px;
       margin-top: 2rem;
     }
@@ -267,21 +272,26 @@
     .max-token-input {
       font-size: 16px;
       font-style: normal;
-      font-family: "General Sans";
+      font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       font-weight: 500;
       line-height: 24px;
       padding: 12px 16px;
       border-radius: 12px;
-      border: 1px solid #E6E8EC;
-      background: #FFF;
+      border: 1px solid var(--tr-color-border);
+      background: var(--tr-color-surface-alt);
+      color: var(--tr-color-ink);
+
+      &::placeholder {
+        color: var(--tr-color-muted-soft);
+      }
     }
 
     .invalid-input{
-      border-color: #F00000;
+      border-color: var(--tr-color-danger);
     }
 
     .invalidation-message{
-      color: #F00000;
+      color: var(--tr-color-danger);
       font-size: 14px;
       font-style: normal;
       font-weight: 500;
@@ -299,7 +309,7 @@
   
         text-align: center;
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;

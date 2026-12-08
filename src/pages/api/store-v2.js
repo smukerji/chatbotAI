@@ -5,6 +5,7 @@ import {
   generateChunksNEmbeddForLinks,
   generateChunksNEmbeddViaDocling,
 } from "../../app/_helpers/server/embeddings";
+import { collectSiteFactsFromCrawl } from "../../app/_helpers/server/site-facts";
 import clientPromise from "../../db";
 import userSchemaClientPromise from "../../userSchemaDb";
 import { v4 as uuid } from "uuid";
@@ -35,7 +36,6 @@ import {
   getAssistantTools,
   getSystemInstruction,
 } from "../../app/_helpers/assistant-creation-contants";
-import OpenAI from "openai";
 
 import {
   deleteFileVectorsById,
@@ -56,6 +56,9 @@ export default async function handler(req, res) {
     try {
       const form = new formidable.IncomingForm();
       form.parse(req, async (err, fields, QAfiles) => {
+       /// errors thrown inside this async callback escape the outer try/catch;
+       /// catch them here so the client always gets a response instead of hanging
+       try {
         if (err) {
           console.error(err);
           res.status(500).send("Error parsing formdata");
@@ -72,7 +75,8 @@ export default async function handler(req, res) {
 
         /// db connection
         const db = (await clientPromise).db();
-        const userSchemaClient = (await userSchemaClientPromise).db();
+        /// the user-schema DB is only needed when deleting spreadsheet tables
+        /// during a retrain, so it is connected lazily there (see below)
 
         /// first check if user can create the chatbot or not
         const noOfChatbotsUserCreated = await db
@@ -98,32 +102,18 @@ export default async function handler(req, res) {
         }
 
         /// if assistant is being created for the first time
-        let assistant;
+        let chatbotUUID;
         const assistantType = fields?.assistantType[0];
         if (!updateChatbot) {
-          /// create the openai object
-          const openai = new OpenAI({
-            apiKey: process.env.NEXT_PUBLIC_OPENAI_KEY,
-            project: process.env.NEXT_PUBLIC_OPENAI_PROJ_KEY,
-            organization: process.env.NEXT_PUBLIC_OPENAI_ORG_KEY,
-          });
-
-          /// create the assistant based on the type of assistant with the necessary instructions and function calls
-          const systemInstruction = getSystemInstruction(assistantType);
-          const tools = getAssistantTools(assistantType);
-          assistant = await openai.beta.assistants.create({
-            model: models[0],
-            instructions: systemInstruction,
-            name: chatbotName,
-            tools: tools,
-            temperature: 1,
-          });
+          /// Generate a UUID as the chatbot ID (no OpenAI assistant object created —
+          /// the Responses API is stateless: instructions & tools are passed per-request)
+          chatbotUUID = uuid();
         }
 
         const chatbotId =
           fields?.chatbotId[0] !== "undefined"
             ? fields?.chatbotId[0]
-            : assistant.id;
+            : chatbotUUID;
 
         const qaList = JSON.parse(fields?.qaList);
         const text = fields?.text[0];
@@ -137,7 +127,7 @@ export default async function handler(req, res) {
         const deleteQAList = JSON.parse(fields?.deleteQAList[0]);
 
         /// assistant type and secrets
-        const botType = fields?.botType[0];
+        const botType = fields?.botType[0] || (assistantType ? "bot-v2" : "bot-v1");
         let integrations = {};
         if (!updateChatbot) {
           integrations = JSON.parse(fields?.integrations[0]);
@@ -199,14 +189,24 @@ export default async function handler(req, res) {
               /// get all the object keys
               const schemaInfo = dbFile?.schema_info;
 
-              const objectKeysCollection = Object.keys(schemaInfo);
-
-              /// iterate and delete the collection
-              for (let collection of objectKeysCollection) {
-                const collectionToDelete =
-                  userSchemaClient.collection(collection);
-                await collectionToDelete.drop();
+              if (schemaInfo && typeof schemaInfo === "object") {
+                const objectKeysCollection = Object.keys(schemaInfo);
+                // iterate and delete the collection
+                for (let collection of objectKeysCollection) {
+                  const userSchemaClient = (await userSchemaClientPromise).db();
+                  const collectionToDelete =
+                    userSchemaClient.collection(collection);
+                  await collectionToDelete.drop();
+                }
               }
+              // const objectKeysCollection = Object.keys(schemaInfo);
+
+              // /// iterate and delete the collection
+              // for (let collection of objectKeysCollection) {
+              //   const collectionToDelete =
+              //     userSchemaClient.collection(collection);
+              //   await collectionToDelete.drop();
+              // }
             } else {
               /// deleting the files by id
               await deleteFileVectorsById(userId, dbFile?.dataID);
@@ -218,12 +218,14 @@ export default async function handler(req, res) {
           });
         }
 
+        // console.log(deleteQAList,"Qa>>>>>>>>>>>>>>>>>");
         /// deleting QA that needs to be deleted
         if (deleteQAList.length > 0) {
           /// delete all the QA from DB
-          deleteQAList.forEach(async (qa) => {
+          await Promise.all(deleteQAList.map(async (qa) => {
             /// get the QA id
             const objectId = new ObjectId(qa.id);
+            
             /// fetch the QA to get the data IDs of vector stores
             const dbQA = await collection.findOne({
               _id: objectId,
@@ -234,8 +236,9 @@ export default async function handler(req, res) {
             await collection.deleteOne({
               _id: objectId,
             });
-          });
+          }));
         }
+        
 
         /// deleting weblinks that needs to be deleted
         if (deleteCrawlList.length > 0) {
@@ -289,24 +292,27 @@ export default async function handler(req, res) {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
                   file.fileType === "text/csv"
                 ) {
-                  /// generating chunks and embedding
-                  // const chunks = await generateChunksNEmbeddExcel(
-                  //   content,
-                  //   "file",
-                  //   chatbotId,
-                  //   userId,
-                  //   file.name
-                  // );
-                  /// store in the database schema info
+                  /// CSV/XLSX: keep schema_info for structured tools, AND embed
+                  /// full table markdown from process-doc so get_reference can RAG them.
+                  const chunks = await generateChunksNEmbeddViaDocling(
+                    content,
+                    "file",
+                    chatbotId,
+                    userId,
+                    file.name
+                  );
                   await collection.insertOne({
                     chatbotId,
                     fileName: file.name,
                     schema_info: file.schema_info,
-                    contentLength: JSON.stringify(file.schema_info).length,
+                    dataID: chunks?.dataIDs,
+                    contentLength:
+                      chunks?.contentLength ||
+                      JSON.stringify(file.schema_info || {}).length,
                     source: "file",
                   });
 
-                  resolve(1);
+                  resolve(chunks);
                 } else {
                   /// generating chunks and embedding
                   const chunks = await generateChunksNEmbeddViaDocling(
@@ -526,7 +532,12 @@ export default async function handler(req, res) {
             obj.cleanedText?.forEach((element) => {
               const id = uuid();
               /// map the chunks to id
-              tempData.push({ element, id });
+              tempData.push({
+                element,
+                id,
+                link: obj?.crawlLink,
+                pageText: obj?.pageText,
+              });
               tempIds.push(id);
             });
 
@@ -540,12 +551,19 @@ export default async function handler(req, res) {
           });
           crwaledLinkUpsertData = [].concat(...crwaledLinkUpsertData);
 
+          const ingestChunks = crwaledLinkUpsertData.length;
+          console.log(
+            `[store-v2] crawling ingest: ${ingestChunks} chunks from ${crawledList.length} pages, bot=${chatbotId}`
+          );
+
           try {
             await generateChunksNEmbeddForLinks(
               crwaledLinkUpsertData,
               "crawling",
               chatbotId,
-              userId
+              userId,
+              "none",
+              collectSiteFactsFromCrawl(crawledList)
             ).then(() => {
               collection.insertOne({
                 chatbotId,
@@ -554,18 +572,27 @@ export default async function handler(req, res) {
               });
             });
           } catch (err) {
-            return res.status(400).send(err);
+            console.log("Error while processing links", err);
+            return res
+              .status(400)
+              .send(err?.message || String(err) || "Link ingest failed");
           }
         } else if (crawledList.length > 0 && updateChatbot) {
           /// geenrated the ID's for each chunks and storing in DB before upserting in pinecone
           const dbCrawlSource = [];
+
           let crwaledLinkUpsertData = crawledList.map((obj) => {
             const tempIds = [];
             const tempData = [];
             obj.cleanedText?.forEach((element) => {
               const id = uuid();
               /// map the chunks to id
-              tempData.push({ element, id });
+              tempData.push({
+                element,
+                id,
+                link: obj?.crawlLink,
+                pageText: obj?.pageText,
+              });
               tempIds.push(id);
             });
 
@@ -581,20 +608,25 @@ export default async function handler(req, res) {
           });
           crwaledLinkUpsertData = [].concat(...crwaledLinkUpsertData);
 
+          const ingestChunks = crwaledLinkUpsertData.length;
+          console.log(
+            `[store-v2] crawling ingest: ${ingestChunks} chunks from ${crawledList.length} pages, bot=${chatbotId}`
+          );
+
           try {
             await generateChunksNEmbeddForLinks(
               crwaledLinkUpsertData,
               "crawling",
               chatbotId,
-              userId
+              userId,
+              "none",
+              collectSiteFactsFromCrawl(crawledList)
             ).then(async () => {
               /// get the previous content
-
               const previousLinksContent = await collection.findOne({
                 chatbotId: chatbotId,
                 source: "crawling",
               });
-
               collection.findOneAndUpdate(
                 { chatbotId: chatbotId, source: "crawling" },
                 {
@@ -610,7 +642,9 @@ export default async function handler(req, res) {
             });
           } catch (err) {
             console.log("Error while processing links", err);
-            return res.status(400).send(err);
+            return res
+              .status(400)
+              .send(err?.message || String(err) || "Link ingest failed");
           }
         }
         /// send the response
@@ -666,7 +700,7 @@ export default async function handler(req, res) {
           await db.collection("chatbot-settings").insertOne({
             userId: userId,
             chatbotId: chatbotId,
-            model: models[0],
+            model: models[2],
             visibility: visibility.PUBLIC,
             temperature: 1,
             numberOfCharacterTrained: numberOfCharacterTrained,
@@ -704,6 +738,14 @@ export default async function handler(req, res) {
           );
         }
         return res.status(responseCode).send(responseText);
+       } catch (callbackError) {
+        console.error("[store-v2] failed:", callbackError);
+        if (!res.headersSent) {
+          res
+            .status(500)
+            .send("We couldn't save your assistant right now. Please try again in a moment.");
+        }
+       }
       });
     } catch (error) {
       console.log("Error >>>>>", error);

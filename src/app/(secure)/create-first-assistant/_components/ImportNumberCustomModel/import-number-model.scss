@@ -15,7 +15,7 @@
     position: fixed;
     top: 0;
     left: 0;
-    background: rgba($color: #000000, $alpha: .5);
+    background: rgba(5, 7, 15, 0.72);
     width: 100%;
     height: 100%;
     z-index: 1;
@@ -25,49 +25,49 @@
     padding: 1.5rem;
     max-width: 500px;
     width: 100%;
-    min-height: 600px;
     max-height: 90%;
+    overflow-y: auto;
     margin: auto;
-    background: white;
+    background: var(--tr-color-surface);
+    border: 1px solid var(--tr-color-border-strong);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
     z-index: 2;
     position: relative;
-    border-radius: 10px;
+    border-radius: var(--tr-radius-lg);
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: 1.5rem;
 
     .header {
       .title {
-        color: #141416;
+        color: var(--tr-color-heading);
         font-size: 20px;
         font-style: normal;
-        font-weight: 500;
+        font-weight: 600;
         line-height: 28px;
+        margin: 0;
       }
+    }
+
+    .lable {
+      color: var(--tr-color-ink);
+      font-size: 14px;
+      font-style: normal;
+      font-weight: 500;
+      line-height: 22px;
+      margin: 0;
     }
 
     .middle {
       .select-wrapper {
-
         width: 100%;
-
-        .lable {
-          color: #353945;
-          /* Body/Medium */
-          font-size: 16px;
-          font-style: normal;
-          font-weight: 500;
-          line-height: 24px;
-        }
 
         .description {
           margin-top: 0.5rem;
-          color: #777E90;
+          color: var(--tr-color-muted);
           font-size: 14px;
-          font-style: normal;
           font-weight: 500;
-          line-height: 24px;
-          /* 171.429% */
+          line-height: 22px;
         }
 
         .phone-input-with-flag {
@@ -75,97 +75,131 @@
 
           input {
             width: 100%;
-            height: 41.45px;
-            font-size: 16px;
-            font-style: normal;
+            height: 42px;
+            font-size: 15px;
             font-weight: 500;
             line-height: 24px;
-            border-radius: 12px;
-            border: 1px solid #E6E8EC;
-            background: #FFF;
+            border-radius: var(--tr-radius-md);
+            border: 1px solid var(--tr-color-border-strong);
+            background: var(--tr-color-surface-alt);
+            color: var(--tr-color-ink);
 
+            &:focus {
+              border-color: var(--tr-color-primary-hover);
+              box-shadow: none;
+            }
           }
 
           .flag-dropdown {
-            border-radius: 12px;
-            border: 1px solid #E6E8EC;
-            background: #FFF;
+            border-radius: var(--tr-radius-md) 0 0 var(--tr-radius-md);
+            border: 1px solid var(--tr-color-border-strong);
+            background: var(--tr-color-surface-alt);
+
+            .selected-flag:hover,
+            .selected-flag:focus,
+            &.open .selected-flag {
+              background: var(--tr-color-primary-dark-soft);
+            }
           }
 
+          .country-list {
+            background: var(--tr-color-surface-alt);
+            border: 1px solid var(--tr-color-border-strong);
+            color: var(--tr-color-ink);
 
+            .country:hover,
+            .country.highlight {
+              background: var(--tr-color-primary-dark-soft);
+            }
+
+            .dial-code {
+              color: var(--tr-color-muted);
+            }
+
+            .search {
+              background: var(--tr-color-surface-alt);
+            }
+          }
         }
       }
 
       .input-wrapper {
         width: 100%;
-        margin-top: 20px;
-
-        .lable {
-          color: #353945;
-          /* Body/Medium */
-          font-size: 16px;
-          font-style: normal;
-          font-weight: 500;
-          line-height: 24px;
-        }
+        margin-top: 18px;
 
         .number-input {
           width: 100%;
-          font-size: 16px;
+          font-size: 15px;
           margin-top: 8px;
-          font-style: normal;
           font-weight: 500;
           line-height: 24px;
-          padding: 8px 16px 8px 8px;
-          border-radius: 12px;
-          border: 1px solid #E6E8EC;
-          background: #FFF;
+          padding: 8px 12px;
+          border-radius: var(--tr-radius-md);
+          border: 1px solid var(--tr-color-border-strong);
+          background: var(--tr-color-surface-alt);
+          color: var(--tr-color-ink);
+
+          &::placeholder {
+            color: var(--tr-color-muted-soft);
+          }
         }
       }
     }
 
+    // The voicebot dashboard has its own `.bottom` rule (tab body); neutralize it here.
     .bottom {
       width: 100%;
       display: flex;
       gap: 12px;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      min-height: 0;
+      height: auto;
+      border: none;
 
       .cancel {
-        border: none;
-        padding: 12px 24px;
-        border-radius: 12px;
-        background: #E6E8EC;
+        border: 1px solid var(--tr-color-border-strong);
+        padding: 10px 24px;
+        border-radius: var(--tr-radius-md);
+        background: transparent;
         height: auto;
         width: 100%;
 
         span {
-          color: #141416;
+          color: var(--tr-color-ink);
           text-align: center;
           font-size: 16px;
-          font-style: normal;
           font-weight: 600;
           line-height: 28px;
+        }
+
+        &:hover {
+          border-color: var(--tr-color-muted);
+          background: var(--tr-color-surface-alt);
         }
       }
 
       .import {
         border: none;
-        padding: 12px 24px;
-        border-radius: 12px;
-        background: #2E58EA;
+        padding: 10px 24px;
+        border-radius: var(--tr-radius-md);
+        background: var(--tr-color-primary);
         height: auto;
         width: 100%;
 
         span {
-          color: #FCFCFD;
+          color: #fff;
           text-align: center;
           font-size: 16px;
-          font-style: normal;
           font-weight: 600;
           line-height: 28px;
         }
+
+        &:hover {
+          background: var(--tr-color-primary-hover);
+        }
       }
-
     }
-
   }
 }

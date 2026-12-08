@@ -3,6 +3,7 @@ import Image from "next/image";
 
 import infoImage from "../../../../../../public/voiceBot/SVG/info-circle.svg";
 import { Tooltip } from 'antd';
+import TrLoader from "@/app/_components/TrLoader";
 
 
 import customTemplate from "../../../../../../public/voiceBot/SVG/profile-circle.svg";
@@ -48,11 +49,11 @@ const ChooseVoiceAssistantType: React.FC<AssistantListProps> = ({
             }}
           >
             <div className="card-image">
-              <Image src={assistant.imageUrl} alt="" height={100} width={100} />
+              <Image src={assistant.imageUrl || customTemplate} alt="" height={100} width={100} />
             </div>
             <div className="header-information">
               <div className="header_container">
-                <h2 className="card_header">{assistant.assistantType}</h2>
+                <h2 className="card_header">{String(assistant.assistantType ?? "").replace(/Choosen/g, "Chosen")}</h2>
                 <div className="image-info">
                 <Tooltip placement="bottomRight" title={assistant.info}>
                   <Image src={infoImage} alt="" height={100} width={100} />
@@ -64,7 +65,7 @@ const ChooseVoiceAssistantType: React.FC<AssistantListProps> = ({
           </div>
         ))
       ) : (
-        <div>loading....</div>
+        <TrLoader label="Loading assistants…" />
       )}
     </>
   );

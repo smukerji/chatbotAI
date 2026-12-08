@@ -2,10 +2,14 @@
   display: flex;
   padding: 15px 25px;
   justify-content: space-between;
+  align-items: center;
   position: sticky;
   top: 0;
   z-index: 99;
-  background: rgb(255, 255, 255);
+  min-height: 70px;
+  box-sizing: border-box;
+  background: var(--tr-color-bg);
+  border-bottom: 1px solid var(--tr-color-border);
 
   .logo {
     cursor: pointer;
@@ -19,26 +23,29 @@
     .messages-limit-container {
       display: flex;
       gap: 8px;
+      align-items: center;
 
       .ant-progress {
         width: 100px;
         margin-inline-end: 0;
         margin-bottom: 0;
         max-height: 4px;
+        line-height: 4px;
 
         &.ant-progress-status-success .ant-progress-bg {
-          background-color: red;
+          background-color: var(--tr-color-danger);
         }
 
         .ant-progress-inner {
           height: 4px;
+          background: rgba(255, 255, 255, 0.1);
         }
       }
 
       span {
-        color: #777e90;
+        color: var(--tr-color-muted);
         text-align: center;
-        font-size: 16px;
+        font-size: 15px;
         font-style: normal;
         font-weight: 500;
         line-height: 24px; /* 150% */
@@ -47,8 +54,8 @@
 
     /*------------------------------------------feedback-btn----------------------------------------------*/
     .feedback-btn {
-      color: #141416;
-      font-size: 16px;
+      color: var(--tr-color-ink);
+      font-size: 15px;
       font-style: normal;
       font-weight: 500;
       line-height: 24px; /* 150% */
@@ -56,6 +63,11 @@
       outline: none;
       border: none;
       cursor: pointer;
+      transition: color 0.15s ease;
+
+      &:hover {
+        color: var(--tr-color-primary-hover);
+      }
 
       a {
         text-decoration: none;
@@ -72,14 +84,15 @@
       width: 40px;
       height: 40px;
       flex-shrink: 0;
-      background: #fe632f;
-      color: #fcfcfd;
-      font-size: 20px;
+      background: var(--tr-color-accent);
+      color: #fff;
+      font-size: 18px;
       font-style: normal;
-      font-weight: 500;
+      font-weight: 600;
       line-height: 28px; /* 140% */
       cursor: pointer;
       position: relative;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
 
       .providers-img {
         border-radius: 50%;
@@ -89,11 +102,11 @@
         width: 40px;
         height: 40px;
         flex-shrink: 0;
-        background: #fe632f;
-        color: #fcfcfd;
-        font-size: 20px;
+        background: var(--tr-color-accent);
+        color: #fff;
+        font-size: 18px;
         font-style: normal;
-        font-weight: 500;
+        font-weight: 600;
         line-height: 28px; /* 140% */
         cursor: pointer;
         position: relative;
@@ -109,20 +122,21 @@
       align-items: flex-start;
       gap: 20px;
       border-radius: 16px;
-      background: #fcfcfd;
-      box-shadow: 0px 4px 26px 0px rgba(0, 0, 0, 0.16);
+      background: var(--tr-color-surface);
+      border: 1px solid var(--tr-color-border-strong);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 
       position: absolute;
-      top: 45px;
+      top: 48px;
       right: 0px;
       z-index: 9999;
 
       .username {
-        color: #141416;
+        color: var(--tr-color-heading);
         text-align: center;
-        font-size: 20px;
+        font-size: 18px;
         font-style: normal;
-        font-weight: 500;
+        font-weight: 600;
         line-height: 28px; /* 140% */
       }
 
@@ -131,19 +145,30 @@
         ul {
           display: flex;
           flex-direction: column;
-          gap: 20px;
+          gap: 18px;
+          padding: 0;
+          margin: 0;
 
           list-style: none;
           li {
             display: flex;
             gap: 10px;
-            color: #141416;
+            align-items: center;
+            color: var(--tr-color-ink);
             text-align: center;
-            font-size: 16px;
+            font-size: 15px;
             font-style: normal;
             font-weight: 500;
             line-height: 24px; /* 150% */
             cursor: pointer;
+
+            &:hover {
+              color: var(--tr-color-primary-hover);
+            }
+
+            img {
+              filter: brightness(0) invert(0.85);
+            }
 
             .feedback-btn {
               margin-left: 35px;
@@ -161,18 +186,18 @@
       /*------------------------------------------plan details container----------------------------------------------*/
       .plan-details-container {
         display: flex;
-        padding: 8px 12px;
+        padding: 10px 12px;
         flex-direction: column;
         align-items: flex-start;
-        gap: 8px;
+        gap: 6px;
         align-self: stretch;
-        border-radius: 8px;
-        border: 1px solid #2e58ea;
-        background: #fcfcfd;
+        border-radius: 10px;
+        border: 1px solid rgba(92, 141, 255, 0.35);
+        background: rgba(46, 88, 234, 0.1);
         cursor: auto;
         .plan {
           span {
-            color: #b1b5c3;
+            color: var(--tr-color-muted);
             font-size: 12px;
             font-style: normal;
             font-weight: 500;
@@ -180,28 +205,32 @@
           }
 
           h1 {
-            color: #141416;
-            font-size: 24px;
+            color: var(--tr-color-heading);
+            font-size: 22px;
             font-style: normal;
             font-weight: 600;
             text-transform: capitalize;
-            line-height: 32px; /* 133.333% */
+            line-height: 30px;
+            margin: 0;
           }
         }
 
         p {
-          color: #ff8156;
+          color: var(--tr-color-warning);
           font-size: 12px;
           font-style: normal;
           font-weight: 500;
           line-height: normal;
+          margin: 0;
         }
       }
 
       hr {
         width: 100%;
-        background: #e6e8ec;
-        border-color: transparent;
+        height: 1px;
+        background: var(--tr-color-border);
+        border: none;
+        margin: 0;
       }
 
       /*------------------------------------------logout btn----------------------------------------------*/
@@ -211,13 +240,18 @@
         display: flex;
         align-items: center;
         gap: 10px;
-        color: #141416;
+        color: var(--tr-color-danger);
         text-align: center;
-        font-size: 16px;
+        font-size: 15px;
         font-style: normal;
         font-weight: 500;
         line-height: 24px; /* 150% */
         cursor: pointer;
+        padding: 0;
+
+        img {
+          filter: brightness(0) saturate(100%) invert(62%) sepia(48%) saturate(1500%) hue-rotate(320deg);
+        }
       }
     }
   }

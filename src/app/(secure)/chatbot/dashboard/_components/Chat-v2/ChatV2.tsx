@@ -1,8 +1,8 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState, useMemo } from "react";
 import { useCookies } from "react-cookie";
 import "../Chat/chat.scss";
 import Image from "next/image";
-import { Button, Slider, message } from "antd";
+import { Button, Slider, message, Modal, Typography } from "antd";
 import ChatbotNameModal from "../../../../../_components/Modal/ChatbotNameModal";
 import { getDate } from "../../../../../_helpers/client/getTime";
 import copyIcon from "../../../../../../../public/svgs/copy-icon.svg";
@@ -16,11 +16,23 @@ import { formatTimestamp } from "../../../../../_helpers/client/formatTimestamp"
 import RefreshBtn from "../../../../../../assets/svg/RefreshBtn";
 import ExportBtn from "../../../../../../assets/svg/ExportBtn";
 import ChatBotIcon from "../../../../../../../public/create-chatbot-svgs/ChatBotIcon.svg";
+import SourcesDots from "../../../../../../../public/sources-dots.png";
 import { UserDetailsContext } from "../../../../../_helpers/client/Context/UserDetailsContext";
 import ReactToPrint from "react-to-print";
 import { PrintingChats } from "../Printing-Chats/Printing";
 import PhoneInput from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
+import dynamic from "next/dynamic";
+
+// import HighlightedInfoPage from "../Highlighted-Info/highlighted-info";
+
+const HighlightedInfoPage = dynamic(
+  () => import("../Highlighted-Info/highlighted-info"),
+  {
+    ssr: false,
+  }
+);
+
 import {
   AUTHORIZATION_FAILED,
   JWT_EXPIRED,
@@ -29,14 +41,19 @@ import { useRouter } from "next/navigation";
 import CustomModal from "../CustomModal/CustomModal";
 import { parsePhoneNumber } from "awesome-phonenumber";
 import CloseEmbedBotIcon from "@/assets/svg/CloseEmbedBotIcon";
-import { AssistantStream } from "openai/lib/AssistantStream.mjs";
-import { AssistantStreamEvent } from "openai/resources/beta/assistants.mjs";
+import { ResponseStream } from "@/app/_helpers/client/ResponseStream";
+import AgentTrace from "../AgenticView/AgentTrace";
+import ApprovalCard, { PendingApproval } from "../AgenticView/ApprovalCard";
+import RememberedNote from "../AgenticView/RememberedNote";
 import CloseIcon from "@/assets/svg/CloseIcon";
+import CloseBtn from "../../../../../../../public/close-circle.png";
+import BackIcon from "../../../../../../../public/source-reference/arrow-left.png";
 import MicIcon from "@/assets/svg/MicIcon";
 import {
   LiveTranscriptionEvent,
   LiveTranscriptionEvents,
   useDeepgram,
+  LiveConnectionState,
 } from "@/app/_helpers/client/Context/DeepgramContext";
 import {
   MicrophoneEvents,
@@ -45,6 +62,56 @@ import {
 } from "@/app/_helpers/client/Context/MicrophoneContext";
 import Icon from "@/app/_components/Icon/Icon";
 import WebSearchIcon from "@/assets/svg/WebSearchIcon";
+import Sources from "../Sources/Sources";
+import MessageContent from "@/app/_components/MessageContent/MessageContent";
+
+/** Fetches the real pending-approval doc (with its real Mongo _id) for this
+ * conversation once a message's agentMeta.pendingApprovalId comes back
+ * truthy — that value itself is just a `${chatbotId}:${threadId}` marker
+ * from callAgent(), not the doc id the decide route needs. */
+function AgentApprovalSlot({
+  chatbotId,
+  userId,
+  threadId,
+  onResolved,
+}: {
+  chatbotId: string;
+  userId: string;
+  threadId: string;
+  onResolved: (result?: { text: string; trace: any[]; pendingApprovalId?: string }) => void;
+}) {
+  const [approval, setApproval] = useState<any>(null);
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(
+      `/api/agents/pending?chatbotId=${chatbotId}&userId=${userId}&threadId=${threadId}&status=pending`
+    )
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled) {
+          setApproval(data?.items?.[0] ?? null);
+          setChecked(true);
+        }
+      })
+      .catch(() => setChecked(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [chatbotId, userId, threadId]);
+
+  if (!checked || !approval) return null;
+  return (
+    <ApprovalCard
+      approval={approval}
+      onResolved={(_id, _outcome, result) => {
+        setApproval(null);
+        onResolved(result);
+      }}
+    />
+  );
+}
 
 function ChatV2({
   chatbot,
@@ -85,6 +152,12 @@ function ChatV2({
   connectionStatePopup,
   connectionPopup,
   disconnectFromDeepgramPopup,
+
+  // When rendered as AgenticView's primary pane, the chat is meant to be the
+  // whole focus — ChatV2's own metadata sidebar defaults to collapsed
+  // instead of its normal always-open default. The existing manual toggle
+  // still works the same way once collapsed.
+  isAgenticView = false,
 }: any) {
   let tempRef: any = useRef<HTMLDivElement>();
   const router = useRouter();
@@ -125,6 +198,9 @@ function ChatV2({
   /// skip leading form
   const [skipLeadForm, setSkipLeadForm] = useState(false);
 
+  /// mobile sub screen handler
+  const [mobileScreen, setMobileScreen] = useState("playground");
+
   /// isLeadform submitted
   const [isLeadFormSubmitted, setIsLeadFormSubmitted] = useState(false);
   const [leadError, setLeadError] = useState("");
@@ -133,6 +209,8 @@ function ChatV2({
 
   /// for apply css for embed bot on mobile screens
   const [innerWidth, setInnerWidth] = useState(false);
+  // detect whether current device is mobile/tab (width < 767)
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
 
   /// chatbot messages feedback pop up state
   const [open, setOpen] = useState(false);
@@ -146,8 +224,32 @@ function ChatV2({
   const [nameError, setNameError] = useState("");
   const [validNumberError, setValidNumberError] = useState("");
 
+  /// state to hide / show chatbot details
+  const [showChatbotDetails, setShowChatbotDetails] = useState(!isAgenticView);
+
   /// state to ensure if user has turned webSearch on or off
   const [webSearch, setWebSearch] = useState(false);
+
+  /// sources modal state (removed - now using inline sources component)
+  const [selectedSources, setSelectedSources] = useState<any[]>([]);
+
+  /// tool call sources state
+  const currentToolSources = useRef<any[]>([]);
+
+  /// deepagents harness trace/approval metadata for the in-flight reply —
+  /// mirrors currentToolSources' lifecycle (set on stream event, attached to
+  /// the message on "completed"). Only ever populated when
+  /// DEEPAGENTS_WIDGET_ENABLED is on server-side; stays empty otherwise.
+  const currentAgentMeta = useRef<{
+    trace: any[];
+    pendingApprovalId: string | null;
+    leadChangeId?: string | null;
+    steps?: any[];
+    ms?: number | null;
+  } | null>(null);
+
+  /// Responses API: tracks the last response ID for conversation chaining
+  const previousResponseId = useRef<string | null>(null);
 
   /// chatbot lead section state
   const [leadDetails, setLeadDetails] = useState({
@@ -156,12 +258,170 @@ function ChatV2({
     number: "",
   });
 
+  /// sources container title
+  const [sourcesContainerTitle, setSourcesContainerTitle] = useState("sources");
+
   /// to check if iframe is loaded or not
   const [iframeLoaded, setiFrameLoaded] = useState(false);
 
   /// state for max phone number limit
   const [mobileNumber, setMobileNumber] = useState("");
   const [isNumberValid, setIsNumberValid] = useState(false);
+
+  /// sources data and if the source will be visible or not
+  const [sourceVisible, setSourceVisible] = useState(false);
+  // mobile sheet open state to control slide-up animation
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const relevanceLevels = useMemo(
+    () => [
+      { label: "All", color: "#F4F5F6" },
+      { label: "Most relevant", color: "#E0EDFF" },
+      { label: "Relevant", color: "#D3F8DE" },
+      { label: "Good", color: "#FFF3B2" },
+      { label: "Low", color: "#FFD0B2" },
+      { label: "Very low", color: "#FDD" },
+    ],
+    []
+  );
+
+  // active relevance filter (single-select). 'All' means no filter applied.
+  const [activeRelevance, setActiveRelevance] = useState<string>("All");
+
+  // color helpers: contrast and darken
+  const hexToRgb = (hex: string) => {
+    const h = hex.replace("#", "");
+    const bigint = parseInt(
+      h.length === 3
+        ? h
+            .split("")
+            .map((c) => c + c)
+            .join("")
+        : h,
+      16
+    );
+    return {
+      r: (bigint >> 16) & 255,
+      g: (bigint >> 8) & 255,
+      b: bigint & 255,
+    };
+  };
+
+  const getContrastColor = (hex: string) => {
+    try {
+      const { r, g, b } = hexToRgb(hex);
+      // relative luminance
+      const [R, G, B] = [r, g, b].map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      const L = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+      return L > 0.5 ? "#000" : "#fff";
+    } catch {
+      return "#000";
+    }
+  };
+
+  const darkenHex = (hex: string, pct = 0.45) => {
+    try {
+      const { r, g, b } = hexToRgb(hex);
+      const nr = Math.max(0, Math.round(r * (1 - pct)));
+      const ng = Math.max(0, Math.round(g * (1 - pct)));
+      const nb = Math.max(0, Math.round(b * (1 - pct)));
+      const toHex = (v: number) => v.toString(16).padStart(2, "0");
+      return `#${toHex(nr)}${toHex(ng)}${toHex(nb)}`;
+    } catch {
+      return hex;
+    }
+  };
+
+  const getRelevanceLabelForScore = (score: number) => {
+    if (score >= 0.85) return "Most relevant";
+    if (score >= 0.8) return "Relevant";
+    if (score >= 0.7) return "Good";
+    if (score >= 0.6) return "Low";
+    return "Very low";
+  };
+
+  const extractScoreFromSource = (src: any): number | null => {
+    if (!src) return null;
+    if (typeof src.score === "number") return src.score;
+    if (typeof src.score === "string" && src.score !== "") {
+      const n = parseFloat(src.score);
+      if (!isNaN(n)) return n;
+    }
+    const label = String(src.source || src.title || "");
+    const match = label.match(/\(score:\s*([0-9.]+)\)/i);
+    if (match) return parseFloat(match[1]);
+    return null;
+  };
+
+  const handleRelevanceClick = (label: string) => {
+    setActiveRelevance((prev) => (prev === label ? "All" : label));
+  };
+
+  // compute counts per relevance label based on selectedSources
+  const relevanceCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    relevanceLevels.forEach((r) => map.set(r.label, 0));
+    if (!selectedSources || !selectedSources.length) return map;
+    for (const src of selectedSources) {
+      const s = extractScoreFromSource(src);
+      if (s == null) continue; // unscored items don't belong to any bucket
+      const label = getRelevanceLabelForScore(s);
+      map.set(label, (map.get(label) || 0) + 1);
+    }
+    // fill 'All' as total items (including unscored)
+    map.set("All", selectedSources.length);
+    return map;
+  }, [selectedSources, relevanceLevels]);
+
+  const relevanceBarRef: any = useRef(null);
+
+  const RelevanceBar = () => (
+    <div className="relevance-bar" ref={relevanceBarRef}>
+      {relevanceLevels
+        // only render relevance items that have a positive count
+        .filter((item) => (relevanceCounts.get(item.label) || 0) > 0)
+        .map((item) => {
+          const isActive = activeRelevance === item.label;
+          const textColor = getContrastColor(item.color);
+          const borderColor = isActive
+            ? darkenHex(item.color, 0.45)
+            : "transparent";
+          const count = relevanceCounts.get(item.label) || 0;
+          const pillRef: any = React.createRef();
+          return (
+            <div
+              ref={pillRef}
+              key={item.label}
+              className={`relevance-level ${isActive ? "active" : ""}`}
+              onClick={() => {
+                handleRelevanceClick(item.label);
+                // scroll the clicked pill to the start of the container
+                setTimeout(() => {
+                  try {
+                    pillRef.current?.scrollIntoView({
+                      inline: "start",
+                      behavior: "smooth",
+                    });
+                  } catch (e) {
+                    // ignore
+                  }
+                }, 0);
+              }}
+              style={{
+                background: item.color,
+                color: textColor,
+                borderColor,
+              }}
+            >
+              <span style={{ paddingRight: 8 }}>{item.label}</span>
+              <span className="relevance-count">{count}</span>
+            </div>
+          );
+        })}
+    </div>
+  );
 
   // const deepgram: any = useDeepgram();
   //// deepgram & mic context
@@ -234,6 +494,12 @@ function ChatV2({
     setOpen(true);
   }
 
+  /// Handle sources display
+  const handleShowSources = (sources: any[]) => {
+    setSelectedSources(sources);
+    setSourceVisible(true);
+  };
+
   useEffect(() => {
     if (chatWindowRef.current) {
       // Scroll to the bottom of the chat window
@@ -257,6 +523,21 @@ function ChatV2({
       /// store the percentage of message sent by user
       userDetailContext?.handleChange("percent")(percent);
     }
+
+    // Combine messages with sources from both arrays
+    const messagesWithSources = prevMessages.map(
+      (timeMsg: any, index: number) => {
+        const correspondingMessage = messages[index];
+        return {
+          ...timeMsg,
+          // Include sources if they exist in the messages array
+          ...(correspondingMessage?.sources && {
+            sources: correspondingMessage.sources,
+          }),
+        };
+      }
+    );
+
     /// store/update the chathistory
     const store = await fetch(
       `${process.env.NEXT_PUBLIC_WEBSITE_URL}api/chathistory`,
@@ -264,7 +545,7 @@ function ChatV2({
         method: "POST",
         body: JSON.stringify({
           chatbotId: chatbot.id,
-          messages: [...prevMessages],
+          messages: messagesWithSources,
           userId: !isPopUp ? cookies.userId : userId,
           sessionID: threadID,
           sessionStartDate,
@@ -299,7 +580,6 @@ function ChatV2({
         );
         if (res.ok) {
           const data = await res.json();
-          console.log("Lead details stored", data);
         }
       } catch (error) {
         console.log("Error while storing lead details", error);
@@ -311,76 +591,197 @@ function ChatV2({
     botSettingContext?.handleChange("temperature")(newValue);
   };
 
-  /// handle the user message stream
-  const handleReadableStream = (stream: AssistantStream) => {
-    // messages
+  /// handle the user message stream (Responses API)
+  const handleReadableStream = (body: ReadableStream<Uint8Array>) => {
+    const stream = new ResponseStream(body);
+
     stream.on("textCreated", handleTextCreated);
     stream.on("textDelta", handleTextDelta);
 
-    // // image
-    // stream.on("imageFileDone", handleImageFileDone);
+    stream.on("agentMeta", (meta) => {
+      currentAgentMeta.current = meta;
+    });
 
-    // // code interpreter
-    // stream.on("toolCallCreated", toolCallCreated);
-    // stream.on("toolCallDelta", toolCallDelta);
+    stream.on("requiresAction", ({ responseId, toolCalls }) => {
+      // Keep loading spinner visible while tools execute and response comes back
+      handleRequiresAction(responseId, toolCalls);
+    });
 
-    // events without helpers yet (e.g. requires_action and run.done)
-    stream.on("event", (event) => {
-      if (event.event === "thread.run.requires_action")
-        handleRequiresAction(event);
-      if (event.event === "thread.run.completed") {
-        /// setting the response time when completed
-        setMessagesTime((prev: any) => {
-          storeHistory(prev);
-          return [...prev];
+    stream.on("completed", () => {
+      setMessagesTime((prev: any) => {
+        const updatedPrev = [...prev];
+        return updatedPrev;
+      });
+
+      // Add tool sources to the actual messages array and store history after
+      if (currentToolSources.current.length > 0) {
+        const toolSourcesToAdd = [...currentToolSources.current];
+
+        setMessages((prevMessages: any) => {
+          const updatedMessages = [...prevMessages];
+          for (let i = updatedMessages.length - 1; i >= 0; i--) {
+            if (updatedMessages[i].role === "assistant") {
+              updatedMessages[i] = { ...updatedMessages[i], sources: toolSourcesToAdd };
+              break;
+            }
+          }
+          return updatedMessages;
+        });
+
+        setMessagesTime((prevTime: any) => {
+          const updatedTime = [...prevTime];
+          for (let i = updatedTime.length - 1; i >= 0; i--) {
+            if (updatedTime[i].role === "assistant") {
+              updatedTime[i] = { ...updatedTime[i], sources: toolSourcesToAdd };
+              break;
+            }
+          }
+          storeHistory(updatedTime);
+          return updatedTime;
+        });
+
+        currentToolSources.current = [];
+      } else {
+        setMessagesTime((prevTime: any) => {
+          storeHistory(prevTime);
+          return prevTime;
         });
       }
+
+      // Attach deepagents trace/approval metadata to the last assistant
+      // message, same pattern as sources above. No-op entirely on the
+      // legacy OpenAI path since agentMeta is never emitted there.
+      if (currentAgentMeta.current) {
+        const agentMetaToAdd = currentAgentMeta.current;
+        setMessages((prevMessages: any) => {
+          const updatedMessages = [...prevMessages];
+          for (let i = updatedMessages.length - 1; i >= 0; i--) {
+            if (updatedMessages[i].role === "assistant") {
+              updatedMessages[i] = { ...updatedMessages[i], agentMeta: agentMetaToAdd };
+              break;
+            }
+          }
+          return updatedMessages;
+        });
+        currentAgentMeta.current = null;
+      }
     });
+
+    stream.on("error", ({ message: errMsg }) => {
+      console.error("ResponseStream error:", errMsg);
+      setLoading(false);
+    });
+
+    stream.start();
   };
 
-  // handleRequiresAction - handle function call
-  const handleRequiresAction = async (
-    event: AssistantStreamEvent.ThreadRunRequiresAction
-  ) => {
-    const runId = event.data.id;
-    const toolCalls: any =
-      event?.data?.required_action?.submit_tool_outputs.tool_calls;
+  // handleRequiresAction - handle function calls
+  const handleRequiresAction = async (responseId: string, toolCalls: any[]) => {
+    previousResponseId.current = responseId;
 
     const userID = !isPopUp ? cookies.userId : userId;
+    const toolSources: any[] = [];
+    const collectedImageUrls: string[] = [];
 
-    // loop over tool calls and call function handler
     const toolCallOutputs = await Promise.all(
       toolCalls.map(async (toolCall: any) => {
+        // Normalise shape so functionCallHandler still works
+        const normalised = {
+          type: "function" as const,
+          id: toolCall.id,
+          function: { name: toolCall.name, arguments: toolCall.arguments },
+        };
         const result = await functionCallHandler(
-          toolCall,
+          normalised,
           chatbot.id,
           userID,
           messages,
           webSearch
         );
+
+        let parsedResult = result;
+        if (typeof result === "string") {
+          try { parsedResult = JSON.parse(result); } catch { /* not JSON */ }
+        }
+
+        if (parsedResult?.data && Array.isArray(parsedResult.data)) {
+          parsedResult.data.forEach((item: any) => {
+            let sourceName = item.source;
+            if (item.source === "file" && item.filename) {
+              sourceName = `file - ${item.filename}`;
+            }
+            if (typeof item.score !== "undefined") {
+              sourceName += ` (score: ${item.score.toFixed ? item.score.toFixed(3) : item.score})`;
+            }
+            const imgFromMeta = String(item.image_path || "").trim();
+            const imgFromHtml = String(item.content || "").match(
+              /<img\s+src=([^\s>]+)/i
+            );
+            const imgUrl = imgFromMeta || (imgFromHtml?.[1] || "").replace(/["']/g, "");
+            if (imgUrl && /^https?:\/\//i.test(imgUrl)) {
+              collectedImageUrls.push(imgUrl);
+            }
+            toolSources.push({
+              source: sourceName,
+              content: item.content,
+              metadata: item.dimensions || {},
+              source_url: item.source_url || "",
+              score: item.score || 0,
+            });
+          });
+        } else {
+          toolSources.push({
+            source: toolCall.name || "Function Call",
+            content: typeof result === "string" ? result : JSON.stringify(result, null, 2),
+          });
+        }
+
+        if (parsedResult?.data && Array.isArray(parsedResult.data)) {
+          return {
+            /// item.content is a string for retrieval (a chunk of text) but an
+            /// ARRAY of objects for the shopify tools - the product list, the
+            /// order list. join() stringified those as "[object Object]", so the
+            /// model was handed fourteen [object Object] in place of the
+            /// catalogue and answered with invented products, taking their shape
+            /// from whatever example its prompt demonstrated. Retrieval was
+            /// unaffected only because its content was already a string.
+            output: parsedResult.data
+              .map((item: any) =>
+                typeof item.content === "string"
+                  ? item.content
+                  : JSON.stringify(item.content)
+              )
+              .join("\n"),
+            tool_call_id: toolCall.id,
+          };
+        }
         return { output: result, tool_call_id: toolCall.id };
       })
     );
-    // setInputDisabled(true);
-    submitActionResult(runId, toolCallOutputs);
+
+    currentToolSources.current = toolSources;
+    submitActionResult(responseId, toolCallOutputs, collectedImageUrls);
   };
 
-  const submitActionResult = async (runId: any, toolCallOutputs: any) => {
-    const response: any = await fetch(
+  const submitActionResult = async (
+    responseId: string,
+    toolCallOutputs: any,
+    imageUrls: string[] = []
+  ) => {
+    const res: any = await fetch(
       `/api/assistants/threads/${threadID}/actions`,
       {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          runId: runId,
-          toolCallOutputs: toolCallOutputs,
+          assistantId: chatbot?.id,
+          previousResponseId: responseId,
+          toolCallOutputs,
+          imageUrls,
         }),
       }
     );
-    const stream = AssistantStream.fromReadableStream(response.body);
-    handleReadableStream(stream);
+    handleReadableStream(res.body);
   };
 
   // textCreated - create new assistant message
@@ -399,26 +800,44 @@ function ChatV2({
     }
   };
 
-  // // imageFileDone - show image in chat
-  // const handleImageFileDone = (image: any) => {
-  //   appendToLastMessage(`\n![${image.file_id}](/api/files/${image.file_id})\n`);
-  // };
-
-  // // toolCallCreated - log new tool call
-  // const toolCallCreated = (toolCall) => {
-  //   if (toolCall.type != "code_interpreter") return;
-  //   appendMessage("code", "");
-  // };
-
-  // // toolCallDelta - log delta and snapshot for the tool call
-  // const toolCallDelta = (delta, snapshot) => {
-  //   if (delta.type != "code_interpreter") return;
-  //   if (!delta.code_interpreter.input) return;
-  //   appendToLastMessage(delta.code_interpreter.input);
-  // };
+  /// After an approval/rejection resolves, resumeAgent's real reply (the
+  /// actual outcome text + updated trace) was being thrown away entirely —
+  /// the card just vanished and the stale pre-approval bubble was left
+  /// looking like the final answer. Append the real reply as its own
+  /// message, with its own trace/approval metadata, same as a normal turn.
+  const handleApprovalResolved = (result?: {
+    text: string;
+    trace: any[];
+    pendingApprovalId?: string;
+    leadChangeId?: string;
+    steps?: any[];
+    ms?: number;
+  }) => {
+    if (!result?.text) return;
+    appendMessage("assistant", result.text);
+    setMessages((prevMessages: any) => {
+      const updatedMessages = [...prevMessages];
+      for (let i = updatedMessages.length - 1; i >= 0; i--) {
+        if (updatedMessages[i].role === "assistant") {
+          updatedMessages[i] = {
+            ...updatedMessages[i],
+            agentMeta: {
+              trace: result.trace ?? [],
+              pendingApprovalId: result.pendingApprovalId ?? null,
+              leadChangeId: result.leadChangeId ?? null,
+              steps: result.steps ?? [],
+              ms: result.ms ?? null,
+            },
+          };
+          break;
+        }
+      }
+      return updatedMessages;
+    });
+  };
 
   /// append the message
-  const appendMessage = (role: string, text: string) => {
+  const appendMessage = (role: string, text: string, sources?: any[]) => {
     setMessages((prevMessages: [{ role: string; content: string }]) => [
       ...prevMessages,
       { role, content: text },
@@ -430,11 +849,17 @@ function ChatV2({
         role,
         content: text,
         messageTime: getDate(),
+        sources: sources || undefined,
       },
     ]);
   };
 
-  const appendToLastMessage = (text: string) => {
+  const appendToLastMessage = (text: string, sources?: any[]) => {
+    // console.log("📝 appendToLastMessage called:", {
+    //   text: text.substring(0, 50),
+    //   sources,
+    // });
+
     setMessages((prevMessages: [{ role: string; content: string }]) => {
       const lastMessage = prevMessages[prevMessages.length - 1];
       const updatedLastMessage = {
@@ -443,7 +868,6 @@ function ChatV2({
       };
       return [...prevMessages.slice(0, -1), updatedLastMessage];
     });
-    0;
 
     /// setting the response time when completed
     setMessagesTime((prev: any) => {
@@ -451,7 +875,13 @@ function ChatV2({
       const updatedLastMessage = {
         ...lastMessage,
         content: lastMessage.content + text,
+        // Update sources if provided
+        ...(sources && { sources: sources }),
       };
+      // console.log(
+      //   "📝 appendToLastMessage updated messagesTime:",
+      //   updatedLastMessage
+      // );
       return [...prev.slice(0, -1), updatedLastMessage];
     });
   };
@@ -476,7 +906,7 @@ function ChatV2({
 
   /// send the user message
   const sendMessage = async (text: string) => {
-    const response: any = await fetch(
+    const res: any = await fetch(
       `/api/assistants/threads/${threadID}/messages`,
       {
         method: "POST",
@@ -486,8 +916,7 @@ function ChatV2({
         }),
       }
     );
-    const stream = AssistantStream.fromReadableStream(response.body);
-    handleReadableStream(stream);
+    handleReadableStream(res.body);
   };
 
   /// get the chatbase response
@@ -498,6 +927,14 @@ function ChatV2({
         return;
       } else if (isPlanNotification) {
         message.error("Please contact administrator to renew the plan");
+        return;
+      } else if (!threadID) {
+        /// the session is created by POST /api/assistants/threads on mount.
+        /// Sending before it resolves produced a request to
+        /// /api/assistants/threads//messages, which 308s to
+        /// /api/assistants/threads/messages and 404s, leaving the UI stuck on
+        /// the typing indicator with no error shown.
+        message.error("Still connecting, please try again in a moment");
         return;
       }
       setLoading(true);
@@ -544,97 +981,7 @@ function ChatV2({
         return;
       } else {
         try {
-          // setLoading(true);
-          /// get similarity search
-          // const response: any = await fetch(
-          //   `${process.env.NEXT_PUBLIC_WEBSITE_URL}api/pinecone`,
-          //   {
-          //     method: "POST",
-          //     body: JSON.stringify({
-          //       userQuery,
-          //       chatbotId: chatbot?.id,
-          //       messages,
-          //       // userId: cookies.userId,
-          //       //// default chatbot set
-          //       userId: !isPopUp ? cookies.userId : userId,
-          //     }),
-          //   }
-          // );
-          // /// parse the response and extract the similarity results
-          // const respText = await response.text();
-          // const similaritySearchResults = respText;
-          // console.log("similaritySearchResults", similaritySearchResults);
-
           await sendMessage(userQuery);
-
-          /// get response from backend in streaming
-          //   const responseFromBackend: any = await fetch(
-          //     `${process.env.NEXT_PUBLIC_WEBSITE_URL}api/chat`,
-          //     {
-          //       method: "POST",
-          //       body: JSON.stringify({
-          //         similaritySearchResults,
-          //         messages,
-          //         userQuery,
-          //         chatbotId: chatbot?.id,
-          //         //// default chatbot set
-          //         userId: !isPopUp ? cookies.userId : userId,
-          //       }),
-          //       next: { revalidate: 0 },
-          //     }
-          //   );
-          //   if (responseFromBackend.status === 429) {
-          //     // Handle the "Too Many Requests" error
-          //     const error = await responseFromBackend.text();
-          //     message.error(error);
-          //     return; // Exit early
-          //   }
-          //   if (!responseFromBackend.ok) {
-          //     // Handle other possible errors
-          //     console.error("An error occurred:", responseFromBackend.statusText);
-          //     alert("An error occurred. Please try again.");
-          //     return; // Exit early
-          //   }
-          //   let resptext = "";
-          //   const reader = responseFromBackend.body
-          //     .pipeThrough(new TextDecoderStream())
-          //     .getReader();
-          //   while (true) {
-          //     const { value, done } = await reader.read();
-          //     if (done) {
-          //       /// setting the response when completed
-          //       setMessages((prev: any) => [
-          //         ...prev,
-          //         { role: "assistant", content: resptext },
-          //       ]);
-          //       /// setting the response time when completed
-          //       setMessagesTime((prev: any) => [
-          //         ...prev,
-          //         {
-          //           role: "assistant",
-          //           content: resptext,
-          //           messageTime: getDate(),
-          //         },
-          //       ]);
-          //       /// store history
-          //       const userLatestQuery = {
-          //         role: "user",
-          //         content: userQuery,
-          //         messageTime: tempUserMessageTime,
-          //       };
-          //       const gptLatestResponse = {
-          //         role: "assistant",
-          //         content: resptext,
-          //         messageTime: getDate(),
-          //       };
-          //       storeHistory(userLatestQuery, gptLatestResponse);
-          //       setResponse("");
-          //       setLoading(false);
-          //       break;
-          //     }
-          //     resptext += value;
-          //     setResponse(resptext);
-          //   }
         } catch (e: any) {
           console.log(
             "Error while getting completion from custom chatbot",
@@ -649,8 +996,11 @@ function ChatV2({
 
   /// refresh the chat window
   const refreshChat = () => {
+    previousResponseId.current = null;
     setMessages([]);
     setMessagesTime([]);
+    setSelectedSources([]);
+    setSourceVisible(false);
     setLeadDetails({
       name: "",
       email: "",
@@ -818,6 +1168,14 @@ function ChatV2({
     return () => {
       window.removeEventListener("resize", handleResize);
     };
+  }, [isPopUp]);
+
+  // track simple mobile breakpoint (<767px) used for tab/mobile view switching
+  useEffect(() => {
+    const handleMobileResize = () => setIsMobileDevice(window.innerWidth < 767);
+    handleMobileResize();
+    window.addEventListener("resize", handleMobileResize);
+    return () => window.removeEventListener("resize", handleMobileResize);
   }, []);
 
   useEffect(() => {
@@ -840,11 +1198,15 @@ function ChatV2({
     return () => {
       window.removeEventListener("resize", handleResize);
     };
-  }, []);
+  }, [isPopUp]);
 
   useEffect(() => {
     /// when microphone is ready connect to deepgram
-    if (microphoneState === MicrophoneState.Ready && !isPopUp) {
+    const micReady = microphoneState === MicrophoneState.Ready && !isPopUp;
+    const micReadyPopup =
+      microphoneStatePopup === MicrophoneState.Ready && isPopUp;
+
+    if (micReady) {
       connectToDeepgram({
         model: "nova-2",
         interim_results: true,
@@ -853,7 +1215,7 @@ function ChatV2({
         utterance_end_ms: 3000,
         language: language,
       });
-    } else if (microphoneStatePopup === MicrophoneState.Ready && isPopUp) {
+    } else if (micReadyPopup) {
       connectToDeepgramPopup({
         model: "nova-2",
         interim_results: true,
@@ -864,10 +1226,23 @@ function ChatV2({
       });
     }
   }, [
-    microphoneState == MicrophoneState.Ready && !isPopUp,
-    microphoneStatePopup == MicrophoneState.Ready && isPopUp,
+    microphoneState,
+    microphoneStatePopup,
     language,
+    isPopUp,
+    connectToDeepgram,
+    connectToDeepgramPopup,
   ]);
+
+  // toggle sheetOpen to drive slide-up animation when sourceVisible toggles
+  useEffect(() => {
+    if (isMobileDevice && sourceVisible) {
+      // slight delay to allow mount then animate
+      setTimeout(() => setSheetOpen(true), 10);
+    } else {
+      setSheetOpen(false);
+    }
+  }, [isMobileDevice, sourceVisible]);
 
   // Define onTranscript and onData outside the functions so they are accessible
   const onTranscript = (data: LiveTranscriptionEvent) => {
@@ -881,7 +1256,7 @@ function ChatV2({
     }
   };
 
-  const onData = (e: BlobEvent) => {
+  const onData = (e: any) => {
     if (e.data.size > 0) {
       if (!isPopUp) {
         connection?.send(e.data);
@@ -905,7 +1280,7 @@ function ChatV2({
     }, 8000);
 
     return () => clearInterval(interval);
-  }, [connection, connectionPopup]);
+  }, [connection, connectionPopup, isPopUp]);
 
   const startTranscription = async () => {
     if (!microphone && !isPopUp) return;
@@ -923,8 +1298,6 @@ function ChatV2({
     /// format the time as minutes and seconds
     let minutes = 0;
     let seconds = 0;
-
-    console.log("startt transcriptionnnnn");
 
     timer.current = setInterval(() => {
       seconds += 1;
@@ -1021,359 +1394,447 @@ function ChatV2({
           <p>Upgrade now to access your chatbots!</p>
         </Modal> */}
 
-      {/*------------------------------------------left-section----------------------------------------------*/}
-      {!isPopUp && (
-        <div className="chatbot-details">
-          <div className="detail">
-            <span>ID</span>
-            <div className="chatbot-id">
-              <span>{chatbot?.id}</span>{" "}
-              <Image
-                src={copyIcon}
-                alt="copy-icon"
-                style={{ cursor: "pointer" }}
-                onClick={handleCopy}
-              />
-            </div>
-          </div>
-
-          <div className="detail">
-            <span>Status</span>
-            <div className="status">
-              <div className="dot"></div> <span>Trained</span>
-            </div>
-          </div>
-
-          <div className="detail">
-            <span>Model</span>
-            <div className="model">
-              <span>{botSettings?.model}</span>
-            </div>
-          </div>
-
-          <div className="detail">
-            <span>Number of characters</span>
-            <div className="characters">
-              <span>{botSettings?.numberOfCharacterTrained}</span>
-            </div>
-          </div>
-
-          <div className="detail">
-            <span>Visibility</span>
-            <div className="visibility">
-              <span>{botSettings?.visibility}</span>
-            </div>
-          </div>
-
-          <div className="detail">
-            <div className="temperature">
-              <span>Temperature</span>
-              <span style={{ width: "auto" }}>{botSettings?.temperature}</span>
-            </div>
-
-            <Slider
-              style={{ zIndex: isPlanNotification ? -1 : 0 }}
-              min={0}
-              max={1}
-              onChange={onChange}
-              value={
-                typeof botSettings?.temperature === "number"
-                  ? botSettings?.temperature
-                  : 0
-              }
-              disabled={true}
-              step={0.1}
-            />
-            <div className="slider-bottom">
-              <div>Reserved</div>
-              <div>Creative</div>
-            </div>
-          </div>
-
-          <div className="detail">
-            <span>Last trained at</span>
-            <div className="trained">
-              <span>{formatTimestamp(botSettings?.lastTrained)}</span>
-            </div>
-          </div>
-        </div>
+      {!isPopUp && isMobileDevice && (
+        <ul className="mobile-options-container">
+          <li
+            className={`${mobileScreen === "playground" ? "active" : ""}`}
+            value={"playground"}
+            onClick={() => setMobileScreen("playground")}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ")
+                setMobileScreen("playground");
+            }}
+          >
+            <h3 className="option">Playground</h3>
+          </li>
+          <li
+            className={`${mobileScreen === "chatbot-details" ? "active" : ""}`}
+            value={"chatbot-details"}
+            onClick={() => setMobileScreen("chatbot-details")}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ")
+                setMobileScreen("chatbot-details");
+            }}
+          >
+            <h3 className="option">Chatbot Details</h3>
+          </li>
+        </ul>
       )}
-      {/*------------------------------------------right-section----------------------------------------------*/}
-      <div
-        className={`messages-section ${iframeLoaded ? "iframe" : ""} ${
-          innerWidth && "embed-messages-section"
-        }`}
-        style={{
-          backgroundColor: botSettings?.theme === "dark" ? "black" : "",
-        }}
-      >
-        <div className="header">
-          <div className="chatbot-name-container">
-            <Image
-              src={
-                isPopUp
-                  ? profilePictureUrl
-                    ? profilePictureUrl
-                    : ChatBotIcon
-                  : botSettings?.profilePictureUrl
-                  ? botSettings?.profilePictureUrl
-                  : ChatBotIcon
-              }
-              alt="bot-img"
-              width={40}
-              height={40}
-              style={{ borderRadius: "50%" }}
-            />
-            <h1 className={`${isPopUp ? "popup-heading" : ""}`}>
-              {isPopUp
-                ? `${chatbotDisplayName}`
-                : botSettings?.chatbotDisplayName}
-            </h1>
+
+      {/*------------------------------------------left-section----------------------------------------------*/}
+      {!isPopUp &&
+        // on desktop show chatbot details when enabled, on mobile show it only when selected
+        ((!isMobileDevice && showChatbotDetails) ||
+          (isMobileDevice && mobileScreen === "chatbot-details")) && (
+          <div className="chatbot-details">
+            <div className="detail">
+              <span>ID</span>
+              <div className="chatbot-id">
+                <span>{chatbot?.id}</span>{" "}
+                <Image
+                  src={copyIcon}
+                  alt="copy-icon"
+                  style={{ cursor: "pointer" }}
+                  onClick={handleCopy}
+                />
+              </div>
+            </div>
+
+            <div className="detail">
+              <span>Status</span>
+              <div className="status">
+                <div className="dot"></div> <span>Trained</span>
+              </div>
+            </div>
+
+            <div className="detail">
+              <span>Model</span>
+              <div className="model">
+                <span>{botSettings?.model}</span>
+              </div>
+            </div>
+
+            <div className="detail">
+              <span>Number of characters</span>
+              <div className="characters">
+                <span>{botSettings?.numberOfCharacterTrained}</span>
+              </div>
+            </div>
+
+            <div className="detail">
+              <span>Visibility</span>
+              <div className="visibility">
+                <span>{botSettings?.visibility}</span>
+              </div>
+            </div>
+
+            <div className="detail">
+              <div className="temperature">
+                <span>Temperature</span>
+                <span style={{ width: "auto" }}>
+                  {botSettings?.temperature}
+                </span>
+              </div>
+
+              <Slider
+                style={{ zIndex: isPlanNotification ? -1 : 0 }}
+                min={0}
+                max={1}
+                onChange={onChange}
+                value={
+                  typeof botSettings?.temperature === "number"
+                    ? botSettings?.temperature
+                    : 0
+                }
+                disabled={true}
+                step={0.1}
+              />
+              <div className="slider-bottom">
+                <div>Reserved</div>
+                <div>Creative</div>
+              </div>
+            </div>
+
+            <div className="detail">
+              <span>Last trained at</span>
+              <div className="trained">
+                <span>{formatTimestamp(botSettings?.lastTrained)}</span>
+              </div>
+            </div>
           </div>
+        )}
+      {/*------------------------------------------right-section----------------------------------------------*/}
+      {(!isMobileDevice || mobileScreen === "playground") && (
+        <div
+          className={`messages-section ${iframeLoaded ? "iframe" : ""} ${
+            innerWidth && "embed-messages-section"
+          }`}
+          style={{
+            backgroundColor: botSettings?.theme === "dark" ? "black" : "",
+            // When showChatbotDetails is false, force 30% width; otherwise let SCSS handle sizing
+            ...(!showChatbotDetails && !isMobileDevice ? { width: "30%" } : {}),
+          }}
+        >
+          <div className="header">
+            <div className="chatbot-name-container">
+              <Image
+                src={
+                  isPopUp
+                    ? profilePictureUrl
+                      ? profilePictureUrl
+                      : ChatBotIcon
+                    : botSettings?.profilePictureUrl
+                    ? botSettings?.profilePictureUrl
+                    : ChatBotIcon
+                }
+                alt="bot-img"
+                width={40}
+                height={40}
+                style={{ borderRadius: "50%" }}
+              />
+              <h1 className={`${isPopUp ? "popup-heading" : ""}`}>
+                {isPopUp
+                  ? `${chatbotDisplayName}`
+                  : botSettings?.chatbotDisplayName}
+              </h1>
+            </div>
 
-          <div className="action-btns">
-            {/* <Image src={refreshBtn} alt="refresh-btn" onClick={refreshChat} /> */}
-            {/* <Image src={exportBtn} alt="export-btn" /> */}
-            <Icon
-              Icon={RefreshBtn}
-              click={refreshChat}
-              className={botSettings?.theme === "dark" ? "color-white" : ""}
-            />
-
-            {/* this is used for printing the chats initially it will be hidden but on print it will be visible*/}
-            <PrintingChats
-              ref={tempRef}
-              messages={messages}
-              messagesTime={messagesTime}
-            />
-
-            {/* If chatbot is opened from popup then add the close embed bot button */}
-            {isPopUp && (
+            <div className="action-btns">
+              {/* <Image src={refreshBtn} alt="refresh-btn" onClick={refreshChat} /> */}
+              {/* <Image src={exportBtn} alt="export-btn" /> */}
               <Icon
-                Icon={CloseEmbedBotIcon}
-                click={() => {
-                  const btn = document.getElementById("chat-frame-widget");
-                  // Send a message to the parent
-                  window.parent.postMessage("disable-iframe", "*");
-                }}
+                Icon={RefreshBtn}
+                click={refreshChat}
                 className={botSettings?.theme === "dark" ? "color-white" : ""}
               />
-            )}
 
-            {/* If the chatbot is embeded remove the print chat button */}
-            {!isPopUp && (
-              <ReactToPrint
-                trigger={() => {
-                  return (
-                    <button style={{ border: "none", background: "none" }}>
-                      <Icon
-                        Icon={ExportBtn}
-                        className={
-                          botSettings?.theme === "dark" ? "color-white" : ""
-                        }
-                      />
-                    </button>
-                  );
-                }}
-                content={() => tempRef.current}
+              {/* this is used for printing the chats initially it will be hidden but on print it will be visible*/}
+              <PrintingChats
+                ref={tempRef}
+                messages={messages}
+                messagesTime={messagesTime}
               />
-            )}
+
+              {/* If chatbot is opened from popup then add the close embed bot button */}
+              {isPopUp && (
+                <Icon
+                  Icon={CloseEmbedBotIcon}
+                  click={() => {
+                    const btn = document.getElementById("chat-frame-widget");
+                    // Send a message to the parent
+                    window.parent.postMessage("disable-iframe", "*");
+                  }}
+                  className={botSettings?.theme === "dark" ? "color-white" : ""}
+                />
+              )}
+
+              {/* If the chatbot is embeded remove the print chat button */}
+              {!isPopUp && (
+                <ReactToPrint
+                  trigger={() => {
+                    return (
+                      <button style={{ border: "none", background: "none" }}>
+                        <Icon
+                          Icon={ExportBtn}
+                          className={
+                            botSettings?.theme === "dark" ? "color-white" : ""
+                          }
+                        />
+                      </button>
+                    );
+                  }}
+                  content={() => tempRef.current}
+                />
+              )}
+            </div>
           </div>
-        </div>
 
-        <hr />
-        <div
-          className={`conversation-container ${
-            innerWidth && "embed-conversation-container"
-          }`}
-          ref={chatWindowRef}
-        >
-          {messages.map((message: any, index: any) => {
-            if (message.role == "assistant")
-              return (
-                <React.Fragment key={index}>
-                  <div
-                    className="assistant-message-container"
-                    style={{
-                      marginTop:
-                        `${messagesTime[index]?.messageType}` === "initial"
-                          ? "10px"
-                          : "0",
-
-                      position:
-                        messagesTime[index]?.messageType === "initial"
-                          ? "unset"
-                          : "relative",
-                    }}
-                  >
+          <hr />
+          <div
+            className={`conversation-container ${
+              innerWidth && "embed-conversation-container"
+            }`}
+            ref={chatWindowRef}
+          >
+            {messages.map((message: any, index: any) => {
+              if (message.role == "assistant")
+                return (
+                  <React.Fragment key={index}>
                     <div
-                      className="assistant-message"
+                      className="assistant-message-container"
                       style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        backgroundColor:
-                          botSettings?.theme === "dark" ? "#353945" : "",
-                        color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                        marginTop:
+                          `${messagesTime[index]?.messageType}` === "initial"
+                            ? "10px"
+                            : "0",
+
+                        position:
+                          messagesTime[index]?.messageType === "initial"
+                            ? "unset"
+                            : "relative",
                       }}
-                      dangerouslySetInnerHTML={{
-                        __html: message.content,
+                    >
+                      {message.agentMeta?.trace?.length > 0 && (
+                        <>
+                          <AgentTrace
+                            trace={message.agentMeta.trace}
+                            pendingApprovalId={message.agentMeta.pendingApprovalId}
+                            steps={message.agentMeta.steps ?? []}
+                            ms={message.agentMeta.ms ?? null}
+                          />
+                          {message.agentMeta.pendingApprovalId && (
+                            <AgentApprovalSlot
+                              chatbotId={chatbot.id}
+                              userId={!isPopUp ? cookies.userId : userId}
+                              threadId={threadID}
+                              onResolved={handleApprovalResolved}
+                            />
+                          )}
+                          {message.agentMeta.trace.find(
+                            (t: any) => t.subagent === "lead-agent"
+                          ) && (
+                            <RememberedNote
+                              fact={
+                                message.agentMeta.trace.find(
+                                  (t: any) => t.subagent === "lead-agent"
+                                )?.task || "new contact details"
+                              }
+                              changeId={message.agentMeta.leadChangeId ?? null}
+                            />
+                          )}
+                        </>
+                      )}
+                      <MessageContent
+                        className="assistant-message"
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          backgroundColor:
+                            botSettings?.theme === "dark" ? "#353945" : "",
+                          color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                        }}
+                        content={message.content}
+                      />
+                      {messagesTime[index]?.messageType !== "initial" && (
+                        <div className="time">
+                          {messagesTime[index]?.messageTime}
+                        </div>
+                      )}
+                      {(messages[index + 1] === undefined ||
+                        messages[index + 1].role == "user") && (
+                        <div className="like-dislike-container">
+                          <Image
+                            src={likeIcon}
+                            alt="like-icon"
+                            onClick={() => openChatbotModal(index, "like")}
+                          />
+                          <Image
+                            src={dislikeIcon}
+                            alt="dislike-icon"
+                            onClick={() => openChatbotModal(index, "dislike")}
+                          />
+                          {/* Only show sources button if sources are available */}
+                          {message.sources && message.sources?.length > 0 && (
+                            <button
+                              className="sources-btn"
+                              onClick={() => {
+                                /// hide the chatbot Details
+                                setShowChatbotDetails(false);
+                                handleShowSources(message.sources);
+                              }}
+                              aria-label="Sources"
+                            >
+                              <Image
+                                src={SourcesDots}
+                                alt="sources-icon"
+                                width={32}
+                                height={32}
+                              />
+                              Sources
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <ChatbotNameModal
+                      open={open}
+                      setOpen={setOpen}
+                      chatbotText={feedbackText}
+                      setChatbotText={setfeedbackText}
+                      handleOk={handleOk}
+                      forWhat="feedback"
+                    />
+                  </React.Fragment>
+                );
+              else
+                return (
+                  <div className="user-message-container" key={index}>
+                    <div
+                      className="user-message"
+                      style={{
+                        backgroundColor: botSettings?.userMessageColor
+                          ? botSettings?.userMessageColor
+                          : userMessageColor,
                       }}
-                    ></div>
-                    {messagesTime[index]?.messageType !== "initial" && (
-                      <div className="time">
-                        {messagesTime[index]?.messageTime}
+                    >
+                      {message.content}
+                    </div>
+                    <div className="time">
+                      {messagesTime[index]?.messageTime}
+                    </div>
+                  </div>
+                );
+            })}
+            {loading == false &&
+              // isPopUp &&
+              !isLeadFormSubmitted &&
+              !userDetails?.isLeadFormSubmitted &&
+              !skipLeadForm &&
+              !cookies?.[`leadDetails-${chatbot.id}`] &&
+              messages.length > 1 &&
+              messages.length % 2 == 1 &&
+              userLeadDetails !== "do-not-collect" &&
+              botSettings?.userDetails !== "do-not-collect" && (
+                <div className="lead-generation-container">
+                  <h2>
+                    {leadTitle ? leadTitle : "Let us know how to contact you"}
+                  </h2>
+
+                  <div className="collect-details">
+                    {leadFields?.name.isChecked == true && (
+                      <div className="detail-field">
+                        <p className="title">
+                          {leadFields?.name.value
+                            ? leadFields?.name.value
+                            : "Name"}
+                        </p>
+                        <input
+                          type="text"
+                          className="title-input"
+                          placeholder="Enter your name"
+                          onChange={(e: any) => {
+                            setLeadDetails({
+                              ...leadDetails,
+                              name: e.target.value,
+                            });
+                            setLeadError("");
+                            setNameError("");
+                          }}
+                          onBlur={() => {
+                            if (
+                              leadFields?.name.isChecked == true &&
+                              leadDetails.name === ""
+                            ) {
+                              setNameError("Please enter your name");
+                              return;
+                            }
+                          }}
+                          value={leadDetails.name}
+                        />
+                        <div className="lead-error">
+                          <p>{nameError}</p>
+                        </div>
                       </div>
                     )}
-                    {(messages[index + 1] === undefined ||
-                      messages[index + 1].role == "user") && (
-                      <div className="like-dislike-container">
-                        <Image
-                          src={likeIcon}
-                          alt="like-icon"
-                          onClick={() => openChatbotModal(index, "like")}
+
+                    {leadFields?.email.isChecked == true && (
+                      <div className="detail-field">
+                        <p className="title">
+                          {leadFields?.email.value
+                            ? leadFields?.email.value
+                            : "Email Address"}
+                        </p>
+                        <input
+                          type="email"
+                          className="title-input"
+                          placeholder="Enter your email address"
+                          onChange={(e) => {
+                            setLeadDetails({
+                              ...leadDetails,
+                              email: e.target.value,
+                            });
+                            setLeadError("");
+                            setEmailError("");
+                          }}
+                          onBlur={() => {
+                            if (
+                              leadFields?.email.isChecked == true &&
+                              leadDetails.email === ""
+                            ) {
+                              setEmailError("Please enter your email");
+                              return;
+                            }
+                            const pattern =
+                              /^\w+([-+.']\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$/;
+                            //   message: "Invalid email address format",
+
+                            /// validate email
+                            const result = leadDetails.email?.match(pattern);
+
+                            if (!result) {
+                              setEmailError("Invalid email format.");
+                            }
+                          }}
+                          value={leadDetails?.email}
                         />
-                        <Image
-                          src={dislikeIcon}
-                          alt="dislike-icon"
-                          onClick={() => openChatbotModal(index, "dislike")}
-                        />
+                        <div className="lead-error">
+                          <p>{emailError}</p>
+                        </div>
                       </div>
                     )}
-                  </div>
-                  <ChatbotNameModal
-                    open={open}
-                    setOpen={setOpen}
-                    chatbotText={feedbackText}
-                    setChatbotText={setfeedbackText}
-                    handleOk={handleOk}
-                    forWhat="feedback"
-                  />
-                </React.Fragment>
-              );
-            else
-              return (
-                <div className="user-message-container">
-                  <div
-                    className="user-message"
-                    key={index}
-                    style={{
-                      backgroundColor: botSettings?.userMessageColor
-                        ? botSettings?.userMessageColor
-                        : userMessageColor,
-                    }}
-                  >
-                    {message.content}
-                  </div>
-                  <div className="time">{messagesTime[index]?.messageTime}</div>
-                </div>
-              );
-          })}
-          {loading == false &&
-            // isPopUp &&
-            !isLeadFormSubmitted &&
-            !userDetails?.isLeadFormSubmitted &&
-            !skipLeadForm &&
-            !cookies?.[`leadDetails-${chatbot.id}`] &&
-            messages.length > 1 &&
-            messages.length % 2 == 1 &&
-            userLeadDetails !== "do-not-collect" &&
-            botSettings?.userDetails !== "do-not-collect" && (
-              <div className="lead-generation-container">
-                <h2>
-                  {leadTitle ? leadTitle : "Let us know how to contact you"}
-                </h2>
 
-                <div className="collect-details">
-                  {leadFields?.name.isChecked == true && (
-                    <div className="detail-field">
-                      <p className="title">
-                        {leadFields?.name.value
-                          ? leadFields?.name.value
-                          : "Name"}
-                      </p>
-                      <input
-                        type="text"
-                        className="title-input"
-                        placeholder="Enter your name"
-                        onChange={(e: any) => {
-                          setLeadDetails({
-                            ...leadDetails,
-                            name: e.target.value,
-                          });
-                          setLeadError("");
-                          setNameError("");
-                        }}
-                        onBlur={() => {
-                          if (
-                            leadFields?.name.isChecked == true &&
-                            leadDetails.name === ""
-                          ) {
-                            setNameError("Please enter your name");
-                            return;
-                          }
-                        }}
-                        value={leadDetails.name}
-                      />
-                      <div className="lead-error">
-                        <p>{nameError}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {leadFields?.email.isChecked == true && (
-                    <div className="detail-field">
-                      <p className="title">
-                        {leadFields?.email.value
-                          ? leadFields?.email.value
-                          : "Email Address"}
-                      </p>
-                      <input
-                        type="email"
-                        className="title-input"
-                        placeholder="Enter your email address"
-                        onChange={(e) => {
-                          setLeadDetails({
-                            ...leadDetails,
-                            email: e.target.value,
-                          });
-                          setLeadError("");
-                          setEmailError("");
-                        }}
-                        onBlur={() => {
-                          if (
-                            leadFields?.email.isChecked == true &&
-                            leadDetails.email === ""
-                          ) {
-                            setEmailError("Please enter your email");
-                            return;
-                          }
-                          const pattern =
-                            /^\w+([-+.']\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$/;
-                          //   message: "Invalid email address format",
-
-                          /// validate email
-                          const result = leadDetails.email?.match(pattern);
-
-                          if (!result) {
-                            setEmailError("Invalid email format.");
-                          }
-                        }}
-                        value={leadDetails?.email}
-                      />
-                      <div className="lead-error">
-                        <p>{emailError}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {leadFields?.number.isChecked == true && (
-                    <div className="detail-field">
-                      <p className="title">
-                        {leadFields?.number.value
-                          ? leadFields?.number.value
-                          : "Phone Number"}
-                      </p>
-                      {/* <input
+                    {leadFields?.number.isChecked == true && (
+                      <div className="detail-field">
+                        <p className="title">
+                          {leadFields?.number.value
+                            ? leadFields?.number.value
+                            : "Phone Number"}
+                        </p>
+                        {/* <input
                           id="mobile_code"
                           type="text"
                           className="title-input"
@@ -1388,204 +1849,203 @@ function ChatV2({
                           value={leadDetails?.number}
                         /> */}
 
-                      <PhoneInput
-                        country={
-                          botDetails?.userCountry
-                            ? botDetails?.userCountry
-                            : userLocation
-                        }
-                        value={mobileNumber}
-                        placeholder="Enter your phone number"
-                        onChange={(phone, country: any) => {
-                          // Process to format the phone number
-                          const phoneWithoutCode = phone.startsWith(
-                            `${country?.dialCode}`
-                          )
-                            ? phone.slice(`${country?.dialCode}`.length)
-                            : phone;
-                          const formattedPhone: any = `+${country?.dialCode}-${phoneWithoutCode}`;
-
-                          setMobileNumber(phone);
-
-                          setLeadDetails({
-                            ...leadDetails,
-                            number: formattedPhone,
-                          });
-                          setLeadError("");
-                          setValidNumberError("");
-                        }}
-                        // onChange={(phone, country) =>
-                        //   handlePhoneChange(phone, country)
-                        // }
-                        enableLongNumbers={true}
-                        isValid={(value: any, country: any) =>
-                          // isValidPhoneNumber(value, country)
-                          getPhoneNumberLength(value, country)
-                        }
-                        onBlur={() => {
-                          if (
-                            leadFields?.number.isChecked == true &&
-                            !isNumberValid
-                          ) {
-                            setValidNumberError("Please enter valid number");
-                            return;
+                        <PhoneInput
+                          country={
+                            botDetails?.userCountry
+                              ? botDetails?.userCountry
+                              : userLocation
                           }
-                        }}
-                      />
-                      <div className="lead-error">
-                        <p>{validNumberError}</p>
+                          value={mobileNumber}
+                          placeholder="Enter your phone number"
+                          onChange={(phone, country: any) => {
+                            // Process to format the phone number
+                            const phoneWithoutCode = phone.startsWith(
+                              `${country?.dialCode}`
+                            )
+                              ? phone.slice(`${country?.dialCode}`.length)
+                              : phone;
+                            const formattedPhone: any = `+${country?.dialCode}-${phoneWithoutCode}`;
+
+                            setMobileNumber(phone);
+
+                            setLeadDetails({
+                              ...leadDetails,
+                              number: formattedPhone,
+                            });
+                            setLeadError("");
+                            setValidNumberError("");
+                          }}
+                          // onChange={(phone, country) =>
+                          //   handlePhoneChange(phone, country)
+                          // }
+                          enableLongNumbers={true}
+                          isValid={(value: any, country: any) =>
+                            // isValidPhoneNumber(value, country)
+                            getPhoneNumberLength(value, country)
+                          }
+                          onBlur={() => {
+                            if (
+                              leadFields?.number.isChecked == true &&
+                              !isNumberValid
+                            ) {
+                              setValidNumberError("Please enter valid number");
+                              return;
+                            }
+                          }}
+                        />
+                        <div className="lead-error">
+                          <p>{validNumberError}</p>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {leadError && (
-                    <div className="lead-error">
-                      <p>{leadError}</p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="submit-skip-btn">
-                  <Button
-                    type="primary"
-                    className="save-btn"
-                    onClick={submitLeadDetail}
-                  >
-                    Submit
-                  </Button>
-
-                  {userLeadDetails !== "mandatory" &&
-                    botSettings?.userDetails !== "mandatory" && (
-                      <Button
-                        type="text"
-                        className="skip-btn"
-                        onClick={skipLeadDetail}
-                      >
-                        Skip
-                      </Button>
                     )}
+                    {leadError && (
+                      <div className="lead-error">
+                        <p>{leadError}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="submit-skip-btn">
+                    <Button
+                      type="primary"
+                      className="save-btn"
+                      onClick={submitLeadDetail}
+                    >
+                      Submit
+                    </Button>
+
+                    {userLeadDetails !== "mandatory" &&
+                      botSettings?.userDetails !== "mandatory" && (
+                        <Button
+                          type="text"
+                          className="skip-btn"
+                          onClick={skipLeadDetail}
+                        >
+                          Skip
+                        </Button>
+                      )}
+                  </div>
+                </div>
+              )}
+            {loading && response.length == 0 && (
+              <div className="assistant-message-container">
+                <div
+                  className="assistant-message"
+                  style={{
+                    backgroundColor:
+                      botSettings?.theme === "dark" ? "#353945" : "",
+                    color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                  }}
+                >
+                  <div className="typing-indicator">
+                    <div className="dot"></div>
+                    <div className="dot"></div>
+                    <div className="dot"></div>
+                  </div>
                 </div>
               </div>
             )}
-          {loading && response.length == 0 && (
-            <div className="assistant-message-container">
-              <div
-                className="assistant-message"
-                style={{
-                  backgroundColor:
-                    botSettings?.theme === "dark" ? "#353945" : "",
-                  color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
-                }}
-              >
-                <div className="typing-indicator">
-                  <div className="dot"></div>
-                  <div className="dot"></div>
-                  <div className="dot"></div>
+            {response && (
+              <div className="assistant-message-container">
+                <MessageContent
+                  className="assistant-message"
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    backgroundColor:
+                      botSettings?.theme === "dark" ? "#353945" : "",
+                    color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                  }}
+                  content={response}
+                  isStreaming
+                />
+              </div>
+            )}
+          </div>
+          <div className="suggested-messages">
+            {/* if chatbot is opened from popup render the suggested messages from state */}
+            {suggestedMessages?.map((message: any, index: any) => {
+              return (
+                <div
+                  className="message"
+                  key={index}
+                  onClick={() => setUserQuery(message)}
+                >
+                  {message}
                 </div>
-              </div>
-            </div>
-          )}
-          {response && (
-            <div className="assistant-message-container">
-              <div
-                className="assistant-message"
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  backgroundColor:
-                    botSettings?.theme === "dark" ? "#353945" : "",
-                  color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
-                }}
-                dangerouslySetInnerHTML={{
-                  __html: response.concat("<b> |</b>"),
-                }}
-              />
-            </div>
-          )}
-        </div>
-        <div className="suggested-messages">
-          {/* if chatbot is opened from popup render the suggested messages from state */}
-          {suggestedMessages?.map((message: any, index: any) => {
-            return (
-              <div
-                className="message"
-                key={index}
-                onClick={() => setUserQuery(message)}
-              >
-                {message}
-              </div>
-            );
-          })}
-          {botSettings?.suggestedMessages?.map((message: any, index: any) => {
-            return (
-              <div
-                className="message"
-                key={index}
-                onClick={() => setUserQuery(message)}
-              >
-                {message}
-              </div>
-            );
-          })}
-        </div>
-        <a
-          className="powered-by"
-          target="_blank"
-          href={`${
-            chatbot?.id === "35910e5d-d751-4ba0-a52c-50d4c9302352"
-              ? "https://www.creolestudios.com/?utm_source=ASGTG+Website&utm_medium=referral&utm_campaign=ASGTG"
-              : "https://torri.ai"
-          }`}
-        >
-          {chatbot?.id === "35910e5d-d751-4ba0-a52c-50d4c9302352"
-            ? "Powered by Creole Studios"
-            : "Powered by Torri.AI"}
-        </a>
-        <div
-          className="chat-question"
-          style={{
-            backgroundColor: botSettings?.theme === "dark" ? "#353945" : "",
-          }}
-        >
-          <input
+              );
+            })}
+            {botSettings?.suggestedMessages?.map((message: any, index: any) => {
+              return (
+                <div
+                  className="message"
+                  key={index}
+                  onClick={() => setUserQuery(message)}
+                >
+                  {message}
+                </div>
+              );
+            })}
+          </div>
+          <a
+            className="powered-by"
+            target="_blank"
+            href={`${
+              chatbot?.id === "35910e5d-d751-4ba0-a52c-50d4c9302352"
+                ? "https://www.creolestudios.com/?utm_source=ASGTG+Website&utm_medium=referral&utm_campaign=ASGTG"
+                : "https://torri.ai"
+            }`}
+          >
+            {chatbot?.id === "35910e5d-d751-4ba0-a52c-50d4c9302352"
+              ? "Powered by Creole Studios"
+              : "Powered by Torri.AI"}
+          </a>
+          <div
+            className="chat-question"
             style={{
               backgroundColor: botSettings?.theme === "dark" ? "#353945" : "",
-              color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
             }}
-            type="text"
-            onKeyDown={getReply}
-            onChange={(event) => {
-              setUserQuery(event.target.value);
-            }}
-            placeholder={
-              // isPopUp
-              //   ? `Message ${chatbotName}`
-              //   : botSettings?.messagePlaceholder
-              // isPopUp
-              //   ? `Message ${chatbotName}`
-              //   : botSettings?.messagePlaceholder
-              botSettings?.messagePlaceholder
-                ? botSettings?.messagePlaceholder
-                : messagePlaceholder
-            }
-            value={userQuery}
-            disabled={loading ? true : false}
-          />
-          <div className="action-btns">
-            {/* <button className="web-search-button">
+          >
+            <input
+              style={{
+                backgroundColor: botSettings?.theme === "dark" ? "#353945" : "",
+                color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+              }}
+              type="text"
+              onKeyDown={getReply}
+              onChange={(event) => {
+                setUserQuery(event.target.value);
+              }}
+              placeholder={
+                // isPopUp
+                //   ? `Message ${chatbotName}`
+                //   : botSettings?.messagePlaceholder
+                // isPopUp
+                //   ? `Message ${chatbotName}`
+                //   : botSettings?.messagePlaceholder
+                botSettings?.messagePlaceholder
+                  ? botSettings?.messagePlaceholder
+                  : messagePlaceholder
+              }
+              value={userQuery}
+              disabled={loading || !threadID}
+            />
+            <div className="action-btns">
+              {/* <button className="web-search-button">
               <Icon Icon={WebSearchIcon}></Icon>
               Search
             </button> */}
-            <div
-              className="send-record-container"
-              style={{
-                backgroundColor:
-                  botSettings?.userMessageColor &&
-                  microphoneState === MicrophoneState.Open
-                    ? botSettings?.userMessageColor
-                    : userMessageColor,
-              }}
-            >
-              {/*           
+              <div
+                className="send-record-container"
+                style={{
+                  backgroundColor:
+                    botSettings?.userMessageColor &&
+                    microphoneState === MicrophoneState.Open
+                      ? botSettings?.userMessageColor
+                      : userMessageColor,
+                }}
+              >
+                {/*           
             {(MicrophoneState.Open === microphoneState && !isPopUp) ||
             (MicrophoneState.Open === microphoneStatePopup && isPopUp) ? (
               <>
@@ -1620,22 +2080,135 @@ function ChatV2({
               />
             )}
  */}
-              <button
-                className="icon"
-                onClick={() => getReply("click")}
-                style={{
-                  backgroundColor: botSettings?.userMessageColor
-                    ? botSettings?.userMessageColor
-                    : userMessageColor,
-                }}
-                disabled={loading ? true : false}
-              >
-                <Image src={sendChatIcon} alt="send-chat-icon" />
-              </button>
+                <button
+                  className="icon"
+                  onClick={() => getReply("click")}
+                  style={{
+                    backgroundColor: botSettings?.userMessageColor
+                      ? botSettings?.userMessageColor
+                      : userMessageColor,
+                  }}
+                  disabled={loading || !threadID}
+                >
+                  <Image src={sendChatIcon} alt="send-chat-icon" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
+      {/* sources div */}
+      {sourceVisible && selectedSources.length > 0 && (
+        <div
+          className="sources-container"
+          style={{
+            // when showChatbotDetails is false set its width to 70% (desktop)
+            ...(!showChatbotDetails && !isMobileDevice
+              ? { width: "70%", minWidth: "70%" }
+              : {}),
+            // mobile: render as a bottom sheet overlay
+            ...(isMobileDevice
+              ? {
+                  position: "fixed",
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: "100%",
+                  minWidth: "100%",
+                  height: "72vh",
+                  maxHeight: "92vh",
+                  borderTopLeftRadius: "12px",
+                  borderTopRightRadius: "12px",
+                  boxShadow: "0 -8px 30px rgba(0,0,0,0.2)",
+                  zIndex: 9999,
+                  overflow: "auto",
+                  // slide animation: start translated down, then slide up when sheetOpen
+                  transform: sheetOpen ? "translateY(0)" : "translateY(100%)",
+                  transition: "transform 260ms cubic-bezier(.2,.8,.2,1)",
+                }
+              : {}),
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "15px",
+            }}
+          >
+            <h3
+              style={{
+                margin: 0,
+                // color: "#2a4d8f",
+                fontSize: "18px",
+                fontWeight: 300,
+              }}
+              title={
+                /^[\s]*<\s*/.test(String(sourcesContainerTitle))
+                  ? "Back"
+                  : undefined
+              }
+            >
+              {sourcesContainerTitle.toLowerCase() !== "sources" && (
+                <Image
+                  src={BackIcon}
+                  alt="back-icon"
+                  onClick={() => setSourcesContainerTitle("sources")}
+                  style={{ cursor: "pointer", userSelect: "none" }}
+                />
+              )}
+              <Typography.Text
+                strong
+                ellipsis
+                title={sourcesContainerTitle}
+                style={{ maxWidth: 150 }}
+              >
+                {sourcesContainerTitle}
+              </Typography.Text>
+            </h3>
+
+            <button
+              onClick={() => {
+                setSourceVisible(false);
+                setShowChatbotDetails(true);
+              }}
+              style={{
+                background: "none",
+                border: "none",
+                color: "#666",
+                fontSize: "18px",
+                cursor: "pointer",
+                padding: "5px",
+                justifyContent: "center",
+                alignItems: "center",
+                display: "flex",
+              }}
+            >
+              <Image src={CloseBtn} alt="close-icon" />
+            </button>
+          </div>
+          {/* <Sources data={selectedSources} /> */}
+
+          <RelevanceBar />
+
+          <HighlightedInfoPage
+            data={
+              activeRelevance === "All"
+                ? selectedSources
+                : selectedSources.filter((src: any) => {
+                    const s = extractScoreFromSource(src);
+                    if (s == null) return false;
+                    const label = getRelevanceLabelForScore(s);
+                    return activeRelevance === label;
+                  })
+            }
+            chatbotId={chatbot.id}
+            sourcesContainerTitle={sourcesContainerTitle}
+            setSourcesContainerTitle={setSourcesContainerTitle}
+          />
+        </div>
+      )}
     </div>
   );
 }

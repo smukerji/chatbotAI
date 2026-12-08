@@ -1,50 +1,50 @@
 .ant-modal {
     .ant-modal-title {
-        color: #141416;
-        font-size: 20px;
+        color: var(--tr-color-ink);
+        font-size: var(--tr-text-xl);
         font-style: normal;
-        font-weight: 500;
+        font-weight: var(--tr-font-medium);
         line-height: 28px; /* 140% */
     }
 
     p {
-        color: #777e90;
-        font-size: 16px;
+        color: var(--tr-color-muted);
+        font-size: var(--tr-text-base);
         font-style: normal;
-        font-weight: 500;
+        font-weight: var(--tr-font-medium);
         line-height: 24px; /* 150% */
-        margin-top: 16px;
+        margin-top: var(--tr-space-4);
     }
 
     .delete-btn-wrapper {
-        margin-top: 24px;
+        margin-top: var(--tr-space-5);
         display: flex;
         justify-content: flex-end;
-        gap: 12px;
+        gap: var(--tr-space-3);
         button {
             display: flex;
-            padding: 12px 24px;
+            padding: var(--tr-space-3) var(--tr-space-5);
             justify-content: center;
             align-items: center;
             gap: 10px;
-            border-radius: 12px;
+            border-radius: var(--tr-radius-md);
 
             text-align: center;
-            font-size: 16px;
+            font-size: var(--tr-text-base);
             font-style: normal;
-            font-weight: 600;
+            font-weight: var(--tr-font-semibold);
             line-height: 28px;
             border: none;
             cursor: pointer;
 
             &:first-child {
-                background: #e6e8ec;
-                color: #141416;
+                background: var(--tr-color-border);
+                color: var(--tr-color-ink);
             }
 
             &:last-child {
-                background: #db0000;
-                color: #fcfcfd;
+                background: #dc2626;
+                color: #fff;
             }
         }
     }

@@ -1,4 +1,5 @@
 import "./global.scss";
+import "./design-tokens.css";
 import LayoutWrapper from "./_components/LayoutWrapper";
 import { Metadata } from "next";
 import { Josefin_Sans, Quicksand, Poppins } from "next/font/google";
@@ -35,6 +36,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        {/* Manrope (headings) + Inter (body) used by the V2 redesign styles,
+            referenced by literal family name in scss */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap"
+        />
         {/* Google Tag Manager  */}
         <Script
           dangerouslySetInnerHTML={{

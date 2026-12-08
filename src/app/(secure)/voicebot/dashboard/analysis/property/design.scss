@@ -1,11 +1,11 @@
-.data-schema{
+﻿.data-schema{
   margin-top: 2rem;
     .title_ {
 
-      color:  #353945;
+      color:  var(--tr-color-ink);
         // text-align: center;
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -13,11 +13,11 @@
       }
     
       .description {
-        color: #777E90;
+        color: var(--tr-color-muted);
         width: 50vw;
     
         /* Body/Small */
-        // font-family: "General Sans";
+        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -32,10 +32,10 @@
           display: flex;
           gap: 8px;
           .text{
-            color:  #B1B5C3;
+            color:  var(--tr-color-muted-soft);
               text-align: center;
               /* Body/Medium */
-              // font-family: "General Sans";
+              // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -58,7 +58,7 @@
             margin: 0;
             &.saved{
               .ant-select-selector{
-                  background: lightgray;
+                  background: var(--tr-color-surface-alt);
                 }
               }
           }
@@ -75,7 +75,7 @@
             }
 
             .save{
-              color: #2E58EA;
+              color: var(--tr-color-primary);
             }
 
             
@@ -87,12 +87,12 @@
           display: flex;
           padding: 8px 16px;
           &.saved{
-            background-color: lightgray;
+            background-color: var(--tr-color-surface-alt);
           }
         }
       }
 }
 
 .saved-property{
-  background-color: #777E90;
+  background-color: var(--tr-color-muted);
 }

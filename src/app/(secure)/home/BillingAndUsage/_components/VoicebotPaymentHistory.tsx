@@ -1,4 +1,5 @@
-import { Table, TableProps } from "antd";
+import { Empty, Table, TableProps } from "antd";
+import TrLoader from "@/app/_components/TrLoader";
 import axios from "axios";
 import React, { useEffect, useState } from "react";
 import { useCookies } from "react-cookie";
@@ -26,7 +27,7 @@ function VoicebotPaymentHistory() {
   const [cookies, setCookie] = useCookies(["userId"]);
   const [dataSource, setDataSource] = useState([]);
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const columns = [
     {
@@ -63,7 +64,15 @@ function VoicebotPaymentHistory() {
       key: "status",
       sorter: (a: any, b: any) => a.status.localeCompare(b.status),
       render: (status: string) => (
-        <span style={{ color: status === "succeeded" ? "#2e58ea" : "red" }}>
+        <span
+          style={{
+            color:
+              status === "succeeded"
+                ? "var(--tr-color-success)"
+                : "var(--tr-color-danger)",
+            fontWeight: 600,
+          }}
+        >
           {status.toUpperCase()}
         </span>
       ),
@@ -107,10 +116,22 @@ function VoicebotPaymentHistory() {
   //     }
   //   }, [dataSource]);
 
+  if (loading) {
+    return <TrLoader label="Loading payment history…" />;
+  }
+
   return (
     <>
       <Table
         className="payment-table"
+        locale={{
+          emptyText: (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="No voicebot payments yet"
+            />
+          ),
+        }}
         columns={columns}
         dataSource={dataSource}
         scroll={{

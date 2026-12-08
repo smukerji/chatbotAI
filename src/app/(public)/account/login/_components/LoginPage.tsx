@@ -1,14 +1,14 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
-import loginBg from "../../../../../../public/sections-images/common/contact-us-bg-cover.png";
-import luciferIcon from "../../../../../../public/svgs/lucifer-ai-logo.svg";
-import googleIcon from "../../../../../../public/google-icon-blue.svg";
-import githubIcon from "../../../../../../public/github-icon-blue.svg";
-import openEyeIcon from "../../../../../../public/svgs/open-eye.svg";
-import closeEyeIcon from "../../../../../../public/svgs/close-eye.svg";
+import AuthBrandPanel from "../../_components/AuthBrandPanel";
+import {
+  EyeToggle,
+  FieldError,
+  GithubIcon,
+  GoogleIcon,
+} from "../../_components/AuthBits";
 
-import "../login.scss";
+import "../../_components/auth-v2.scss";
 import { signIn, useSession } from "next-auth/react";
 import { LoadingOutlined } from "@ant-design/icons";
 import { useUserService } from "../../../../_services/useUserService";
@@ -31,7 +31,7 @@ function LoginPage() {
   const [loading, setLoading] = useState(false);
   const antIcon = (
     <LoadingOutlined
-      style={{ fontSize: 24, color: "black", margin: "10px 0" }}
+      style={{ fontSize: 24, color: "#9FA5C9", margin: "4px 0" }}
       spin
     />
   );
@@ -161,111 +161,118 @@ function LoginPage() {
   };
 
   return (
-    <div className="login-container">
-      {/* --------------------------left section------------------------------ */}
-      <div className="left">
-        <Image src={loginBg} alt="login-background" />
-      </div>
-      {/* --------------------------right section------------------------------ */}
-      <div className="right">
-        <Image
-          src={luciferIcon}
-          alt="torri-logo"
-          onClick={() => (window.location.href = "/")}
-          style={{ cursor: "pointer" }}
-        />
-        <div className="login-form">
-          <h1>
-            <span>Welcome back!</span>
-            <span>Glad to see you again!</span>
-          </h1>
+    <div className="auth-v2">
+      <AuthBrandPanel variant="login" />
 
-          <div className="input-container">
-            <div>
-              <input
-                type="text"
-                placeholder="Enter your Email"
-                onBlur={checkEmail}
-                onKeyDown={(e) => {
-                  if (e.key == "Enter")
-                    if (emailMessage == "" && passwordMessage == "") login();
-                }}
-              />
-              <p
-                style={{
-                  color: "red",
-                  margin: "5px 0 0 5px",
-                }}
+      <main className="auth-v2__main">
+        <div className="auth-v2__card">
+          <div className="auth-v2__head">
+            <h1>Welcome back</h1>
+            <p>Log in to manage your assistants.</p>
+          </div>
+
+          <div className="auth-v2__social">
+            <button
+              type="button"
+              className="auth-v2__social-btn auth-v2__social-btn--google"
+              onClick={() => handleSignIn("google")}
+            >
+              <GoogleIcon />
+              Continue with Google
+            </button>
+            <button
+              type="button"
+              className="auth-v2__social-btn"
+              onClick={() => handleSignIn("github")}
+            >
+              <GithubIcon />
+              GitHub
+            </button>
+          </div>
+
+          <div className="auth-v2__divider">or with email</div>
+
+          <div className="auth-v2__fields">
+            <div className="auth-v2__field">
+              <label className="auth-v2__label" htmlFor="login-email">
+                Email
+              </label>
+              <div
+                className={`auth-v2__control${emailMessage ? " is-invalid" : ""}`}
               >
-                {emailMessage}
-              </p>
+                <input
+                  id="login-email"
+                  type="text"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder="you@company.com"
+                  aria-invalid={!!emailMessage}
+                  aria-describedby={emailMessage ? "login-email-error" : undefined}
+                  onBlur={checkEmail}
+                  onKeyDown={(e) => {
+                    if (e.key == "Enter")
+                      if (emailMessage == "" && passwordMessage == "") login();
+                  }}
+                />
+              </div>
+              <FieldError id="login-email-error" message={emailMessage} />
             </div>
-            <div className="password-container">
-              <input
-                type={showPassword ? "text" : "password"}
-                placeholder="Enter your Password"
-                onChange={checkPassword}
-                onKeyDown={(e) => {
-                  if (e.key == "Enter")
-                    if (emailMessage == "" && passwordMessage == "") login();
-                }}
-              />
-              <Image
-                className="eye-icon"
-                src={showPassword ? openEyeIcon : closeEyeIcon}
-                alt="eye-icon"
-                width={24}
-                height={24}
-                onClick={togglePasswordVisibility}
-              />
-              <p
-                style={{
-                  color: "red",
-                  margin: "5px 0 0 5px",
-                }}
+
+            <div className="auth-v2__field">
+              <div className="auth-v2__label-row">
+                <label className="auth-v2__label" htmlFor="login-password">
+                  Password
+                </label>
+                <a href="reset-password">Forgot password?</a>
+              </div>
+              <div
+                className={`auth-v2__control${passwordMessage ? " is-invalid" : ""}`}
               >
-                {passwordMessage}
-              </p>
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  aria-invalid={!!passwordMessage}
+                  aria-describedby={
+                    passwordMessage ? "login-password-error" : undefined
+                  }
+                  onChange={checkPassword}
+                  onKeyDown={(e) => {
+                    if (e.key == "Enter")
+                      if (emailMessage == "" && passwordMessage == "") login();
+                  }}
+                />
+                <EyeToggle
+                  shown={showPassword}
+                  onToggle={togglePasswordVisibility}
+                />
+              </div>
+              <FieldError id="login-password-error" message={passwordMessage} />
             </div>
+
             <CaptchaErrorMessage captchaVerifyMessage={captchaVerifyMessage} />
-            <a href="reset-password">Forgot password?</a>
           </div>
 
-          <div className="login-register-cotainer">
-            <div>
-              <button
-                className="login-btn"
-                onClick={() => {
-                  if (emailMessage == "" && passwordMessage == "") login();
-                }}
-              >
-                Log In
-              </button>
-              {loading && <Spin style={{ width: "20%" }} indicator={antIcon} />}
-            </div>
-
-            <div className="section">
-              <label>Or Login with</label>
-
-              <button onClick={() => handleSignIn("google")}>
-                <Image src={googleIcon} alt="" />
-                <span>Google</span>
-              </button>
-
-              <button onClick={() => handleSignIn("github")}>
-                <Image src={githubIcon} alt="" />
-                <span>Github</span>
-              </button>
-            </div>
-
-            <div className="section">
-              <label>Don&rsquo;t have account?</label>
-
-              <a href="/account/register">Register Now</a>
-            </div>
+          <div className="auth-v2__cta-wrap">
+            <button
+              type="button"
+              className="auth-v2__cta"
+              aria-busy={loading}
+              onClick={() => {
+                if (emailMessage == "" && passwordMessage == "") login();
+              }}
+            >
+              {loading ? "Logging in…" : "Log in"}
+            </button>
+            {loading && <Spin indicator={antIcon} />}
           </div>
+
+          <p className="auth-v2__foot">
+            New to Torri? <a href="/account/register">Create an account</a>
+          </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

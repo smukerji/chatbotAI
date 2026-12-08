@@ -1,49 +1,50 @@
 @mixin commanStyle() {
-  font-size: 16px;
+  font-size: var(--tr-text-base);
   font-style: normal;
-  font-weight: 500;
+  font-weight: var(--tr-font-medium);
   line-height: 24px; /* 150% */
 }
 
 .security-container {
   display: flex;
-  width: 795px;
-  padding: 24px;
+  width: 100%;
+  max-width: 795px;
+  padding: var(--tr-space-5);
   flex-direction: column;
   align-items: flex-start;
-  gap: 32px;
+  gap: var(--tr-space-6);
   //style
-  border-radius: 8px;
-  border: 1px solid #e6e8ec;
-  background: #fcfcfd;
+  border-radius: var(--tr-radius-sm);
+  border: 1px solid var(--tr-color-border);
+  background: var(--tr-color-surface);
   .security-top-section {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 24px;
+    gap: var(--tr-space-5);
     align-self: stretch;
     .visibility-container {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 8px;
+      gap: var(--tr-space-2);
       align-self: stretch;
-      border-bottom: 1px solid #e6e8ec;
+      border-bottom: 1px solid var(--tr-color-border);
       padding-bottom: 30px;
       .visiblity-container-heading {
         @include commanStyle();
-        color: #353945;
+        color: var(--tr-color-heading);
         text-align: center;
       }
       .visibility-container-input-box {
         @include commanStyle();
         display: flex;
-        padding: 12px 16px;
+        padding: var(--tr-space-3) var(--tr-space-4);
         align-items: center;
         gap: 10px;
         align-self: stretch;
-        border-radius: 12px;
-        border: 1px solid var(--Neutral-3, #e6e8ec);
+        border-radius: var(--tr-radius-md);
+        border: 1px solid var(--Neutral-3, var(--tr-color-border));
         background: #fff;
         appearance: none;
       }
@@ -54,24 +55,24 @@
       .visibility-container-para {
         @include commanStyle();
         align-self: stretch;
-        color: #777e90;
+        color: var(--tr-color-muted);
       }
     }
     hr {
       height: 0px;
       align-self: stretch;
       stroke-width: 1px;
-      stroke: #e6e8ec;
+      stroke: var(--tr-color-border);
     }
     .switch-container {
       display: flex;
       width: 100%;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: var(--tr-space-2);
       .switch-text {
         @include commanStyle();
-        color: #353945;
+        color: var(--tr-color-heading);
         text-align: left;
       }
       .switch {
@@ -81,11 +82,11 @@
         align-items: center;
 
         .ant-switch {
-          background: #e6e8ec;
+          background: var(--tr-color-border);
         }
 
         .ant-switch.ant-switch-checked {
-          background: #2e58ea;
+          background: var(--tr-color-primary);
         }
       }
     }
@@ -93,23 +94,23 @@
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 8px;
+      gap: var(--tr-space-2);
       align-self: stretch;
-      border-bottom: 1px solid #e6e8ec;
+      border-bottom: 1px solid var(--tr-color-border);
       padding-bottom: 30px;
       .rating-title {
         @include commanStyle();
-        color: #353945;
+        color: var(--tr-color-heading);
         text-align: center;
       }
       .rating-desc {
-        color: #777e90;
+        color: var(--tr-color-muted);
         align-self: stretch;
       }
       .rating-bottom {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: var(--tr-space-2);
         align-self: stretch;
 
         @media only screen and (max-width: 767px) {
@@ -119,14 +120,14 @@
           @include commanStyle();
           display: flex;
           width: 74px;
-          padding: 8px 16px;
+          padding: var(--tr-space-2) var(--tr-space-4);
           justify-content: center;
           align-items: center;
           gap: 10px;
-          border-radius: 12px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border-radius: var(--tr-radius-md);
+          border: 1px solid var(--Neutral-3, var(--tr-color-border));
           background: var(--white, #fff);
-          color: var(--Neutral-8, #141416);
+          color: var(--Neutral-8, var(--tr-color-ink));
         }
         input::-webkit-outer-spin-button,
         input::-webkit-inner-spin-button {
@@ -138,15 +139,15 @@
         }
         .rating-limit {
           @include commanStyle();
-          color: #777e90;
+          color: var(--tr-color-muted);
         }
         .rating-msg {
           @include commanStyle();
-          color: #777e90;
+          color: var(--tr-color-muted);
         }
         .rating-seconds {
           @include commanStyle();
-          color: #777e90;
+          color: var(--tr-color-muted);
         }
       }
     }
@@ -154,24 +155,24 @@
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 8px;
+      gap: var(--tr-space-2);
       align-self: stretch;
       .limit-title {
         @include commanStyle();
-        color: #353945;
+        color: var(--tr-color-heading);
         text-align: left;
       }
       input {
         @include commanStyle();
         display: flex;
-        padding: 12px 16px;
+        padding: var(--tr-space-3) var(--tr-space-4);
         align-items: center;
         gap: 10px;
         align-self: stretch;
-        border-radius: 12px;
-        border: 1px solid #e6e8ec;
+        border-radius: var(--tr-radius-md);
+        border: 1px solid var(--tr-color-border);
         background: #fff;
-        color: #141416;
+        color: var(--tr-color-ink);
       }
       input:focus {
         outline: none;
@@ -181,19 +182,19 @@
   .btn {
     display: flex;
     width: 108px;
-    padding: 12px 16px;
+    padding: var(--tr-space-3) var(--tr-space-4);
     justify-content: center;
     align-items: center;
     gap: 10px;
-    border-radius: 12px;
-    background: #2e58ea;
+    border-radius: var(--tr-radius-md);
+    background: var(--tr-color-primary);
     border: none;
     p {
-      color: #fcfcfd;
+      color: #fff;
       text-align: center;
-      font-size: 16px;
+      font-size: var(--tr-text-base);
       font-style: normal;
-      font-weight: 600;
+      font-weight: var(--tr-font-semibold);
       line-height: 28px; /* 175% */
     }
   }
@@ -211,7 +212,7 @@
 
   @media only screen and (max-width: 767px) {
     width: auto;
-    padding: 24px;
+    padding: var(--tr-space-5);
     .left {
       width: 100%;
 

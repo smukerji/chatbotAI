@@ -5,7 +5,36 @@ import clientPromise from "../../../../../../../db";
 import { ObjectId } from "mongodb";
 import { encodeChat, encode, decode, isWithinTokenLimit } from "gpt-tokenizer";
 import moment from "moment";
+import { callAgent } from "@/agents";
 export const maxDuration = 300;
+
+// Off by default — existing Telegram behavior (raw chat-completion + prompt-stuffed
+// Pinecone context, no tool-calling at all) is unchanged unless explicitly enabled.
+const DEEPAGENTS_TELEGRAM_ENABLED = process.env.DEEPAGENTS_TELEGRAM_ENABLED === "true";
+
+/** Shapes a deepagents reply into the same {choices, usage} shape the raw
+ * chat-completions fetch returns, so every line downstream of the call site
+ * (both branches below) reads it identically either way. */
+async function getDeepAgentReplyShaped(opts: {
+  chatbotId: string;
+  userId: string;
+  threadId: string;
+  userQuery: string;
+  model?: string;
+  baseInstruction?: string;
+}) {
+  const agentResult = await callAgent({ ...opts, channel: "telegram" });
+  const completionTokens = encode(agentResult.text).length;
+  const promptTokens = encode(opts.userQuery).length;
+  return {
+    choices: [{ message: { content: agentResult.text } }],
+    usage: {
+      completion_tokens: completionTokens,
+      prompt_tokens: promptTokens,
+      total_tokens: completionTokens + promptTokens,
+    },
+  };
+}
 
 interface WhatsAppChatHistoryType {
   _id?: ObjectId;
@@ -207,37 +236,45 @@ export async function POST(request: NextRequest) {
       step = 9;
       //if user chat history is not available, create a new chat history
       if (!userChatHistory) {
-        const responseOpenAI: any = await fetch(
-          "https://api.openai.com/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
-            },
-            body: JSON.stringify({
+        const openaiBody = DEEPAGENTS_TELEGRAM_ENABLED
+          ? await getDeepAgentReplyShaped({
+              chatbotId,
+              userId,
+              threadId: String(chatId),
+              userQuery: req?.message?.text,
               model: userChatBotModel.model,
-              temperature: userChatBotModel.temperature,
-              top_p: 1,
-              messages: [
-                {
-                  role: "system",
-                  content: `${userChatBotModel?.instruction}
+              baseInstruction: userChatBotModel?.instruction ?? "",
+            })
+          : JSON.parse(
+              await (
+                await fetch("https://api.openai.com/v1/chat/completions", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
+                  },
+                  body: JSON.stringify({
+                    model: userChatBotModel.model,
+                    temperature: userChatBotModel.temperature,
+                    top_p: 1,
+                    messages: [
+                      {
+                        role: "system",
+                        content: `${userChatBotModel?.instruction}
 
                   context:
                ${similaritySearchResults}`,
-                },
-                // ...messages,
-                {
-                  role: "user",
-                  content: `query: ${req?.message?.text} `,
-                },
-              ],
-            }),
-          }
-        );
-
-        const openaiBody = JSON.parse(await responseOpenAI.text());
+                      },
+                      // ...messages,
+                      {
+                        role: "user",
+                        content: `query: ${req?.message?.text} `,
+                      },
+                    ],
+                  }),
+                })
+              ).text()
+            );
 
         const collections = db?.collection("user-details");
 
@@ -390,38 +427,46 @@ export async function POST(request: NextRequest) {
         }
         step = 15;
 
-        const responseOpenAI: any = await fetch(
-          "https://api.openai.com/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
-            },
-            body: JSON.stringify({
+        const openaiBody = DEEPAGENTS_TELEGRAM_ENABLED
+          ? await getDeepAgentReplyShaped({
+              chatbotId,
+              userId,
+              threadId: String(chatId),
+              userQuery: queryFromTelegramUser,
               model: userChatBotModel.model,
-              temperature: userChatBotModel.temperature,
-              top_p: 1,
-              messages: [
-                {
-                  role: "system",
-                  content: `${userChatBotModel?.instruction}
+              baseInstruction: userChatBotModel?.instruction ?? "",
+            })
+          : JSON.parse(
+              await (
+                await fetch("https://api.openai.com/v1/chat/completions", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
+                  },
+                  body: JSON.stringify({
+                    model: userChatBotModel.model,
+                    temperature: userChatBotModel.temperature,
+                    top_p: 1,
+                    messages: [
+                      {
+                        role: "system",
+                        content: `${userChatBotModel?.instruction}
 
                   context:
                ${similaritySearchResults}`,
-                },
-                ...conversationMessages,
-                {
-                  role: "user",
-                  content: `
+                      },
+                      ...conversationMessages,
+                      {
+                        role: "user",
+                        content: `
                 query: ${queryFromTelegramUser} `,
-                },
-              ],
-            }),
-          }
-        );
-
-        const openaiBody = JSON.parse(await responseOpenAI.text());
+                      },
+                    ],
+                  }),
+                })
+              ).text()
+            );
         //--------update message count if we have response from openai
         //update message count and check message limit
         step = 16;

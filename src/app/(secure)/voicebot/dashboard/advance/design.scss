@@ -1,8 +1,8 @@
-.advance-container {
+﻿.advance-container {
   .title {
-    color: #23262F;
+    color: var(--tr-color-ink);
     /* Subtitle/Large */
-    // font-family: "General Sans";
+    // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 20px;
     font-style: normal;
     font-weight: 500;
@@ -10,9 +10,9 @@
   }
 
   .description {
-    color: #777E90;
+    color: var(--tr-color-muted);
     /* Body/Small */
-    // font-family: "General Sans";
+    // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 14px;
     font-style: normal;
     font-weight: 500;
@@ -26,8 +26,8 @@
   .privacy-container {
     margin-top: 1rem;
     border-radius: 16px;
-    border: 1px solid var(--Neutral-3, #E6E8EC);
-    background: var(--Neutral-1, #FCFCFD);
+    border: 1px solid var(--tr-color-border);
+    background: var(--tr-color-surface);
     display: flex;
     padding: 24px;
     flex-direction: column;
@@ -52,9 +52,9 @@
           justify-content: space-between;
 
           .compliance-title {
-            color: #23262F;
+            color: var(--tr-color-ink);
             /* Body/Medium */
-            // font-family: "General Sans";
+            // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -63,9 +63,9 @@
         }
 
         .description {
-          color: #777E90;
+          color: var(--tr-color-muted);
           /* Body/Small */
-          // font-family: "General Sans";
+          // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
           font-size: 14px;
           font-style: normal;
           font-weight: 500;
@@ -82,8 +82,8 @@
   .pipe-container {
     margin-top: 1rem;
     border-radius: 16px;
-    border: 1px solid #E6E8EC;
-    background: #FCFCFD;
+    border: 1px solid var(--tr-color-border);
+    background: var(--tr-color-surface);
     display: flex;
     padding: 24px;
     flex-direction: column;
@@ -109,9 +109,9 @@
 
         .second-container {
           .compliance-title {
-            color: #23262F;
+            color: var(--tr-color-ink);
             /* Body/Medium */
-            // font-family: "General Sans";
+            // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -134,9 +134,9 @@
             justify-content: space-between;
 
             .point-notation-value {
-              color: #777E90;
+              color: var(--tr-color-muted);
               /* Body/Medium */
-              // font-family: "General Sans";
+              // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -151,9 +151,9 @@
           // text-align: right;
 
           .selectedValue {
-            color: #23262F;
+            color: var(--tr-color-ink);
             /* Subtitle/Large */
-            // font-family: "General Sans";
+            // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             font-size: 20px;
             font-style: normal;
             font-weight: 500;
@@ -171,8 +171,8 @@
 
   .messaging-contaner {
     border-radius: 16px;
-    border: 1px solid #E6E8EC;
-    background: #FCFCFD;
+    border: 1px solid var(--tr-color-border);
+    background: var(--tr-color-surface);
     display: flex;
     padding: 24px;
     flex-direction: column;
@@ -180,9 +180,9 @@
 
     .messeging-container-content {
       .title {
-        color: #353945;
+        color: var(--tr-color-ink);
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -190,9 +190,9 @@
       }
 
       .description {
-        color: var(--Neutral-5, #777E90);
+        color: var(--Neutral-5, var(--tr-color-muted));
         /* Body/Small */
-        // font-family: "General Sans";
+        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -202,9 +202,9 @@
         width: 50vw;
 
         .read-more {
-          color: #777E90;
+          color: var(--tr-color-muted);
           /* Body/Small */
-          // font-family: "General Sans";
+          // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
           font-size: 14px;
           font-style: normal;
           font-weight: 500;
@@ -227,7 +227,7 @@
               }
       
               input {
-                color: #23262F;
+                color: var(--tr-color-ink);
       
                 font-size: 14px;
                 font-style: normal;
@@ -237,7 +237,7 @@
               }
       
               .ant-select-selection-placeholder {
-                // color: #23262F;
+                // color: var(--tr-color-ink);
       
                 font-size: 14px;
                 font-style: normal;
@@ -246,7 +246,7 @@
               }
       
               .ant-select-selection-search-input {
-                color: #23262F;
+                color: var(--tr-color-ink);
       
                 font-size: 14px;
                 font-style: normal;
@@ -255,7 +255,7 @@
               }
       
               .ant-select-selection-item {
-                color: #23262F;
+                color: var(--tr-color-ink);
       
                 font-size: 14px;
                 font-style: normal;
@@ -267,15 +267,20 @@
       .input-field {
         font-size: 16px;
         font-style: normal;
-        // font-family: "General Sans";
+        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-weight: 500;
         line-height: 24px;
         border-radius: 12px;
-        border: 1px solid #E6E8EC;
-        background: #FFF;
+        border: 1px solid var(--tr-color-border);
+        background: var(--tr-color-surface-alt);
         padding: 8px 16px;
         align-items: center;
         width: 50vw;
+        color: var(--tr-color-ink);
+
+        &::placeholder {
+          color: var(--tr-color-muted-soft);
+        }
       }
 
       .splitter {
@@ -308,9 +313,9 @@
 
           .second-container {
             .compliance-title {
-              color: #23262F;
+              color: var(--tr-color-ink);
               /* Body/Medium */
-              // font-family: "General Sans";
+              // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -333,9 +338,9 @@
               justify-content: space-between;
 
               .point-notation-value {
-                color: #777E90;
+                color: var(--tr-color-muted);
                 /* Body/Medium */
-                // font-family: "General Sans";
+                // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
                 font-size: 16px;
                 font-style: normal;
                 font-weight: 500;
@@ -350,9 +355,9 @@
             // text-align: right;
 
             .selectedValue {
-              color: #23262F;
+              color: var(--tr-color-ink);
               /* Subtitle/Large */
-              // font-family: "General Sans";
+              // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
               font-size: 20px;
               font-style: normal;
               font-weight: 500;

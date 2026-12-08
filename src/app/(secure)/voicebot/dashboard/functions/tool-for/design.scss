@@ -1,7 +1,7 @@
-.tool-for-container{
+﻿.tool-for-container{
     border-radius: 16px;
-      border: 1px solid #E6E8EC;
-      background: #FCFCFD;
+      border: 1px solid var(--tr-color-border);
+      background: var(--tr-color-surface);
       display: flex;
       padding: 24px;
       flex-direction: column;
@@ -13,7 +13,7 @@
         width: 100%;
     
         .lable-text {
-          color: #353945;
+          color: var(--tr-color-ink);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -23,10 +23,20 @@
         .max-token-input {
           margin-top: 0.5rem;
           border-radius: 12px;
-          border: 1px solid #E6E8EC;
-          background: #FFF;
+          border: 1px solid var(--tr-color-border);
+          background: var(--tr-color-surface-alt);
           display: flex;
           padding: 12px 16px;
+          color: var(--tr-color-ink);
+
+          input {
+            color: var(--tr-color-ink);
+            background: transparent;
+
+            &::placeholder {
+              color: var(--tr-color-muted-soft);
+            }
+          }
         }
       }
 }

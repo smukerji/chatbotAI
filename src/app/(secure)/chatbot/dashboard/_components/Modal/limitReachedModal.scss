@@ -1,34 +1,37 @@
 @mixin general() {
-    color: #141416;
+    color: var(--tr-color-ink);
 
     /* Subtitle/Large */
-    font-size: 20px;
+    font-size: var(--tr-text-xl);
     font-style: normal;
-    font-weight: 500;
+    font-weight: var(--tr-font-medium);
     line-height: 28px; /* 140% */
 }
 
 .limit-reached-container {
-    position: absolute;
+    position: fixed;
     transition: all 5s ease-in;
-    right: 0;
-    top: 70px;
+    right: 32px;
+    top: 90px;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
     z-index: 999;
     display: flex;
     width: 434px;
     padding: 20px;
     flex-direction: column;
     align-items: flex-start;
-    gap: 32px;
+    gap: var(--tr-space-6);
     //style
-    border-radius: 16px;
-    background: #fff;
-    box-shadow: 0px 4px 21.4px 0px rgba(0, 0, 0, 0.25);
+    border-radius: var(--tr-radius-lg);
+    background: var(--tr-color-surface);
+    border: 1px solid var(--tr-color-border-strong);
+    box-shadow: 0px 12px 32px 0px rgba(0, 0, 0, 0.5);
     .title-section {
         display: flex;
         flex-direction: column;
         align-items: flex-end;
-        gap: 16px;
+        gap: var(--tr-space-4);
         align-self: stretch;
         .title-icon {
             width: 100%;
@@ -51,31 +54,31 @@
         }
         .upgrade-desc {
             align-self: stretch;
-            color: #777e90;
+            color: var(--tr-color-muted);
 
             /* Body/Medium */
-            font-size: 16px;
+            font-size: var(--tr-text-base);
             font-style: normal;
-            font-weight: 500;
+            font-weight: var(--tr-font-medium);
             line-height: 24px; /* 150% */
         }
     }
     button {
         display: flex;
-        padding: 12px 16px;
+        padding: var(--tr-space-3) var(--tr-space-4);
         justify-content: center;
         align-items: center;
         gap: 10px;
         align-self: stretch;
-        border-radius: 12px;
-        background: #2e58ea;
+        border-radius: var(--tr-radius-md);
+        background: var(--tr-color-primary);
         border: none;
         p {
-            color: #fcfcfd;
+            color: #fff;
             text-align: center;
-            font-size: 16px;
+            font-size: var(--tr-text-base);
             font-style: normal;
-            font-weight: 600;
+            font-weight: var(--tr-font-semibold);
             line-height: 28px; /* 175% */
         }
         &:hover {

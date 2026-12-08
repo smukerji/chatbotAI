@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+**/node_modules
 /.pnp
 .pnp.js
 
@@ -40,3 +40,35 @@ next-env.d.ts
 /public/qa-images/*.jpg
 /public/qa-images/*.jpeg
 .prettierrc
+
+whatsapp-server.env.local
+
+# CPU profiles
+*.cpuprofile
+
+# VS Code workspace file
+*.code-workspace
+.env*
+
+# eval tooling - local only
+evals-deepeval/.venv/
+evals-deepeval/goldens/
+evals-deepeval/results/
+evals-crawler/results/
+evals/.auth/
+evals/artifacts/
+.deepeval/
+.deepeval-cache.json
+**/__pycache__/
+*.pyc
+
+# DeepEval component-evaluation working files.
+# Scripts live on the eval branch; their outputs are never committed.
+# embed-cache.json alone reaches 227MB and git keeps every blob forever, so
+# committing it once would bloat every clone permanently. All of it regenerates.
+evals-deepeval/.venv/
+evals-deepeval/embed-cache*.json
+evals-deepeval/chunks.json
+evals-deepeval/testcases.json
+evals-deepeval/contexts.json
+evals-deepeval/*.log

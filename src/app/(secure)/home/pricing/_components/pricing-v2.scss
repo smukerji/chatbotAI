@@ -1,0 +1,552 @@
+// Pricing V2 — matches design board PricingV2 (Quick create V2 visual language)
+
+@keyframes pv2Border {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+@keyframes pv2Shine {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.pv2-root {
+  --pv2-grad: linear-gradient(90deg, #5c8dff, #a78bfa 50%, #ff8a3d);
+  position: relative;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 56px 32px 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+  font-family: "Inter", system-ui, sans-serif;
+  color: var(--tr-color-ink, #e3e5f0);
+  background: var(--tr-color-bg, #0b0e1a);
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  h1, h3, h4, p { margin: 0; }
+
+  button { font: inherit; }
+
+  button:focus-visible {
+    outline: 2px solid #8fb0ff;
+    outline-offset: 3px;
+  }
+}
+
+.pv2-root--embedded {
+  padding: 28px 0 24px;
+  background: transparent;
+}
+
+.pv2-glow {
+  position: absolute;
+  left: 50%;
+  top: -220px;
+  width: 900px;
+  max-width: 140%;
+  height: 520px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse, rgba(124, 92, 255, 0.32), transparent 65%);
+  pointer-events: none;
+}
+
+.pv2-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.pv2-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12.5px;
+  color: #d4d8ee;
+}
+
+.pv2-title {
+  font-family: "Manrope", "Inter", sans-serif;
+  font-size: 46px;
+  line-height: 1.1;
+  font-weight: 800;
+  color: var(--tr-color-heading, #f1f2f9);
+  letter-spacing: -0.02em;
+}
+
+.pv2-grad {
+  background: var(--pv2-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.pv2-sub {
+  font-size: 15px;
+  color: var(--tr-color-muted, #9fa5c9);
+  max-width: 520px;
+}
+
+// Monthly / Yearly toggle
+.pv2-toggle {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 5px;
+
+  button {
+    border: none;
+    border-radius: 999px;
+    padding: 9px 20px;
+    font-size: 14px;
+    color: #c7cbe0;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+
+    &:hover:not(.is-on) {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    &.is-on {
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #2e58ea, #7c5cff);
+      box-shadow: 0 8px 26px rgba(76, 92, 255, 0.45);
+    }
+  }
+}
+
+.pv2-toggle-save {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffb47d;
+  color: #2a1405;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+// Plans
+.pv2-plans {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+  padding-top: 14px;
+}
+
+.pv2-card {
+  position: relative;
+  height: 100%;
+  border-radius: 24px;
+  padding: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transition: transform 0.2s, border-color 0.2s;
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  &.is-current:not(.is-popular) {
+    border-color: rgba(52, 211, 153, 0.55);
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25), 0 20px 50px rgba(16, 185, 129, 0.15);
+  }
+
+  &.is-popular {
+    border: none;
+    background: linear-gradient(180deg, #191e44, #11152e);
+  }
+}
+
+.pv2-popular-ring {
+  border-radius: 26px;
+  padding: 2px;
+  background: linear-gradient(90deg, #5c8dff, #a78bfa, #ff8a3d, #5c8dff);
+  background-size: 300% 100%;
+  animation: pv2Border 6s linear infinite;
+  box-shadow: 0 30px 80px rgba(124, 92, 255, 0.45);
+  transform: translateY(-14px);
+}
+
+.pv2-badge {
+  position: absolute;
+  top: -1px;
+  right: 22px;
+  transform: translateY(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff8a3d, #ec4899);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(255, 138, 61, 0.45);
+  white-space: nowrap;
+
+  &--current {
+    background: linear-gradient(135deg, #10b981, #34d399);
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4);
+  }
+}
+
+.pv2-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pv2-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pv2-tone-green .pv2-icon { background: linear-gradient(135deg, #10b981, #34d399); }
+.pv2-tone-blue .pv2-icon {
+  background: linear-gradient(135deg, #2e58ea, #7c5cff);
+  box-shadow: 0 8px 24px rgba(76, 92, 255, 0.5);
+}
+.pv2-tone-orange .pv2-icon { background: linear-gradient(135deg, #ff8a3d, #ec4899); }
+
+.pv2-card-name {
+  font-family: "Manrope", "Inter", sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--tr-color-heading, #f1f2f9);
+}
+
+.pv2-card-tag {
+  font-size: 12.5px;
+  color: var(--tr-color-muted, #9fa5c9);
+}
+.is-popular .pv2-card-tag,
+.is-current .pv2-card-tag { color: #c9d7ff; }
+
+.pv2-price {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: "Manrope", "Inter", sans-serif;
+}
+.pv2-price-num {
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--tr-color-heading, #f1f2f9);
+  line-height: 1;
+}
+.pv2-price-per {
+  font-size: 15px;
+  font-weight: 600;
+  color: #b4badb;
+}
+.pv2-price-na {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--tr-color-muted, #9fa5c9);
+}
+.pv2-price-note {
+  margin-top: -10px !important;
+  font-size: 12.5px;
+  color: #b4badb;
+}
+.pv2-save {
+  color: #ffb47d;
+  font-weight: 600;
+}
+
+.pv2-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  color: #d4d8ee;
+
+  li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    line-height: 1.4;
+  }
+}
+.is-popular .pv2-features { color: var(--tr-color-ink, #e3e5f0); }
+
+.pv2-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pv2-tone-green .pv2-check { background: linear-gradient(135deg, #10b981, #34d399); }
+.pv2-tone-blue .pv2-check { background: linear-gradient(135deg, #2e58ea, #7c5cff); }
+.pv2-tone-orange .pv2-check { background: linear-gradient(135deg, #ff8a3d, #ec4899); }
+
+.pv2-cta {
+  margin-top: auto;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--tr-color-heading, #f1f2f9);
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+    transform: translateY(-1px);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.75;
+  }
+
+  &--shine {
+    border: none;
+    color: #fff;
+    background: linear-gradient(90deg, #2e58ea, #7c5cff, #2e58ea);
+    background-size: 200% 100%;
+    animation: pv2Shine 4s linear infinite;
+    box-shadow: 0 14px 40px rgba(76, 92, 255, 0.45);
+
+    &:hover:not(:disabled) {
+      background: linear-gradient(90deg, #2e58ea, #7c5cff, #2e58ea);
+      background-size: 200% 100%;
+      box-shadow: 0 18px 46px rgba(76, 92, 255, 0.6);
+    }
+  }
+}
+.is-current .pv2-cta:disabled {
+  opacity: 1;
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.1);
+}
+
+// Add-ons
+.pv2-addons {
+  position: relative;
+  width: 100%;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 8px;
+}
+
+.pv2-section-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border: none;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--tr-color-heading, #f1f2f9);
+  cursor: pointer;
+  text-align: left;
+
+  &:hover { background: rgba(255, 255, 255, 0.04); }
+
+  > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+.pv2-section-title {
+  font-family: "Manrope", "Inter", sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+}
+.pv2-section-sub {
+  font-size: 13px;
+  color: var(--tr-color-muted, #9fa5c9);
+}
+.pv2-chev {
+  flex: none;
+  color: #b4badb;
+  transition: transform 0.2s;
+  &.is-open { transform: rotate(180deg); }
+}
+
+.pv2-addons-body {
+  padding: 4px 18px 18px;
+}
+
+.pv2-group-title {
+  margin: 14px 0 10px !important;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tr-color-muted-soft, #8a90b2);
+}
+
+.pv2-addon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.pv2-addon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  transition: border-color 0.2s;
+
+  &:hover { border-color: rgba(255, 255, 255, 0.16); }
+
+  &.is-soon {
+    opacity: 0.6;
+  }
+}
+
+.pv2-addon-logo,
+.pv2-addon-icon {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pv2-addon-logo {
+  background: rgba(255, 255, 255, 0.92);
+  img { object-fit: contain; }
+}
+
+.pv2-g-blue { background: linear-gradient(135deg, #2e58ea, #5c8dff); }
+.pv2-g-violet { background: linear-gradient(135deg, #7c5cff, #a78bfa); }
+.pv2-g-green { background: linear-gradient(135deg, #10b981, #34d399); }
+.pv2-g-pink { background: linear-gradient(135deg, #ec4899, #f472b6); }
+.pv2-g-orange { background: linear-gradient(135deg, #ff8a3d, #fcd34d); }
+.pv2-g-brand { background: linear-gradient(135deg, #2e58ea, #7c5cff 55%, #ff8a3d); }
+.pv2-g-muted { background: linear-gradient(135deg, #3b4163, #565d86); }
+
+.pv2-addon-body {
+  flex: 1;
+  min-width: 0;
+}
+.pv2-addon-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tr-color-heading, #f1f2f9);
+}
+.pv2-addon-price {
+  font-size: 12.5px;
+  color: var(--tr-color-muted, #9fa5c9);
+  strong {
+    color: var(--tr-color-ink, #e3e5f0);
+    font-weight: 700;
+  }
+}
+
+.pv2-addon-btn {
+  flex: none;
+  border: 1px solid rgba(124, 92, 255, 0.5);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #dcd4ff;
+  background: rgba(124, 92, 255, 0.12);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+
+  &:hover:not(:disabled) {
+    color: #fff;
+    background: linear-gradient(135deg, #2e58ea, #7c5cff);
+    border-color: transparent;
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  &.is-owned:disabled {
+    opacity: 1;
+    cursor: default;
+    color: #6ee7b7;
+    border-color: rgba(52, 211, 153, 0.45);
+    background: rgba(52, 211, 153, 0.1);
+  }
+}
+
+// Responsive
+@media (max-width: 960px) {
+  .pv2-plans {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 460px;
+    gap: 28px;
+  }
+  .pv2-popular-ring { transform: none; }
+}
+
+@media (max-width: 600px) {
+  .pv2-root { padding: 36px 16px 48px; gap: 22px; }
+  .pv2-root--embedded { padding: 16px 0; }
+  .pv2-title { font-size: 32px; }
+  .pv2-card { padding: 22px 18px; }
+  .pv2-price-num { font-size: 34px; }
+  .pv2-addons-body { padding: 4px 8px 12px; }
+  .pv2-section-toggle { padding: 14px 10px; }
+  .pv2-addon-grid { grid-template-columns: minmax(0, 1fr); }
+  .pv2-addon { padding: 12px; gap: 10px; }
+  .pv2-addon-btn { padding: 8px 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pv2-popular-ring,
+  .pv2-cta--shine {
+    animation: none !important;
+  }
+  .pv2-card,
+  .pv2-cta,
+  .pv2-chev {
+    transition: none !important;
+  }
+}

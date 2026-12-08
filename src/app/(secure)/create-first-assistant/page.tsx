@@ -36,6 +36,8 @@ import { useSession } from 'next-auth/react';
 import CreateAssitstantContainerItems from './_components/CreateAssitstantContainerItems/CreateAssitstantContainerItems';
 import { UserDetailsContext } from '@/app/_helpers/client/Context/UserDetailsContext';
 import { assertMessageExist } from "./assertionFunction/notification";
+import TrLoader from '@/app/_components/TrLoader';
+import QuickCreate from './_components/QuickCreate/QuickCreate';
 
 export default function FirstAssistant() {
 	const [cookies, setCookie] = useCookies(['userId']);
@@ -95,7 +97,8 @@ export default function FirstAssistant() {
 	const [inputValidationMessage, setinputValidationMessage] =
 		useState<string>('');
 
-	const [isInputVisible, setIsInputVisible] = useState<boolean>(false);
+	// Name field is editable from the start; the pencil button only focuses it.
+	const [isInputVisible, setIsInputVisible] = useState<boolean>(true);
 
 	const handleInputBlur = () => {
 		setIsInputVisible(false);
@@ -103,6 +106,40 @@ export default function FirstAssistant() {
 
 	/// modal state handler
 	const [isModalVisible, setIsModalVisible] = useState<boolean>(false);
+
+	/// `cookies?.userId` (react-cookie) reads document.cookie, which exists on the
+	/// client's very first render but not during SSR — branching on it directly
+	/// causes a hydration mismatch. Gate it behind a mount flag so the first client
+	/// render matches the server (both skip it) and the cookie only takes effect
+	/// on the next, purely-client update.
+	const [hasMounted, setHasMounted] = useState(false);
+	useEffect(() => {
+		setHasMounted(true);
+	}, []);
+
+	/// Chatbots are created on the one-screen QuickCreate form. The older
+	/// step-by-step wizard below is kept only for voicebots: it opens when the
+	/// user picks "voice agent", or arrives with ?flow=voice / after a voicebot purchase.
+	const [showLegacyWizard, setShowLegacyWizard] = useState(false);
+	useEffect(() => {
+		const flowParam = params.get('flow');
+		const voicePurchaseParam = params.get('voicebotPurchase');
+		if (
+			flowParam === 'voice' ||
+			(voicePurchaseParam && voicePurchaseParam !== 'null' && voicePurchaseParam !== 'false') ||
+			createAssistantFlowContextDetails?.creationFlow === SelectedAssistantType.VOICE
+		) {
+			setShowLegacyWizard(true);
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
+
+	const openVoiceWizard = () => {
+		/// start the wizard clean so a half-finished chat flow can't auto-advance it
+		createAssistantFlowContext?.handleChange('creationFlow')(SelectedAssistantType.NULL);
+		createAssistantFlowContext?.handleChange('currentAssistantFlowStep')(AssistantFlowStep.CHOOSE_BOT_TYPE);
+		setShowLegacyWizard(true);
+	};
 
 	const assistantNameChangeHandler = (
 		e: React.ChangeEvent<HTMLInputElement>
@@ -294,7 +331,65 @@ export default function FirstAssistant() {
 		// }
 	};
 
-	
+	/// one-page mode: auto-advance each section the instant its own existing
+	/// validation passes, by invoking the exact same continuesChangeHandler
+	/// branch a "Continue" click used to trigger. No business logic duplicated.
+	useEffect(() => {
+		if (
+			createAssistantFlowContextDetails?.currentAssistantFlowStep ===
+				AssistantFlowStep.CHOOSE_BOT_TYPE &&
+			createAssistantFlowContextDetails?.assistantName?.trim().length > 0 &&
+			createAssistantFlowContextDetails?.creationFlow !== SelectedAssistantType.NULL
+		) {
+			continuesChangeHandler();
+		}
+	}, [
+		createAssistantFlowContextDetails?.currentAssistantFlowStep,
+		createAssistantFlowContextDetails?.assistantName,
+		createAssistantFlowContextDetails?.creationFlow,
+	]);
+
+	useEffect(() => {
+		if (createAssistantFlowContextDetails?.currentAssistantFlowStep !== AssistantFlowStep.CHOOSE_PLAN) return;
+		const chatReady =
+			createAssistantFlowContextDetails?.creationFlow === SelectedAssistantType.CHAT && plan?.price;
+		const voiceReady =
+			createAssistantFlowContextDetails?.creationFlow === SelectedAssistantType.VOICE && voicePlan > 0;
+		if (chatReady || voiceReady) {
+			continuesChangeHandler();
+		}
+	}, [
+		createAssistantFlowContextDetails?.currentAssistantFlowStep,
+		createAssistantFlowContextDetails?.creationFlow,
+		plan,
+		voicePlan,
+	]);
+
+	useEffect(() => {
+		if (
+			createAssistantFlowContextDetails?.currentAssistantFlowStep ===
+				AssistantFlowStep.CHOOSE_ASSISTANT_TYPE &&
+			createAssistantFlowContextDetails?.assistantType?.abbreviation
+		) {
+			continuesChangeHandler();
+		}
+	}, [
+		createAssistantFlowContextDetails?.currentAssistantFlowStep,
+		createAssistantFlowContextDetails?.assistantType,
+	]);
+
+	useEffect(() => {
+		if (
+			createAssistantFlowContextDetails?.currentAssistantFlowStep ===
+				AssistantFlowStep.CHOOSE_INDUSTRY_EXPERT &&
+			createAssistantFlowContextDetails?.industryExpertType?.abbreviation
+		) {
+			continuesChangeHandler();
+		}
+	}, [
+		createAssistantFlowContextDetails?.currentAssistantFlowStep,
+		createAssistantFlowContextDetails?.industryExpertType,
+	]);
 
 	const checkPlan = async () => {
 		try {
@@ -323,6 +418,9 @@ export default function FirstAssistant() {
 			setPlan(planDetails);
 		} catch (error) {
 			console.log('error', error);
+			/// a failed check means "no active plan found" — never leave the
+			/// create form stuck on its "Checking your plan…" loader
+			setPlan((prev: any) => prev ?? {});
 		}
 	};
 
@@ -685,7 +783,11 @@ export default function FirstAssistant() {
 		}
 	};
 
-	if (status === 'authenticated' || cookies?.userId) {
+	if ((status === 'authenticated' || (hasMounted && cookies?.userId)) && !showLegacyWizard) {
+		return <QuickCreate plan={plan} onChooseVoice={openVoiceWizard} />;
+	}
+
+	if (status === 'authenticated' || (hasMounted && cookies?.userId)) {
 		return (
 			<div className='create-assistant-container'>
 				{window.innerWidth >= 768 && (
@@ -986,45 +1088,9 @@ export default function FirstAssistant() {
 								]}
 							/>
 
-							<div className={'navigation-button'}>
-								{/* {voiceBotContextData.currentAssistantPage !== 0 && ( */}
-								<Button
-									className='previous-button'
-									onClick={
-										previousChangeHandler
-									}
-									style={{
-										visibility:
-											createAssistantFlowContextDetails?.currentAssistantFlowStep ===
-												AssistantFlowStep.CHOOSE_BOT_TYPE
-												? 'hidden'
-												: 'visible',
-									}}
-								>
-									<Image
-										className='arrow-left'
-										alt='left arrow'
-										src={leftArrow}
-										width={100}
-										height={100}
-									/>
-									<span className='previous-button-text'>
-										Previous
-									</span>
-								</Button>
-								{/* // )} */}
-								{createAssistantFlowContextDetails?.currentAssistantFlowStep !==
-									AssistantFlowStep.ADD_DATA_SOURCES && (
-										<button
-											className='continue-button'
-											onClick={
-												continuesChangeHandler
-											}
-										>
-											Continue
-										</button>
-									)}
-							</div>
+							{/* navigation is automatic in one-page mode: each section auto-advances
+								once its own existing validation passes (see useEffect auto-advance
+								hooks above); no manual Previous/Continue controls needed */}
 						</div>
 						{/*------------------------------------------stepper-end----------------------------------------------*/}
 						<CreateAssitstantContainerItems
@@ -1050,6 +1116,8 @@ export default function FirstAssistant() {
 							selectedAssistantChangeHandler={
 								selectedAssistantChangeHandler
 							}
+							plan={plan}
+							voicePlan={voicePlan}
 						/>
 					</>
 				)}
@@ -1187,6 +1255,8 @@ export default function FirstAssistant() {
 							selectedAssistantChangeHandler={
 								selectedAssistantChangeHandler
 							}
+							plan={plan}
+							voicePlan={voicePlan}
 						/>
 
 						<div className="mobile-stepper-navigation">
@@ -1374,39 +1444,7 @@ export default function FirstAssistant() {
 								]}
 							/>
 
-							<div className={'navigation-button'}>
-								{/* {voiceBotContextData.currentAssistantPage !== 0 && ( */}
-								<Button
-									className='previous-button'
-									onClick={
-										previousChangeHandler
-									}
-									style={{
-										visibility:
-											createAssistantFlowContextDetails?.currentAssistantFlowStep ===
-												AssistantFlowStep.CHOOSE_BOT_TYPE
-												? 'hidden'
-												: 'visible',
-									}}
-								>
-									<Image
-										className='arrow-left'
-										alt='left arrow'
-										src={leftArrow}
-										width={100}
-										height={100}
-									/>
-								</Button>
-								{/* // )} */}
-								<button
-									className='continue-button'
-									onClick={
-										continuesChangeHandler
-									}
-								>
-									Continue
-								</button>
-							</div>
+							{/* navigation is automatic in one-page mode; see desktop branch comment above */}
 						</div>
 					</div>
 				)}
@@ -1414,4 +1452,6 @@ export default function FirstAssistant() {
 			</div>
 		);
 	}
+	// session still resolving: show a visible loader instead of a blank page
+	return <TrLoader label="Loading…" fullHeight />;
 }

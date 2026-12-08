@@ -1,0 +1,1059 @@
+/* Shared design tokens for the agentic dashboard view. Re-derived twice now
+   (user-requested redesign passes) to anchor on the product's own real
+   brand colors instead of an invented palette — see the research note atop
+   design-tokens.css. Third pass (user picked "Premium Dark Glass" from 3
+   mockups, then asked for less neon + more tonal variety + a real Leads
+   card instead of a flat mismatched box): the whole agentic view goes dark,
+   not just the rail — --a-paper/--a-sand are now two distinct dark layers
+   (Linear's "subtle elevation via a different surface tone per layer"),
+   --a-ink/--a-ink-soft flip to light-on-dark text, and --a-live brightens
+   so the "live" status dot still reads on a dark card. --a-accent stays the
+   brand's own existing warm orange — unchanged, confirmed NOT the problem
+   across every round of this feedback. */
+.agentic-root {
+  --a-ink: #f1f2f9;
+  --a-ink-soft: #9ba1c9;
+  --a-paper: #11162c;
+  --a-sand: #0c1022;
+  --a-line: #232a46;
+  --a-rail: linear-gradient(180deg, #1b2142 0%, #12152a 100%);
+  --a-rail-edge: #161b33; /* flat equivalent of --a-rail, for borders/rings where a gradient can't be used */
+  --a-rail-dot: #171b2c;
+  --a-rail-dot-hover: #202646;
+  --a-accent: #fe632f;
+  --a-accent-soft: rgba(254, 99, 47, 0.14);
+  --a-live: #34d399;
+  --a-live-soft: rgba(52, 211, 153, 0.14);
+  --a-font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --a-font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* NOTE: this file used to re-define --tr-color-* here, scoped to
+   .agentic-root .a-panel, to force the (then-light-by-default) legacy
+   components dark. That's redundant now that design-tokens.css's :root
+   default IS this same dark palette globally — removed to avoid confusing
+   double-overrides. The legacy tab view and the agentic view's reused
+   panels now both just inherit the global dark --tr-color-* values. */
+
+/* ---- agent trace chip ---- */
+.a-trace {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--a-ink-soft);
+  border: 1px solid var(--a-line);
+  border-radius: var(--tr-radius-pill);
+  padding: 3px 10px 3px var(--tr-space-1);
+  cursor: pointer;
+  align-self: flex-start;
+  background: var(--a-paper);
+  font-family: var(--a-font-body);
+}
+.a-trace .a-hop {
+  background: var(--a-sand);
+  border-radius: var(--tr-radius-pill);
+  padding: 2px var(--tr-space-2);
+  font-weight: var(--tr-font-semibold);
+  color: var(--a-ink);
+  display: flex;
+  align-items: center;
+  gap: var(--tr-space-1);
+}
+.a-trace .a-hop svg { width: 11px; height: 11px; }
+.a-trace .a-arrow { color: var(--a-line); font-size: 10px; }
+.a-trace-detail {
+  margin-top: 6px;
+  font-size: var(--tr-text-xs);
+  color: var(--a-ink-soft);
+  background: var(--a-sand);
+  border: 1px solid var(--a-line);
+  border-radius: var(--tr-radius-md);
+  padding: 10px var(--tr-space-3);
+  line-height: 1.5;
+}
+.a-trace-detail .a-step { display: flex; gap: var(--tr-space-2); padding: 3px 0; }
+.a-trace-detail .a-step b { color: var(--a-ink); font-weight: var(--tr-font-semibold); }
+
+/* chip extras (button reset + meta pills) */
+button.a-trace { font: inherit; font-size: 11.5px; }
+button.a-trace:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }
+.a-trace .a-trace-meta { display: inline-flex; align-items: center; gap: 3px; color: var(--a-ink-soft); }
+.a-trace .a-trace-meta svg { width: 11px; height: 11px; }
+.a-trace .a-chev { width: 12px; height: 12px; transition: transform 0.15s ease; }
+.a-trace .a-chev.is-open { transform: rotate(180deg); }
+
+/* ---- step-by-step timeline of what the agent did ---- */
+.a-timeline {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 12px 14px 12px 12px;
+  background: linear-gradient(180deg, rgba(254, 99, 47, 0.06), rgba(17, 22, 44, 0.9));
+  border: 1px solid var(--a-line);
+  border-radius: var(--tr-radius-md);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--a-ink-soft);
+  font-family: var(--a-font-body);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.a-tl-item { position: relative; display: flex; gap: 10px; padding: 5px 0 5px 0; }
+.a-tl-item + .a-tl-item::before {
+  content: ""; position: absolute; left: 6px; top: -6px; height: 12px; width: 1px; background: var(--a-line);
+}
+.a-tl-item b { color: var(--a-ink); font-weight: var(--tr-font-semibold); }
+.a-tl-item i { color: var(--a-ink); font-style: normal; opacity: 0.85; }
+.a-tl-dot { flex: 0 0 auto; width: 9px; height: 9px; margin: 5px 2px 0; border-radius: 50%; background: #7c83ff; box-shadow: 0 0 0 3px rgba(124, 131, 255, 0.18); }
+.a-tl-dot.is-main { background: var(--a-accent); box-shadow: 0 0 0 3px var(--a-accent-soft); }
+.a-tl-status { flex: 0 0 auto; width: 14px; height: 14px; margin-top: 2px; }
+.a-tl-status.is-ok { color: var(--a-live); }
+.a-tl-status.is-bad { color: #f87171; }
+.a-tl-status.is-paused { color: #fbbf24; }
+.a-tl-code { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--a-sand); border: 1px solid var(--a-line); color: #a5b4fc; font-size: 10.5px; }
+.a-tl-time { margin-left: 8px; color: var(--a-ink-soft); font-variant-numeric: tabular-nums; opacity: 0.8; }
+.a-tl-by { margin-left: 8px; font-size: 0.85em; color: var(--a-ink-soft); padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; opacity: 0.75; }
+.a-tl-note { font-size: 11px; color: var(--a-ink-soft); opacity: 0.9; }
+
+/* ---- inline approval card ---- */
+.a-approval-card {
+  width: 100%;
+  max-width: 460px;
+  border: 1px solid color-mix(in srgb, var(--a-accent) 40%, var(--a-line));
+  background: var(--a-accent-soft);
+  border-radius: var(--tr-radius-md);
+  padding: 14px var(--tr-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: var(--a-font-body);
+  margin: var(--tr-space-1) 0;
+}
+.a-approval-card .a-head {
+  display: flex;
+  align-items: center;
+  gap: var(--tr-space-2);
+  font-size: 12.5px;
+  font-weight: var(--tr-font-semibold);
+  color: var(--a-accent);
+}
+.a-approval-card .a-head svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.a-approval-card .a-ask { font-size: var(--tr-text-sm); line-height: 1.5; color: var(--a-ink); }
+.a-approval-card .a-ask b { font-weight: var(--tr-font-semibold); }
+.a-approval-card .a-row { display: flex; gap: var(--tr-space-2); }
+.a-approval-card button {
+  flex: 1;
+  border: none;
+  border-radius: var(--tr-radius-md);
+  padding: 9px 0;
+  font-size: var(--tr-text-sm);
+  font-weight: var(--tr-font-semibold);
+  cursor: pointer;
+  font-family: var(--a-font-body);
+}
+.a-approval-card .a-approve { background: var(--a-ink); color: var(--a-paper); }
+.a-approval-card .a-reject { background: transparent; color: var(--a-ink-soft); border: 1px solid var(--a-line); }
+.a-approval-card button:disabled { opacity: .55; cursor: default; }
+.a-approval-resolved {
+  font-size: var(--tr-text-sm);
+  color: var(--a-ink-soft);
+  font-family: var(--a-font-body);
+}
+.a-approval-resolved b { color: var(--a-ink); }
+
+/* ---- remembered note ---- */
+.a-remembered {
+  display: flex;
+  align-items: center;
+  gap: var(--tr-space-2);
+  font-size: var(--tr-text-xs);
+  color: var(--a-ink-soft);
+  background: var(--a-sand);
+  border: 1px solid var(--a-line);
+  border-radius: var(--tr-radius-md);
+  padding: var(--tr-space-2) 11px;
+  align-self: flex-start;
+  font-family: var(--a-font-body);
+}
+.a-remembered svg { width: 13px; height: 13px; flex: 0 0 auto; color: var(--a-live); }
+.a-remembered b { color: var(--a-ink); font-weight: var(--tr-font-medium); }
+.a-remembered .a-undo { margin-left: auto; color: var(--a-accent); font-weight: var(--tr-font-semibold); cursor: pointer; flex: 0 0 auto; background: none; border: 0; padding: 2px 6px; border-radius: 6px; font: inherit; }
+.a-remembered .a-undo:hover { text-decoration: underline; }
+.a-remembered .a-undo:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }
+.a-remembered .a-undo:disabled { opacity: 0.6; cursor: progress; }
+.a-remembered .a-undo-error { flex-basis: 100%; color: #F87171; font-size: 12px; }
+
+/* ---- quick replies ---- */
+.a-quick-replies { display: flex; gap: 7px; flex-wrap: wrap; align-self: flex-start; padding-left: 2px; margin-top: var(--tr-space-1); }
+.a-quick-reply {
+  font-size: var(--tr-text-sm);
+  font-weight: var(--tr-font-medium);
+  padding: 7px 14px;
+  border-radius: var(--tr-radius-pill);
+  border: 1px solid var(--a-line);
+  background: var(--a-paper);
+  color: var(--a-ink);
+  cursor: pointer;
+  font-family: var(--a-font-body);
+}
+.a-quick-reply:hover { border-color: var(--a-ink-soft); }
+
+/* ---- shell: bot rail / topbar / right rail + panel ---- */
+/* Flat white everywhere read as "unfinished" — giving the shell itself the
+   same muted --a-sand already used for the right rail/lead cards lets the
+   white chat column and white side panel read as distinct, elevated
+   surfaces sitting on top of the page, instead of blending into it. No new
+   colors: --a-sand and the shadow tint below both already exist in this
+   file's own token block. */
+.agentic-shell {
+  display: flex; height: 100%; width: 100%; min-width: 0; flex: 1 1 auto;
+  min-height: 0; overflow: hidden; background: var(--a-sand); font-family: var(--a-font-body);
+}
+
+.a-main {
+  flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; background: var(--a-paper);
+  box-shadow: 0 0 0 1px var(--a-line);
+}
+
+.a-topbar { flex: 0 0 auto; display: flex; align-items: center; gap: var(--tr-space-3); padding: var(--tr-space-3) 18px; border-bottom: 1px solid var(--a-line); min-width: 0; }
+.a-topbar .a-bot-id { min-width: 0; }
+.a-topbar .a-bot-id .a-name { font-family: var(--a-font-display); font-weight: var(--tr-font-semibold); font-size: 15px; line-height: 1.2; color: var(--a-ink); }
+.a-topbar .a-bot-id .a-sub { font-size: var(--tr-text-xs); color: var(--a-ink-soft); margin-top: 1px; }
+.a-live-chip { display: flex; align-items: center; gap: 6px; font-size: var(--tr-text-xs); color: var(--a-live); background: var(--a-live-soft); border-radius: var(--tr-radius-pill); padding: var(--tr-space-1) 10px var(--tr-space-1) var(--tr-space-2); flex: 0 0 auto; font-weight: var(--tr-font-medium); }
+.a-live-chip .a-ring { width: 7px; height: 7px; border-radius: 50%; background: var(--a-live); animation: a-pulse 2s infinite; }
+@keyframes a-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.a-topbar .a-spacer { flex: 1 1 auto; }
+.a-approval-pill {
+  display: flex; align-items: center; gap: 7px; font-size: var(--tr-text-sm); font-weight: var(--tr-font-semibold); color: var(--a-accent);
+  background: var(--a-accent-soft); border: 1px solid color-mix(in srgb, var(--a-accent) 35%, transparent);
+  border-radius: var(--tr-radius-pill); padding: 6px 13px; cursor: pointer; flex: 0 0 auto; white-space: nowrap;
+}
+.a-approval-pill .a-count {
+  background: var(--a-accent); color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 11px;
+  display: flex; align-items: center; justify-content: center; font-family: var(--a-font-display);
+}
+
+.a-rightrail { width: 52px; flex: 0 0 52px; background: var(--a-sand); border-left: 1px solid var(--a-line); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; }
+.a-rail-btn { width: 36px; height: 36px; border-radius: var(--tr-radius-md); display: flex; align-items: center; justify-content: center; color: var(--a-ink-soft); cursor: pointer; position: relative; flex: 0 0 auto; background: none; border: none; }
+.a-rail-btn svg { width: 17px; height: 17px; }
+.a-rail-btn.a-active { background: var(--a-paper); color: var(--a-ink); box-shadow: 0 0 0 1px var(--a-line); }
+.a-rail-btn .a-badge {
+  position: absolute; top: -3px; right: -3px; background: var(--a-accent); color: #fff; font-size: 9.5px;
+  border-radius: 50%; width: 15px; height: 15px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--a-font-display);
+}
+
+.a-panel {
+  width: 360px; flex: 0 0 360px; background: var(--a-paper); border-left: 1px solid var(--a-line);
+  display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: -2px 0 8px rgba(20, 22, 28, 0.05);
+}
+/* Torri's own support bubble (embed-bot.js) sits on top of the composer's
+   send button here; the header already links to Support. Dashboard only. */
+body:has(.agentic-shell) #chat-widget { display: none !important; }
+
+.a-primary-loading {
+  position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+  background: var(--tr-color-bg);
+}
+.a-panel.a-panel-wide { width: min(560px, 46vw); flex: 0 0 min(560px, 46vw); }
+/* Sources reuses the full-page create screen; drop its page gutters in a panel. */
+.a-pbody-native .create-chatbot-container { padding: 0 !important; }
+.a-pbody-native .create-chatbot-container .sources-header .options-container { padding-left: 0 !important; margin-top: 0; }
+.a-pbody-native .create-chatbot-container .bottom { margin-left: 0 !important; gap: var(--tr-space-4) !important; }
+/* Settings: same full-page gutters (46px tab indent, 24px child margins) —
+   align everything to one inner padding inside the card instead. */
+.a-pbody-native .settings-container .options-container { padding-left: 0 !important; flex-wrap: wrap; }
+.a-pbody-native .settings-container .bottom { margin-left: 0 !important; }
+.a-pbody-native .general-setting-parent { padding: var(--tr-space-5) !important; gap: var(--tr-space-4); }
+.a-pbody-native .general-setting-parent > * { margin-left: 0 !important; }
+.a-pbody-native hr { border: 0; height: 1px; background: var(--tr-color-border); }
+.a-pbody-native .model-child-container .temperature-container { padding-left: 0 !important; }
+.a-pbody-native .general-setting-parent .save-btn { margin-left: 0 !important; width: fit-content; }
+.a-pbody-native .source-upload-container { height: auto; min-height: 420px; margin-top: var(--tr-space-3); }
+.a-panel .a-phead { padding: var(--tr-space-4) 18px var(--tr-space-3); border-bottom: 1px solid var(--a-line); flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; }
+.a-panel .a-phead .a-t { font-family: var(--a-font-display); font-weight: var(--tr-font-semibold); font-size: var(--tr-text-sm); color: var(--a-ink); }
+.a-panel .a-phead .a-d { font-size: var(--tr-text-xs); color: var(--a-ink-soft); margin-top: 2px; }
+.a-panel .a-phead .a-close { cursor: pointer; color: var(--a-ink-soft); background: none; border: none; }
+.a-panel .a-pbody { flex: 1 1 auto; overflow-y: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+.a-panel .a-pbody-native { flex: 1 1 auto; overflow-y: auto; }
+
+.a-lead-card {
+  border: 1px solid color-mix(in srgb, var(--tr-color-primary) 28%, var(--a-line));
+  border-radius: var(--tr-radius-lg); padding: var(--tr-space-4) var(--tr-space-3);
+  display: flex; flex-direction: column; gap: 6px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--tr-color-primary) 10%, var(--a-paper)), var(--a-paper));
+  box-shadow: 0 8px 20px rgba(46, 88, 234, 0.12);
+}
+.a-lead-card .a-top { display: flex; justify-content: flex-start; align-items: center; gap: 10px; }
+.a-lead-card .a-avatar {
+  width: 28px; height: 28px; border-radius: var(--tr-radius-sm); flex: 0 0 auto;
+  background: linear-gradient(135deg, var(--tr-color-primary-hover), var(--tr-color-primary));
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: var(--tr-font-semibold); font-size: 11px;
+}
+.a-lead-card .a-who { font-weight: var(--tr-font-semibold); font-size: 13.5px; color: var(--a-ink); }
+.a-lead-card .a-when {
+  font-size: 9px; font-weight: var(--tr-font-semibold); color: var(--a-accent);
+  background: var(--a-accent-soft); padding: 3px 8px; border-radius: var(--tr-radius-pill);
+  flex: 0 0 auto; margin-left: auto;
+}
+.a-lead-card .a-field { font-size: 12.5px; color: var(--a-ink-soft); display: flex; align-items: center; gap: 7px; }
+.a-lead-card .a-field svg { color: var(--tr-color-primary); flex: 0 0 auto; }
+.a-lead-card .a-field b { color: var(--a-ink); font-weight: var(--tr-font-medium); }
+
+.a-small-note { font-size: 11.5px; color: var(--a-ink-soft); line-height: 1.5; padding: 2px 2px 6px; }
+
+/* antd's <Empty> is styled for a light background (dark-gray icon/text) —
+   on the dark theme it goes nearly invisible. Scoped to the agentic view
+   only; the legacy (light) Leads/Bookings tabs use the same component
+   unstyled and keep antd's own default look. */
+.agentic-root .ant-empty-img-simple-ellipse { fill: var(--a-line); }
+.agentic-root .ant-empty-img-simple-g { stroke: var(--a-ink-soft); }
+.agentic-root .ant-empty-img-simple-path { fill: var(--a-sand); }
+.agentic-root .ant-empty-description { color: var(--a-ink-soft); }
+
+/* Same issue, different antd component: the Data Sources upload dropzone
+   is antd's Upload.Dragger, which hardcodes its own light styling. */
+.agentic-root .a-panel .ant-upload-wrapper .ant-upload-drag {
+  background: var(--a-paper) !important;
+  border-color: var(--a-line) !important;
+}
+.agentic-root .a-panel .ant-upload-text { color: var(--a-ink) !important; }
+.agentic-root .a-panel .ant-upload-hint { color: var(--a-ink-soft) !important; }
+
+/* Same issue, broader: legacy Settings/Integrations/Sources form controls
+   hardcode a white input background directly in their own .scss (not a
+   token reference), so the panel-scoped token override above can't reach
+   them. One generic rule for every plain input/textarea/select inside a
+   dark panel, rather than hunting down each hardcoded background
+   individually across every reused legacy component. */
+.agentic-root .a-panel input:not([type="radio"]):not([type="checkbox"]),
+.agentic-root .a-panel textarea,
+.agentic-root .a-panel select {
+  background: var(--a-paper) !important;
+  border-color: var(--a-line) !important;
+  color: var(--a-ink) !important;
+}
+.agentic-root .a-panel input::placeholder,
+.agentic-root .a-panel textarea::placeholder {
+  color: var(--a-ink-soft);
+  opacity: 1;
+}
+
+/* Native unchecked radio/checkbox inputs render as a plain white circle/box
+   with no border on a dark background — barely visible, looks broken. Give
+   them a visible outline so an unchecked option still reads as a control. */
+.agentic-root .a-panel input[type="radio"],
+.agentic-root .a-panel input[type="checkbox"] {
+  outline: 1px solid var(--a-line);
+  outline-offset: 1px;
+}
+
+/* Lead settings' radio-card options (Do Not Collect / Optional / Mandatory)
+   are hardcoded white cards with dark text — same root cause as every other
+   fix in this block, a legacy component with its own baked-in light
+   styling instead of a token reference. */
+.agentic-root .a-panel .radio-btn {
+  background: var(--a-paper) !important;
+  border-color: var(--a-line) !important;
+}
+.agentic-root .a-panel .radio-btn .info-title { color: var(--a-ink) !important; }
+.agentic-root .a-panel .radio-btn .info-subtitle { color: var(--a-ink-soft) !important; }
+
+.a-filter-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.a-filter-chip { font-size: 11.5px; padding: 5px 11px; border-radius: var(--tr-radius-pill); border: 1px solid var(--a-line); color: var(--a-ink-soft); background: var(--a-paper); cursor: pointer; white-space: nowrap; }
+.a-filter-chip.a-active { background: var(--a-ink); color: var(--a-paper); border-color: var(--a-ink); }
+
+.a-connect-banner { border: 1px solid color-mix(in srgb, var(--a-accent) 35%, var(--a-line)); background: var(--a-accent-soft); border-radius: var(--tr-radius-md); padding: var(--tr-space-3) 13px; display: flex; flex-direction: column; gap: var(--tr-space-2); }
+.a-connect-banner .a-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: var(--tr-font-semibold); color: var(--a-ink); }
+.a-connect-banner .a-head svg { width: 14px; height: 14px; color: var(--a-accent); flex: 0 0 auto; }
+.a-connect-banner .a-body { font-size: var(--tr-text-xs); color: var(--a-ink-soft); line-height: 1.5; }
+.a-connect-banner button { align-self: flex-start; background: var(--a-ink); color: var(--a-paper); border: none; border-radius: var(--tr-radius-sm); padding: 7px 13px; font-size: var(--tr-text-xs); font-weight: var(--tr-font-semibold); cursor: pointer; font-family: var(--a-font-body); }
+
+/* Conversation History: single-column list -> drill-down, not the legacy
+   side-by-side list+detail layout (doesn't fit a ~328px panel). */
+.a-history-item { cursor: pointer; }
+.a-history-item:hover { border-color: var(--a-ink-soft); }
+.a-history-preview { font-size: var(--tr-text-xs); color: var(--a-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a-history-empty { font-size: 12.5px; color: var(--a-ink-soft); padding: 20px var(--tr-space-1); text-align: center; }
+.a-history-back { background: none; border: none; color: var(--a-ink-soft); font-size: 12.5px; font-weight: var(--tr-font-medium); cursor: pointer; padding: 0 0 var(--tr-space-3); font-family: var(--a-font-body); }
+.a-history-back:hover { color: var(--a-ink); }
+.a-history-thread { display: flex; flex-direction: column; gap: 10px; }
+.a-history-msg { border-radius: var(--tr-radius-md); padding: 9px var(--tr-space-3); font-size: var(--tr-text-sm); line-height: 1.5; max-width: 92%; }
+.a-history-msg-user { align-self: flex-end; background: var(--tr-color-primary); color: #fff; margin-left: auto; }
+.a-history-msg-assistant { background: var(--a-sand); border: 1px solid var(--a-line); color: #c7cbe0; }
+.a-history-msg * { color: inherit; }
+.a-history-time { font-size: 10.5px; color: var(--a-ink-soft); margin-top: var(--tr-space-1); }
+.a-history-msg-user .a-history-time { color: rgba(255, 255, 255, 0.7); }
+
+/* ChatV2's own legacy .messages-section rule is `flex: 0 1 auto; width: 100%`
+   (chat.scss) — it normally sits beside a 25%-width .chatbot-details sidebar,
+   so its basis never needs to actually grow. In the agentic view that sidebar
+   is collapsed, leaving .messages-section as the sole flex child; with
+   flex-grow:0 it keeps the small content-based width from its first layout
+   pass instead of filling the pane, and every bubble inside it collapses to
+   near-zero width (character-by-character wrapping). Scoped to this view only
+   — the legacy (non-agentic) layout still has the sidebar and must not change. */
+.a-main .messages-section { flex: 1 1 auto; width: 100%; min-width: 0; }
+
+/* ChatV2 reuses legacy Chat/chat.scss, which hardcodes `.chat-container`/
+   `.messages-section` to a fixed 650px tall for the old full-page layout.
+   Inside the agentic view's nested flex columns there's rarely 650px to
+   spare, so that fixed height pushed the composer textbox off the bottom
+   of the visible panel entirely. Let both fill whatever height the agentic
+   shell actually gives them instead. */
+.a-main .chat-container,
+.a-main .messages-section {
+  height: auto !important;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.a-botrail {
+  width: 64px; flex: 0 0 64px; background: var(--a-rail); display: flex; flex-direction: column; align-items: center;
+  padding: var(--tr-space-4) 0; gap: var(--tr-space-3); overflow-y: auto;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
+}
+.a-bot-dot {
+  width: 38px; height: 38px; border-radius: var(--tr-radius-md); display: flex; align-items: center; justify-content: center;
+  font-family: var(--a-font-display); font-weight: var(--tr-font-semibold); font-size: var(--tr-text-sm); color: #cbd2f0;
+  background: var(--a-rail-dot); cursor: pointer; flex: 0 0 auto; position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: var(--tr-shadow-sm);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.a-bot-dot:hover { background: var(--a-rail-dot-hover); box-shadow: var(--tr-shadow-md); transform: translateY(-1px); }
+.a-bot-dot.a-active {
+  background: var(--a-accent); color: #2a1206; border-color: transparent;
+  /* Light ring reads as "selected" against the dark rail — hover's dark
+     drop-shadow wouldn't show up the same way on the already-bright accent
+     fill, so the active state gets its own distinct affordance. */
+  box-shadow: 0 0 0 2px var(--a-rail-edge), 0 0 0 3.5px rgba(255, 255, 255, 0.55);
+}
+.a-bot-dot.a-active:hover { transform: none; }
+.a-bot-dot .a-live-pip { position: absolute; bottom: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--a-live); border: 2px solid var(--a-rail-edge); }
+
+/* History's legacy .interval-btns row (history.scss) is `flex-wrap: nowrap
+   !important`, sized for the old full-width tab with 45px side margins and a
+   218px-wide date picker — all wrong at the ~328px panel width, producing a
+   clipped filter row with a stray horizontal scrollbar. Scoped to the panel
+   only; the legacy History tab keeps its original wide layout untouched. */
+.a-pbody-native .history-chat-container { margin: 0; }
+.a-pbody-native .interval-btns { flex-wrap: wrap !important; overflow: visible; justify-content: flex-start; gap: var(--tr-space-2) !important; }
+.a-pbody-native .interval-btn { padding: 6px var(--tr-space-3) !important; font-size: var(--tr-text-xs); }
+.a-pbody-native .ant-picker { width: 100% !important; }
+
+/* EmbedSite's legacy .emebed-site-container lays its two .script blocks out
+   side by side with fixed widths — fine on a wide tab, forces a horizontal
+   scrollbar and wrapped-garbage text at panel width. Stack them and let the
+   code snippet itself scroll horizontally instead of the whole panel. */
+.a-pbody-native .emebed-site-container { display: flex !important; flex-direction: column !important; gap: var(--tr-space-4); }
+.a-pbody-native .emebed-site-container .script { width: 100% !important; max-width: 100%; }
+.a-pbody-native .emebed-site-container .script-container { overflow-x: auto; white-space: pre; display: block; font-size: 11.5px; }
+
+/* Sources (Home.tsx reused) lays its upload area and detected-chars sidebar
+   side by side via .bottom > .left/.right, and its source-type tabs via a
+   horizontal .options-container <ul> — all sized for the old wide tab.
+   Stack vertically and let the tab row wrap at panel width. */
+.a-pbody-native .bottom { display: flex !important; flex-direction: column !important; }
+.a-pbody-native .bottom .left,
+.a-pbody-native .bottom .right { width: 100% !important; max-width: 100%; }
+.a-pbody-native .options-container { flex-wrap: wrap !important; overflow: visible !important; }
+
+/* Integration's legacy .integration-container fixes each connection card to
+   791px wide with 45px side margins — sized for the old wide tab, forces a
+   horizontal scrollbar at panel width. */
+.a-pbody-native .integration-container { margin: 0 !important; }
+.a-pbody-native .integration-container .integration {
+  width: 100% !important;
+  flex-wrap: nowrap;
+  gap: var(--tr-space-2);
+  padding: var(--tr-space-3) var(--tr-space-4) !important;
+}
+/* .name (icon + label) can be longer than the panel is wide ("WhatsApp (QR /
+   Personal)" vs. the other cards' shorter labels) — letting it shrink and
+   truncate its label keeps .action ("Connect") and the info icon from ever
+   being pushed into each other or wrapping onto their own line, regardless
+   of label length. The legacy wide-tab layout (791px card) never hits this,
+   since this whole block is scoped under .a-pbody-native. */
+.a-pbody-native .integration-container .integration .name {
+  gap: var(--tr-space-2) !important;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.a-pbody-native .integration-container .integration .name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Telegram's own "Connect" link uses class="telegram-action" alone (not
+   "action" too), so a .action-only selector misses it entirely. */
+.a-pbody-native .integration-container .integration .action,
+.a-pbody-native .integration-container .integration .telegram-action,
+.a-pbody-native .integration-container .integration .integration-loading {
+  flex-shrink: 0;
+  margin-right: var(--tr-space-5) !important;
+}
+/* .telegram-i-btn is absolutely positioned at right:-28px, sized for sitting
+   28px outside a 791px-wide card on the old wide tab — at 100% width here
+   that same offset pushes it past the panel's own right edge, forcing a
+   ~28px horizontal scrollbar. Pull it back inside. */
+.a-pbody-native .integration-container .telegram-i-btn { right: 4px !important; }
+
+/* Settings > Model lays the instructions textarea and model/temperature
+   controls side by side via .model-child-container's two children — sized
+   for the old wide tab. Stack them at panel width. */
+.a-pbody-native .model-child-container { display: flex !important; flex-direction: column !important; }
+
+/* Settings > General/Lead/Security each hardcode their own container to a
+   fixed ~793-795px width (plus General also fixes a 611px height) for the
+   old wide tab — all three forced a horizontal scrollbar at panel width. */
+.a-pbody-native .general-setting-parent,
+.a-pbody-native .lead-container,
+.a-pbody-native .security-container {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  box-sizing: border-box;
+}
+/* General's Name row: a fixed-width .input-box (349px) sits next to a
+   fixed-width .save-btn, side by side — doesn't fit a narrow panel. Stack
+   them and let the input fill whatever width is actually available. */
+.a-pbody-native .parent-name-btn { flex-direction: column !important; align-items: stretch !important; gap: 10px; }
+.a-pbody-native .parent-name-btn .name-container { margin-left: 0 !important; width: 100%; }
+.a-pbody-native .parent-name-btn .input-box { width: 100% !important; box-sizing: border-box; }
+
+/* Security > Rate Limiting's .rating-bottom only wraps under a
+   `@media (max-width: 767px)` rule — but media queries check the whole
+   BROWSER viewport width, not this narrow side panel's own rendered width,
+   so it never fires here even though the panel is far narrower than that.
+   Force the same wrap unconditionally inside the agentic view. */
+.a-pbody-native .rating-bottom { flex-wrap: wrap !important; }
+
+/* Chat interface's .training-container lays its form and live-preview
+   columns side by side at 50%/50%, only stacking under a
+   `@media (max-width: 991px)` rule that — same issue as above — checks the
+   whole browser viewport, never this narrow panel. Force the stacked layout
+   directly. */
+.a-pbody-native .training-container { flex-direction: column !important; }
+.a-pbody-native .training-left-container,
+.a-pbody-native .training-right-container { width: 100% !important; }
+.a-pbody-native .model-child-left,
+.a-pbody-native .temperature-container { width: 100% !important; max-width: 100%; }
+
+/* ---- dashboard page frame: fill the viewport under the 70px app header ---- */
+.edit-chatbot-container.a-dash-page {
+  padding: 0 !important;
+  height: calc(100vh - 70px);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--tr-color-bg);
+}
+.edit-chatbot-container.a-dash-page > .bottom {
+  height: auto !important;
+  margin: 0 !important;
+}
+.a-switching {
+  position: absolute; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(11, 14, 26, 0.72);
+}
+.agentic-shell { position: relative; }
+
+/* ---- chat preview inside the dashboard: always dark (DarkGlass spec).
+   Scoped to .a-main so the real public embed (/chatbot/popup, embed script)
+   keeps the theme the customer picked in Settings → Chat interface. ---- */
+.a-main .chat-container {
+  margin: 0 !important;
+  gap: 0 !important;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--a-paper);
+}
+.a-main .messages-section {
+  background: var(--a-paper) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 14px 20px 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden;
+}
+.a-main .messages-section .header h1 {
+  font-family: var(--a-font-display);
+  font-size: 15px !important;
+  line-height: 1.3;
+  font-weight: var(--tr-font-semibold);
+  color: var(--a-ink) !important;
+  margin: 0;
+  align-self: center;
+}
+.a-main .messages-section .header .chatbot-name-container { align-items: center; gap: 10px !important; }
+.a-main .messages-section .header img { width: 32px !important; height: 32px !important; }
+.a-main .messages-section .header .action-btns .icon svg,
+.a-main .messages-section .header .action-btns .icon svg path { stroke: var(--a-ink-soft); color: var(--a-ink-soft); }
+.a-main .messages-section hr { background: var(--a-line) !important; height: 1px; border: none; margin: 12px 0 0 !important; }
+.a-main .messages-section .conversation-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto !important;
+  margin: 18px 0 10px !important;
+  padding-right: 4px;
+}
+.a-main .messages-section .conversation-container::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.1) !important; border-radius: 4px; }
+.a-main .assistant-message-container { margin-bottom: 14px; }
+.a-main .assistant-message-container .assistant-message {
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid var(--tr-color-border);
+  border-radius: 16px 16px 16px 4px !important;
+  color: #c7cbe0 !important;
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 12px 16px !important;
+}
+.a-main .assistant-message-container .assistant-message * { color: inherit; }
+.a-main .assistant-message-container .assistant-message a { color: var(--tr-color-primary-hover); }
+.a-main .assistant-message-container .assistant-message code,
+.a-main .assistant-message-container .assistant-message pre { background: rgba(0, 0, 0, 0.3); color: #e3e5f0; }
+.a-main .assistant-message-container .assistant-message .dot { background-color: var(--a-ink-soft) !important; opacity: 0.9; }
+.a-main .assistant-message-container .like-dislike-container img { filter: brightness(0) invert(0.7); opacity: 0.8; }
+.a-main .assistant-message-container .like-dislike-container .sources-btn { background: var(--a-sand); color: var(--a-ink-soft); }
+.a-main .assistant-message-container .time,
+.a-main .user-message-container .time { color: var(--a-ink-soft) !important; }
+.a-main .user-message-container { margin-bottom: 14px; }
+.a-main .user-message-container .user-message {
+  background: var(--tr-color-primary) !important;
+  color: #fff !important;
+  border-radius: 16px 16px 4px 16px !important;
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 12px 16px !important;
+  box-shadow: 0 6px 18px rgba(46, 88, 234, 0.3);
+}
+.a-main .messages-section .suggested-messages {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  overflow: visible !important;
+  padding: 2px 0 6px;
+}
+.a-main .messages-section .suggested-messages .message {
+  background: rgba(46, 88, 234, 0.12) !important;
+  border: 1px solid rgba(92, 141, 255, 0.3);
+  color: #c7d5ff !important;
+  font-size: 13px;
+  padding: 8px 14px !important;
+  border-radius: var(--tr-radius-pill) !important;
+  cursor: pointer;
+  text-wrap: wrap !important;
+}
+.a-main .messages-section .suggested-messages .message:hover { background: rgba(46, 88, 234, 0.22) !important; }
+.a-main .messages-section .powered-by { color: var(--a-ink-soft) !important; flex: 0 0 auto; }
+.a-main .messages-section .chat-question {
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: var(--tr-radius-pill) !important;
+  padding: 6px 6px 6px 18px !important;
+  align-items: center;
+}
+.a-main .messages-section .chat-question input {
+  background: transparent !important;
+  color: var(--a-ink) !important;
+  font-size: 14px !important;
+  flex: 1 1 auto;
+}
+.a-main .messages-section .chat-question input::placeholder { color: var(--a-ink-soft); opacity: 1; }
+.a-main .messages-section .chat-question input:disabled { cursor: progress; }
+.a-main .messages-section .chat-question .send-record-container,
+.a-main .messages-section .chat-question .send-record-container button {
+  background: var(--tr-color-primary) !important;
+  border-radius: 50% !important;
+}
+.a-main .messages-section .chat-question .send-record-container button {
+  width: 38px; height: 38px; padding: 0 !important;
+}
+.a-main .messages-section .chat-question .send-record-container button:disabled { opacity: 0.55; }
+.a-main .lead-generation-container {
+  background: var(--a-sand) !important;
+  border: 1px solid var(--a-line);
+  color: var(--a-ink);
+}
+.a-main .lead-generation-container h2,
+.a-main .lead-generation-container .title { color: var(--a-ink) !important; }
+.a-main .lead-generation-container .title-input {
+  background: var(--a-paper) !important;
+  color: var(--a-ink) !important;
+  border-color: var(--a-line) !important;
+}
+
+/* ---- side panels: proper inner padding + loader slot ---- */
+.a-panel .a-pbody-native { padding: 14px 16px 18px; box-sizing: border-box; }
+.a-panel .a-pbody-native .a-pbody { padding: 0; }
+.a-panel .a-filter-chip.a-active { background: var(--tr-color-primary); color: #fff; border-color: var(--tr-color-primary); }
+
+/* ---- "just created" banner (Quick create → dashboard) ---- */
+.a-justcreated {
+  flex: 0 0 auto;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 20px 14px;
+  background: rgba(52, 211, 153, 0.07);
+  border-bottom: 1px solid rgba(52, 211, 153, 0.25);
+  font-size: 13.5px; color: var(--tr-color-ink);
+}
+.a-justcreated .a-jc-row { display: flex; align-items: flex-start; gap: 10px; }
+.a-justcreated .a-jc-check { color: var(--tr-color-success); flex-shrink: 0; margin-top: 1px; }
+.a-justcreated .a-jc-text { flex: 1; line-height: 1.45; }
+.a-justcreated .a-jc-text b { color: var(--tr-color-heading); }
+.a-justcreated .a-jc-close {
+  background: none; border: none; cursor: pointer; color: var(--tr-color-muted);
+  padding: 2px; display: flex; border-radius: 6px;
+}
+.a-justcreated .a-jc-close:hover { color: var(--tr-color-heading); background: rgba(255, 255, 255, 0.06); }
+.a-justcreated .a-jc-learn {
+  display: flex; flex-direction: column; gap: 6px;
+  background: var(--tr-color-surface); border: 1px solid var(--tr-color-border);
+  border-radius: 12px; padding: 12px 14px; max-width: 560px;
+}
+.a-justcreated .a-jc-learn-head { display: flex; justify-content: space-between; gap: 12px; color: var(--tr-color-heading); font-weight: 600; }
+.a-justcreated .a-jc-count { color: var(--tr-color-muted); font-weight: 400; white-space: nowrap; }
+.a-justcreated .a-jc-bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.a-justcreated .a-jc-fill { height: 100%; border-radius: 999px; background: var(--tr-color-primary-hover); transition: width 0.4s ease; }
+.a-justcreated .a-jc-fill.a-jc-active { animation: a-jc-pulse 1.6s ease-in-out infinite; }
+@keyframes a-jc-pulse { 50% { opacity: 0.55; } }
+.a-justcreated .a-jc-hint { font-size: 12.5px; color: var(--tr-color-muted); }
+.a-justcreated .a-jc-err { font-size: 12.5px; color: var(--tr-color-danger); }
+.a-justcreated .a-jc-next { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12.5px; color: var(--tr-color-muted); }
+.a-justcreated .a-jc-next button {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--tr-color-surface); color: var(--tr-color-ink);
+  border: 1px solid var(--tr-color-border-strong); border-radius: 999px;
+  padding: 6px 12px; font-size: 12.5px; cursor: pointer; font-family: inherit;
+}
+.a-justcreated .a-jc-next button:hover { border-color: var(--tr-color-primary-hover); color: var(--tr-color-heading); }
+.a-justcreated .a-jc-next button svg { color: var(--tr-color-primary-hover); }
+
+/* =====================================================================
+   DashboardV2 (canvas mock 8e439a32…, approved Quick create V2 language):
+   colour lives inside cards/tiles only — the page itself stays the single
+   --tr-color-bg. Later rules here intentionally override the older shell
+   styles above (same selectors, later in the file).
+   ===================================================================== */
+
+/* ---- colour families (rail tiles, quick chips, panel header, avatars) ---- */
+.agentic-root .a-tone-blue   { --t1: #2e58ea; --t2: #5c8dff; --tg: rgba(92, 141, 255, 0.45); --tf: #c9d7ff; }
+.agentic-root .a-tone-violet { --t1: #6d4aff; --t2: #a78bfa; --tg: rgba(167, 139, 250, 0.45); --tf: #ddd3ff; }
+.agentic-root .a-tone-orange { --t1: #c2410c; --t2: #ffa25c; --tg: rgba(255, 138, 61, 0.45); --tf: #ffd5b8; }
+.agentic-root .a-tone-green  { --t1: #047857; --t2: #34d399; --tg: rgba(52, 211, 153, 0.4); --tf: #bbf7de; }
+.agentic-root .a-tone-pink   { --t1: #be185d; --t2: #f472b6; --tg: rgba(244, 114, 182, 0.42); --tf: #fbcfe8; }
+.agentic-root .a-tone-teal   { --t1: #0e7490; --t2: #22d3ee; --tg: rgba(34, 211, 238, 0.4); --tf: #c5f6fd; }
+.agentic-root .a-tone-amber  { --t1: #c98a06; --t2: #fcd34d; --tg: rgba(252, 211, 77, 0.38); --tf: #fdeeb5; }
+.agentic-root .a-tone-slate  { --t1: #4b5278; --t2: #8f97c4; --tg: rgba(159, 165, 201, 0.35); --tf: #dfe2f3; }
+
+/* Tiles that carry white initials/text use a darker ramp (t1 → 60/40 mix)
+   so the text stays ≥4.5:1 across the whole gradient. */
+.agentic-root .a-hero-avatar, .agentic-root .a-bot-dot.a-active, .agentic-root .a-bot-dot:not(.a-bot-new) {
+  --tx: linear-gradient(135deg, var(--t1), color-mix(in srgb, var(--t1) 60%, var(--t2)));
+}
+.agentic-root .a-quick-chip.a-tone-amber.a-active { color: #1b1405; }
+.agentic-root .a-quick-chip.a-tone-amber.a-active svg { color: #1b1405; }
+
+@keyframes a-v2-shine { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+@keyframes a-v2-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); } 50% { box-shadow: 0 0 0 5px rgba(52, 211, 153, 0); } }
+@keyframes a-v2-skel { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.8; } }
+
+/* ---- shell ---- */
+.agentic-shell { background: var(--tr-color-bg); font-family: "Inter", ui-sans-serif, system-ui, sans-serif; }
+.a-main {
+  background: transparent; box-shadow: none;
+  padding: 16px 20px 16px; gap: 14px; overflow: hidden;
+}
+
+/* ---- bot rail: one gradient tile per bot ---- */
+.a-botrail {
+  width: 72px; flex: 0 0 72px; background: transparent;
+  border-right: 1px solid rgba(255, 255, 255, 0.07); box-shadow: none;
+  padding: 18px 0; gap: 12px;
+}
+.a-bot-dot {
+  width: 42px; height: 42px; border-radius: 13px;
+  font-family: "Manrope", "Inter", sans-serif; font-weight: 800; font-size: 13px; color: #fff;
+  background: var(--tx, #2a3157);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  opacity: 0.72; box-shadow: none;
+  transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+.a-bot-dot:hover { opacity: 1; transform: translateY(-1px); background: var(--tx, #2a3157); box-shadow: 0 6px 16px var(--tg, rgba(0,0,0,.3)); }
+.a-bot-dot.a-active {
+  opacity: 1; color: #fff; border-color: rgba(255, 255, 255, 0.5);
+  background: var(--tx);
+  box-shadow: 0 0 0 3px var(--tr-color-bg), 0 0 0 4.5px var(--t2), 0 8px 22px var(--tg);
+}
+.a-bot-dot .a-live-pip { border-color: var(--tr-color-bg); animation: a-v2-pulse 2s infinite; }
+.a-bot-dot.a-bot-new {
+  opacity: 1; background: rgba(255, 255, 255, 0.04); color: var(--tr-color-muted);
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+}
+.a-bot-dot.a-bot-new:hover { background: rgba(92, 141, 255, 0.12); color: #fff; border-color: #5c8dff; }
+.a-bot-dot:focus-visible, .a-rail-btn:focus-visible, .a-quick-chip:focus-visible, .a-kpi:focus-visible,
+.a-approval-pill:focus-visible, .a-panel .a-phead .a-close:focus-visible {
+  outline: 2px solid #8fb0ff; outline-offset: 2px;
+}
+
+/* ---- hero header ---- */
+.a-topbar {
+  border-bottom: none; padding: 2px 0 0; gap: 14px; flex-wrap: wrap; row-gap: 10px;
+}
+.a-hero-avatar {
+  width: 46px; height: 46px; flex: 0 0 46px; border-radius: 15px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "Manrope", "Inter", sans-serif; font-weight: 800; font-size: 15px; color: #fff;
+  background: var(--tx);
+  box-shadow: 0 10px 26px var(--tg), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.a-topbar .a-bot-id { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.a-topbar .a-bot-id .a-name {
+  margin: 0; font-family: "Manrope", "Inter", sans-serif; font-weight: 800;
+  font-size: 24px; line-height: 1.15; color: var(--tr-color-heading);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw;
+}
+.a-grad-text {
+  background: linear-gradient(90deg, #5c8dff, #a78bfa 50%, #ff8a3d);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.a-topbar .a-bot-id .a-sub { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--tr-color-muted); margin: 0; }
+.a-live-chip {
+  color: #a7f3d0; background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35);
+  padding: 2px 10px 2px 8px; font-weight: 600; font-size: 12px;
+}
+.a-live-chip .a-ring { background: #34d399; animation: a-v2-pulse 2s infinite; }
+
+.a-quick { display: flex; gap: 8px; flex-wrap: wrap; }
+.a-quick-chip {
+  display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+  padding: 8px 14px 8px 10px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--tf); background: color-mix(in srgb, var(--t2) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--t2) 42%, transparent);
+  transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.a-quick-chip svg { width: 15px; height: 15px; color: var(--t2); }
+.a-quick-chip:hover { background: color-mix(in srgb, var(--t2) 24%, transparent); transform: translateY(-1px); }
+.a-quick-chip.a-active { color: #fff; background: linear-gradient(135deg, var(--t1), color-mix(in srgb, var(--t1) 60%, var(--t2))); border-color: transparent; box-shadow: 0 6px 18px var(--tg); }
+.a-quick-chip.a-active svg { color: #fff; }
+
+.a-approval-pill { font: inherit; font-size: 13px; font-weight: 600; color: #ffc59e; background: rgba(255, 138, 61, 0.14); border: 1px solid rgba(255, 138, 61, 0.45); }
+.a-approval-pill svg { width: 15px; height: 15px; }
+.a-approval-pill .a-count { background: #ff8a3d; color: #1b0f05; font-weight: 800; }
+
+/* ---- KPI strip (real counts only) ---- */
+.a-kpis { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.a-kpi {
+  display: flex; align-items: center; gap: 12px; text-align: left; min-width: 0;
+  padding: 12px 14px; border-radius: 18px; font: inherit; color: inherit;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--k) 24%, transparent), color-mix(in srgb, var(--k) 4%, transparent));
+  border: 1px solid color-mix(in srgb, var(--k) 38%, transparent);
+}
+button.a-kpi { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+button.a-kpi:hover { transform: translateY(-2px); box-shadow: 0 10px 24px color-mix(in srgb, var(--k) 25%, transparent); }
+.a-kpi-blue { --k: #5c8dff; } .a-kpi-orange { --k: #ff8a3d; } .a-kpi-green { --k: #34d399; } .a-kpi-violet { --k: #a78bfa; }
+.a-kpi-ico {
+  width: 38px; height: 38px; flex: 0 0 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  color: #fff; background: linear-gradient(135deg, color-mix(in srgb, var(--k) 70%, #000), var(--k));
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--k) 35%, transparent);
+}
+.a-kpi-ico svg { width: 18px; height: 18px; }
+.a-kpi-txt { display: flex; flex-direction: column; min-width: 0; }
+.a-kpi-label { font-size: 12px; color: #b4badb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a-kpi-value { font-family: "Manrope", "Inter", sans-serif; font-size: 22px; font-weight: 800; line-height: 1.2; color: var(--tr-color-heading); min-height: 26px; display: flex; align-items: center; }
+.a-kpi-note { font-size: 11.5px; color: color-mix(in srgb, var(--k) 45%, #e3e5f0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a-kpi-skel { display: inline-block; width: 38px; height: 16px; border-radius: 6px; background: rgba(255, 255, 255, 0.16); animation: a-v2-skel 1.2s ease-in-out infinite; }
+
+/* ---- chat preview card ---- */
+.a-chat-card {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative;
+  border-radius: 20px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(23, 27, 52, 0.92), rgba(14, 18, 38, 0.92));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+}
+.a-chat-card::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 2;
+  background: linear-gradient(90deg, #2e58ea, #7c5cff, #ff8a3d, #2e58ea); background-size: 200% 100%;
+  animation: a-v2-shine 6s linear infinite;
+}
+.a-chat-label {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 11px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 13.5px; font-weight: 700; color: var(--tr-color-heading);
+}
+.a-chat-dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; animation: a-v2-pulse 2s infinite; }
+.a-chat-hint { font-size: 12px; font-weight: 400; color: var(--tr-color-muted); }
+.a-chat-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.a-chat-body .a-primary-loading { background: rgba(14, 18, 38, 0.96); }
+.a-main .chat-container, .a-main .messages-section { background: transparent !important; }
+.a-main .messages-section { padding: 10px 18px 12px !important; }
+.a-main .user-message-container .user-message {
+  background: linear-gradient(135deg, #2e58ea, #7c5cff) !important;
+  box-shadow: 0 8px 20px rgba(92, 92, 255, 0.28);
+}
+.a-main .assistant-message-container .assistant-message {
+  background: rgba(255, 255, 255, 0.06) !important; border-color: rgba(255, 255, 255, 0.1);
+  color: #d4d8ec !important;
+}
+.a-main .messages-section .chat-question { background: rgba(255, 255, 255, 0.05) !important; border-color: rgba(255, 255, 255, 0.14) !important; }
+.a-main .messages-section .chat-question:focus-within { border-color: rgba(143, 176, 255, 0.7) !important; box-shadow: 0 0 0 3px rgba(92, 141, 255, 0.18); }
+.a-main .messages-section .chat-question .send-record-container,
+.a-main .messages-section .chat-question .send-record-container button {
+  background: linear-gradient(135deg, #2e58ea, #7c5cff) !important;
+}
+.a-main .messages-section .suggested-messages .message {
+  background: rgba(124, 92, 255, 0.14) !important; border-color: rgba(167, 139, 250, 0.4); color: #ddd3ff !important;
+}
+.a-main .messages-section .suggested-messages .message:hover { background: rgba(124, 92, 255, 0.26) !important; }
+
+/* ---- right rail: gradient tiles per section ---- */
+.a-rightrail {
+  width: 84px; flex: 0 0 84px; background: transparent;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 16px 0; gap: 4px; overflow-y: auto;
+}
+.a-rail-btn {
+  width: 76px; height: auto; flex-direction: column; gap: 4px; padding: 6px 0;
+  border-radius: 14px; color: var(--tr-color-muted); font: inherit;
+}
+.a-rail-btn .a-rail-ico {
+  width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  color: var(--t2); background: color-mix(in srgb, var(--t2) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--t2) 30%, transparent);
+  transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.a-rail-btn .a-rail-ico svg { width: 17px; height: 17px; }
+.a-rail-btn .a-rail-lbl { font-size: 11px; line-height: 1.2; color: #b4badb; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a-rail-btn:hover .a-rail-ico { transform: translateY(-1px); background: color-mix(in srgb, var(--t2) 24%, transparent); }
+.a-rail-btn:hover .a-rail-lbl { color: var(--tr-color-heading); }
+.a-rail-btn.a-active { background: none; box-shadow: none; color: inherit; }
+.a-rail-btn.a-active .a-rail-ico {
+  color: #fff; border-color: transparent;
+  background: linear-gradient(135deg, var(--t1), var(--t2));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t2) 22%, transparent), 0 8px 20px var(--tg);
+}
+.a-rail-btn.a-active .a-rail-lbl { color: #fff; font-weight: 600; }
+.a-rail-btn .a-badge { top: 0; right: 14px; background: #ff8a3d; color: #1b0f05; font-weight: 800; }
+
+/* ---- side panel: glass card ---- */
+.a-panel {
+  margin: 14px 14px 14px 0; border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(23, 27, 52, 0.96), rgba(14, 18, 38, 0.96));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.a-panel .a-phead { gap: 12px; justify-content: flex-start; padding: 14px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.a-panel .a-phead-ico {
+  width: 36px; height: 36px; flex: 0 0 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  color: #fff; background: linear-gradient(135deg, var(--t1), var(--t2)); box-shadow: 0 6px 16px var(--tg);
+}
+.a-panel .a-phead-ico svg { width: 17px; height: 17px; }
+.a-panel .a-phead-txt { flex: 1 1 auto; min-width: 0; }
+.a-panel .a-phead .a-t { margin: 0; font-family: "Manrope", "Inter", sans-serif; font-weight: 800; font-size: 16px; color: var(--tr-color-heading); }
+.a-panel .a-phead .a-d { font-size: 12.5px; color: var(--tr-color-muted); }
+.a-panel .a-phead .a-close {
+  width: 32px; height: 32px; border-radius: 10px; font-size: 20px; line-height: 1;
+  color: var(--tr-color-muted); background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.a-panel .a-phead .a-close:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+
+/* ---- just-created banner sits as a card in the new padded column ---- */
+.a-justcreated { border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 16px; background: linear-gradient(160deg, rgba(16, 185, 129, 0.16), rgba(16, 185, 129, 0.03)); }
+
+/* ---- short laptop screens: keep the chat roomy ---- */
+@media (max-height: 760px) {
+  .a-main { gap: 10px; padding-top: 12px; padding-bottom: 12px; }
+  .a-kpi { padding: 9px 12px; }
+  .a-kpi-note { display: none; }
+  .a-kpi-ico { width: 32px; height: 32px; flex-basis: 32px; }
+  .a-kpi-value { font-size: 19px; min-height: 22px; }
+  .a-topbar .a-bot-id .a-name { font-size: 21px; }
+}
+
+@media (max-width: 1180px) {
+  .a-quick-chip span { display: none; }
+  .a-quick-chip { padding: 8px; }
+}
+@media (max-width: 1024px) {
+  .a-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---- phone: rails become strips, panel becomes a full-screen sheet ---- */
+@media (max-width: 640px) {
+  .edit-chatbot-container.a-dash-page { height: calc(100dvh - 70px); }
+  .agentic-shell { flex-direction: column; }
+  .a-botrail {
+    width: 100%; flex: 0 0 auto; flex-direction: row; padding: 10px 14px; gap: 10px;
+    border-right: none; border-bottom: 1px solid rgba(255, 255, 255, 0.07); overflow-x: auto; overflow-y: hidden;
+  }
+  .a-bot-dot { width: 36px; height: 36px; border-radius: 11px; font-size: 12px; }
+  .a-main { padding: 12px 12px 10px; gap: 10px; }
+  .a-hero-avatar { display: none; }
+  .a-topbar .a-bot-id .a-name { font-size: 20px; max-width: 70vw; }
+  .a-topbar .a-spacer { display: none; }
+  .a-kpis { gap: 8px; }
+  .a-kpi { padding: 8px 10px; gap: 8px; border-radius: 14px; }
+  .a-kpi-ico { width: 28px; height: 28px; flex-basis: 28px; border-radius: 9px; }
+  .a-kpi-ico svg { width: 14px; height: 14px; }
+  .a-kpi-value { font-size: 17px; min-height: 20px; }
+  .a-kpi-note { display: none; }
+  .a-chat-card { border-radius: 16px; min-height: 320px; }
+  .a-chat-hint { display: none; }
+  .a-main .messages-section { padding: 8px 12px 10px !important; }
+  .a-rightrail {
+    width: 100%; flex: 0 0 auto; flex-direction: row; justify-content: space-between;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 0;
+    border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.07); overflow-x: auto; overflow-y: hidden;
+  }
+  .a-rail-btn { width: auto; min-width: 46px; flex: 1 0 auto; padding: 4px 0; }
+  .a-rail-btn .a-rail-ico { width: 32px; height: 32px; border-radius: 10px; }
+  .a-rail-btn .a-rail-lbl { font-size: 10px; max-width: 52px; }
+  .a-panel, .a-panel.a-panel-wide {
+    position: absolute; inset: 0; z-index: 30; width: auto; flex: none; margin: 0; border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agentic-root *, .agentic-root *::before { animation: none !important; transition: none !important; }
+}
+
+/* ---- live agent activity panel ---- */
+.a-activity { display: flex; flex-direction: column; gap: 12px; font-family: var(--a-font-body); }
+.a-activity-live {
+  display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--a-ink-soft);
+  padding: 8px 12px; border: 1px solid var(--a-line); border-radius: var(--tr-radius-pill);
+  background: linear-gradient(90deg, var(--a-live-soft), transparent 70%);
+}
+.a-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--a-live); box-shadow: 0 0 0 0 var(--a-live-soft); animation: a-pulse 1.6s ease-out infinite; }
+@keyframes a-pulse { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5); } 100% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); } }
+@media (prefers-reduced-motion: reduce) { .a-live-dot { animation: none; } .a-turn.is-fresh { animation: none; } }
+.a-activity-empty { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; color: var(--a-ink-soft); padding: 14px; border: 1px dashed var(--a-line); border-radius: var(--tr-radius-md); }
+.a-activity-empty svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a-accent); }
+.a-activity-empty b { color: var(--a-ink); }
+.a-activity-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.a-turn { padding: 12px; border: 1px solid var(--a-line); border-radius: var(--tr-radius-md); background: var(--a-paper); display: flex; flex-direction: column; gap: 8px; }
+.a-turn.is-fresh { animation: a-fresh 1.8s ease-out; }
+@keyframes a-fresh { 0% { border-color: var(--a-accent); box-shadow: 0 0 0 3px var(--a-accent-soft); } 100% { border-color: var(--a-line); box-shadow: none; } }
+.a-turn-head { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--a-ink-soft); }
+.a-turn-thread { font-variant-numeric: tabular-nums; opacity: 0.8; }
+.a-turn-time { margin-left: auto; }
+.a-chan { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: var(--tr-radius-pill); font-weight: var(--tr-font-semibold); font-size: 11px; border: 1px solid transparent; }
+.a-chan svg { width: 12px; height: 12px; }
+.a-chan-blue { color: #93c5fd; background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.3); }
+.a-chan-green { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.3); }
+.a-chan-teal { color: #5eead4; background: rgba(20, 184, 166, 0.14); border-color: rgba(20, 184, 166, 0.3); }
+.a-chan-violet { color: #c4b5fd; background: rgba(139, 92, 246, 0.14); border-color: rgba(139, 92, 246, 0.3); }
+.a-chan-slate { color: var(--a-ink-soft); background: var(--a-sand); border-color: var(--a-line); }
+.a-turn-msg, .a-turn-reply, .a-turn-note { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.5; color: var(--a-ink); }
+.a-turn-msg svg, .a-turn-reply svg, .a-turn-note svg { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 3px; color: var(--a-ink-soft); }
+.a-turn-msg.is-owner { color: #fbbf24; }
+.a-turn-msg.is-owner svg { color: #fbbf24; }
+.a-turn-reply { padding: 8px 10px; border-radius: var(--tr-radius-md); background: var(--a-sand); border: 1px solid var(--a-line); color: var(--a-ink-soft); white-space: pre-wrap; }
+.a-turn-reply svg { color: var(--a-accent); }
+.a-turn-note { color: #fbbf24; }

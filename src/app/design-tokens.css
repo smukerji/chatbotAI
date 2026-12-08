@@ -1,0 +1,107 @@
+/**
+ * Dashboard design tokens — one shared vocabulary for every stylesheet under
+ * chatbot/dashboard (legacy tab pages and the agentic view both reuse the
+ * same underlying components, so this cascades to both).
+ *
+ * Palette research (user-requested redesign pass): modern B2B dashboards
+ * that read as "designed" rather than default — Linear, Vercel, and the
+ * broader dark-sidebar SaaS pattern — share three traits: (1) dark chrome
+ * is a deliberately tinted dark color, never flat/neutral black — Linear's
+ * own surfaces run #08090a/#0f1011, a near-black with a cool tint, not #000;
+ * (2) depth comes from subtle elevation (shadow + a slightly different
+ * surface tone per layer) rather than flat single-color fills; (3) exactly
+ * one accent color carries all interactive/brand meaning, reserved for that
+ * purpose, not decoration. Applied here on the brand's OWN existing colors,
+ * not a new invented palette: #2e58ea (primary, already dominant 64x across
+ * the real .scss files) stays the brand blue; --tr-color-primary-dark is
+ * that same blue darkened/desaturated into a navy-indigo (not generic
+ * black) for dark-chrome surfaces like the bot-switcher rail; and the warm
+ * orange already used throughout the real chat widget (send button, user
+ * message bubbles, "Connect" links — previously only informally present as
+ * --tr-color-warning's value) is promoted to a named --tr-color-accent so
+ * it's used deliberately as the one secondary color, the same role Linear's
+ * indigo-violet or Vercel's single accent plays.
+ */
+:root {
+  /* Spacing scale */
+  --tr-space-1: 4px;
+  --tr-space-2: 8px;
+  --tr-space-3: 12px;
+  --tr-space-4: 16px;
+  --tr-space-5: 24px;
+  --tr-space-6: 32px;
+
+  /* Radius scale — every one-off value (9px, 11px, 20px, 24px, 100px, 1000px)
+     in the audited files collapses to the nearest of these four. */
+  --tr-radius-sm: 8px;
+  --tr-radius-md: 12px;
+  --tr-radius-lg: 16px;
+  --tr-radius-pill: 999px;
+
+  /* Color palette — global default is the approved "Dark Glass" dark theme
+     (user-requested redesign pass: the dark palette is now the ONLY palette,
+     no .agentic-root/[?agentic=1] scoping — see MEMORY.md / project notes).
+     Values taken directly from the approved DarkGlass.dc.html mockup. */
+  --tr-color-primary: #2e58ea;
+  --tr-color-primary-hover: #5c8dff;
+  /* Brand blue darkened + desaturated toward navy-indigo — for dark-chrome
+     surfaces (bot rail, dark panels) so they read as "this app's dark mode"
+     instead of generic unstyled black. */
+  --tr-color-primary-dark: #161b33;
+  --tr-color-primary-dark-soft: #1f2748;
+  --tr-color-danger: #f87171;
+  --tr-color-success: #34d399;
+  --tr-color-warning: #ffb454;
+  /* The one secondary/accent color, reserved for interactive emphasis — the
+     same warm orange already dominant across the real chat widget (send
+     button, user bubbles, "Connect" links), now named and used on purpose. */
+  --tr-color-accent: #ff8a3d;
+  --tr-color-accent-hover: #fe632f;
+  --tr-color-accent-soft: rgba(255, 138, 61, 0.14);
+
+  --tr-color-bg: #0b0e1a;          /* page-level background — same on every route */
+  --tr-color-ink: #e3e5f0;         /* primary text */
+  --tr-color-heading: #f1f2f9;     /* headings */
+  --tr-color-muted: #9fa5c9;       /* captions, labels, helper text */
+  --tr-color-muted-soft: #696e89;  /* tertiary / faintest text */
+  --tr-color-border: rgba(255, 255, 255, 0.1);   /* standard card/input border */
+  --tr-color-border-strong: rgba(255, 255, 255, 0.18);
+  --tr-color-surface: #11162c;     /* card / panel background */
+  --tr-color-surface-alt: #171b2c; /* secondary / nested surface */
+  --tr-color-white: #fff;
+
+  /* Type scale */
+  --tr-text-xs: 12px;
+  --tr-text-sm: 14px;
+  --tr-text-base: 16px;
+  --tr-text-lg: 18px;
+  --tr-text-xl: 20px;
+  --tr-text-2xl: 24px;
+
+  --tr-font-regular: 400;
+  --tr-font-medium: 500;
+  --tr-font-semibold: 600;
+
+  /* Elevation scale — depth via shadow, not flat fills. Tinted toward the
+     brand ink color (not neutral gray) so shadows read as part of the same
+     palette instead of a generic drop-shadow. */
+  --tr-shadow-sm: 0 1px 2px rgba(20, 27, 51, 0.06);
+  --tr-shadow-md: 0 2px 10px rgba(20, 27, 51, 0.08);
+  --tr-shadow-lg: 0 10px 28px rgba(20, 27, 51, 0.14);
+  --tr-shadow-card: var(--tr-shadow-sm);
+  --tr-border-width: 1px;
+}
+
+/* Logged-in app only: the public marketing site never renders .tr-secure-root. */
+html:has(.tr-secure-root),
+body:has(.tr-secure-root) {
+  background: var(--tr-color-bg);
+  color: var(--tr-color-ink);
+  /* Native scrollbars, textarea resizers, date/select widgets render dark. */
+  color-scheme: dark;
+}
+
+.tr-secure-root {
+  min-height: calc(100vh - 70px);
+  background: var(--tr-color-bg);
+}

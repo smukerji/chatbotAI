@@ -15,12 +15,10 @@ enum CALLSTATUS {
   CONNECTING,
   LISTENING,
   SPEAKING,
-  CALLSTOP
+  CALLSTOP,
 }
 
-
 const vapi = new Vapi(process.env.NEXT_PUBLIC_VAP_API as string); // Vapi public key
-
 
 function AgentCall() {
   const [agent, setAgent] = useState<string | null>(null);
@@ -31,9 +29,12 @@ function AgentCall() {
 
   // --- Calling state ---
   const [isListening, setIsListening] = useState<CALLSTATUS>(CALLSTATUS.VOID);
-  const [realTimeSpeach, setRealTimeSpeach] = useState<{ role: string; message: string }>({
+  const [realTimeSpeach, setRealTimeSpeach] = useState<{
+    role: string;
+    message: string;
+  }>({
     role: "",
-    message: ""
+    message: "",
   });
 
   // --- Setup agent from URL ---
@@ -47,11 +48,14 @@ function AgentCall() {
   const startCall = () => {
     setRealTimeSpeach({ role: "", message: "" });
 
-    vapi.start(agent === "jessica" ? "7405ae23-f6a2-4e84-8146-6b401170dff2" : "defa6b42-9805-4c79-a379-d647b0a59854" );//defa6b42-9805-4c79-a379-d647b0a59854
+    vapi.start(
+      agent === "jessica"
+        ? "7405ae23-f6a2-4e84-8146-6b401170dff2"
+        : "defa6b42-9805-4c79-a379-d647b0a59854"
+    ); //defa6b42-9805-4c79-a379-d647b0a59854
     setIsListening(CALLSTATUS.CONNECTING);
     setCallEnded(false);
     setCallStatus("Calling To");
-
   };
 
   const stopCall = () => {
@@ -59,16 +63,15 @@ function AgentCall() {
 
     vapi.stop();
     setIsListening(CALLSTATUS.CALLSTOP);
-    
-
   };
 
   const muteCallHandler = () => {
-    if(isMuted){ // if the call is muted then unmute the call
+    if (isMuted) {
+      // if the call is muted then unmute the call
       vapi.setMuted(false);
       setIsMuted(false);
-    }
-    else{ // if the call is unmute then mute the call
+    } else {
+      // if the call is unmute then mute the call
       vapi.setMuted(true);
       setIsMuted(true);
     }
@@ -117,15 +120,18 @@ function AgentCall() {
   vapi.on("call-start", () => {
     setIsListening(CALLSTATUS.CONNECTING);
     setMuteButton(true);
-    setCallStatus("Connected With")
+    setCallStatus("Connected With");
   });
-
 
   return (
     <>
       <div className="agent-call-wrapper">
         <div className="agent-details">
-          <h2>{agent === "jessica" ? callStatus +" Jessica" : callStatus +" David"}</h2>
+          <h2>
+            {agent === "jessica"
+              ? callStatus + " Jessica"
+              : callStatus + " David"}
+          </h2>
           <p>Torri&apos;s Customer Service Agent</p>
 
           <div className="avatar-container">
@@ -139,34 +145,40 @@ function AgentCall() {
           </div>
 
           <div className="controls">
-            
-            {enableMuteButton &&  <button
-              className="icon-btn mic"
-              onClick={muteCallHandler}
-            >
-              <Image src={micIcon} className={`${isMuted ? 'img-red':''}`} alt="Mic" width={24} height={24} />
-            </button>
-            }
+            {enableMuteButton && (
+              <button className="icon-btn mic" onClick={muteCallHandler}>
+                <Image
+                  src={micIcon}
+                  className={`${isMuted ? "img-red" : ""}`}
+                  alt="Mic"
+                  width={24}
+                  height={24}
+                />
+              </button>
+            )}
             <button
               className={`icon-btn end-call`}
               onClick={
-                isListening === CALLSTATUS.VOID || isListening === CALLSTATUS.CALLSTOP
+                isListening === CALLSTATUS.VOID ||
+                isListening === CALLSTATUS.CALLSTOP
                   ? startCall
                   : stopCall
               }
             >
               <Image
                 src={
-                  isListening === CALLSTATUS.VOID || isListening === CALLSTATUS.CALLSTOP
+                  isListening === CALLSTATUS.VOID ||
+                  isListening === CALLSTATUS.CALLSTOP
                     ? callOutgoing
                     : callEnd
                 }
                 alt={
-                  isListening === CALLSTATUS.VOID || isListening === CALLSTATUS.CALLSTOP
+                  isListening === CALLSTATUS.VOID ||
+                  isListening === CALLSTATUS.CALLSTOP
                     ? "Start Call"
                     : "End Call"
                 }
-                className={`${isCallEnded ? 'img-green' : 'img-red'}`}
+                className={`${isCallEnded ? "img-green" : "img-red"}`}
                 width={24}
                 height={24}
               />
