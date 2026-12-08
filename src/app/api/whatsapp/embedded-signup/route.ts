@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 /**
  * Official WhatsApp connection for one bot, via Meta Embedded Signup.
  *   GET    ?chatbotId=                      -> current number (no secrets)
- *   POST   { chatbotId, code, wabaId, phoneNumberId, businessId? }
+ *   POST   { chatbotId, code, wabaId?, phoneNumberId?, businessId? }
  *          finishes signup: the engine swaps the one-time code for the business's
  *          token server-side, subscribes, registers the number and stores it encrypted
  *   DELETE ?chatbotId=                      -> disconnect
@@ -45,17 +45,18 @@ export async function POST(req: NextRequest) {
   if (typeof code !== "string" || !code || code.length > 2048) {
     return NextResponse.json({ error: "Missing signup code from Meta." }, { status: 400 });
   }
-  if (!META_ID.test(String(wabaId ?? "")) || !META_ID.test(String(phoneNumberId ?? ""))) {
-    return NextResponse.json({ error: "Meta did not return a WhatsApp account and number." }, { status: 400 });
-  }
-  if (businessId && !META_ID.test(String(businessId))) {
-    return NextResponse.json({ error: "Invalid business id." }, { status: 400 });
+  // The ids are optional: if Meta's popup did not pass them to the page, the engine
+  // finds them from what the customer granted in this signup.
+  for (const id of [wabaId, phoneNumberId, businessId]) {
+    if (id && !META_ID.test(String(id))) {
+      return NextResponse.json({ error: "Invalid id from Meta." }, { status: 400 });
+    }
   }
   try {
     const result = await engineWhatsApp(chatbotId, "POST", {
       code,
-      waba_id: String(wabaId),
-      phone_number_id: String(phoneNumberId),
+      waba_id: wabaId ? String(wabaId) : "",
+      phone_number_id: phoneNumberId ? String(phoneNumberId) : "",
       business_id: businessId ? String(businessId) : "",
     });
     return NextResponse.json(result);
