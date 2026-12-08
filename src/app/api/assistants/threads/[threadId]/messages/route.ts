@@ -44,17 +44,6 @@ function streamAgentReplyAsSSE(agentResult: {
   });
 }
 
-function streamErrorAsSSE(message: string): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder();
-  return new ReadableStream({
-    start(controller) {
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "error", message })}\n\n`));
-      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-      controller.close();
-    },
-  });
-}
-
 const SSE_HEADERS = {
   "Content-Type": "text/event-stream",
   "Cache-Control": "no-cache",
@@ -81,7 +70,9 @@ export async function POST(request: any, { params: { threadId } }: any) {
   ]);
 
   if (!chatbotRecord?.userId) {
-    return new Response(streamErrorAsSSE("This assistant is not available."), { headers: SSE_HEADERS });
+    return new Response(streamAgentReplyAsSSE({ text: "This assistant is not available right now." }), {
+      headers: SSE_HEADERS,
+    });
   }
 
   try {
@@ -97,9 +88,12 @@ export async function POST(request: any, { params: { threadId } }: any) {
     return new Response(streamAgentReplyAsSSE(agentResult), { headers: SSE_HEADERS });
   } catch (err: any) {
     console.error("[widget] agent turn failed:", err?.message ?? err);
-    return new Response(streamErrorAsSSE("Sorry, something went wrong. Please try again."), {
-      headers: SSE_HEADERS,
-    });
+    // Sent as a normal reply so every widget shows it; an SSE error event only
+    // stops the typing indicator and leaves the customer looking at silence.
+    return new Response(
+      streamAgentReplyAsSSE({ text: "Sorry, I couldn't answer that just now. Please try again in a moment." }),
+      { headers: SSE_HEADERS }
+    );
   }
 }
 
