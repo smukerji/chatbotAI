@@ -238,8 +238,8 @@ function ChatV2({
 
   /// deepagents harness trace/approval metadata for the in-flight reply —
   /// mirrors currentToolSources' lifecycle (set on stream event, attached to
-  /// the message on "completed"). Only ever populated when
-  /// DEEPAGENTS_WIDGET_ENABLED is on server-side; stays empty otherwise.
+  /// the message on "completed"). Filled from the torri.agent_meta event every
+  /// web turn now sends (all web chat runs on the agent harness).
   const currentAgentMeta = useRef<{
     trace: any[];
     pendingApprovalId: string | null;
