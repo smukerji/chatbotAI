@@ -20,6 +20,8 @@ const APP_ID = process.env.NEXT_PUBLIC_META_APP_ID || "";
 const CONFIG_ID = process.env.NEXT_PUBLIC_META_ES_CONFIG_ID || "";
 const SDK_VERSION = process.env.NEXT_PUBLIC_META_GRAPH_VERSION || "v21.0";
 const API = "/api/whatsapp/embedded-signup";
+// Must be listed exactly in the Meta app's Valid OAuth redirect URIs.
+const CALLBACK_PATH = "/whatsapp/meta-callback";
 
 type Status = {
   connected: boolean;
@@ -32,39 +34,6 @@ type Status = {
 
 type SessionInfo = { waba_id?: string; phone_number_id?: string; business_id?: string };
 
-declare global {
-  interface Window {
-    FB?: any;
-    fbAsyncInit?: () => void;
-  }
-}
-
-let sdkPromise: Promise<any> | null = null;
-
-/** Load and init Meta's JS SDK once per page. */
-function loadFacebookSdk(): Promise<any> {
-  if (typeof window === "undefined") return Promise.reject(new Error("no window"));
-  if (window.FB) return Promise.resolve(window.FB);
-  if (sdkPromise) return sdkPromise;
-  sdkPromise = new Promise((resolve, reject) => {
-    window.fbAsyncInit = () => {
-      window.FB.init({ appId: APP_ID, autoLogAppEvents: true, xfbml: false, version: SDK_VERSION });
-      resolve(window.FB);
-    };
-    const script = document.createElement("script");
-    script.src = "https://connect.facebook.net/en_US/sdk.js";
-    script.async = true;
-    script.defer = true;
-    script.crossOrigin = "anonymous";
-    script.onerror = () => {
-      sdkPromise = null;
-      reject(new Error("Could not load Meta's sign-in. Check your connection or ad-blocker."));
-    };
-    document.body.appendChild(script);
-  });
-  return sdkPromise;
-}
-
 const QUALITY: Record<string, string> = { GREEN: "High quality", YELLOW: "Medium quality", RED: "Low quality" };
 
 export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
@@ -73,6 +42,7 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
   const [error, setError] = useState<string>("");
   const sessionInfo = useRef<SessionInfo>({});
   const lastEvent = useRef<string>("");
+  const pendingState = useRef<string>("");
   const configured = !!APP_ID && !!CONFIG_ID;
 
   const refresh = useCallback(async () => {
@@ -126,11 +96,43 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const finish = async (code: string, pageUrl: string) => {
+  // Our callback page (/whatsapp/meta-callback) hands back the one-time code. It may
+  // arrive twice (opener message + BroadcastChannel); the state check takes it once.
+  const finishRef = useRef<(code: string, redirectUri: string) => void>(() => {});
+  useEffect(() => {
+    const onOAuth = (p: any) => {
+      if (p?.type !== "TORRI_META_OAUTH") return;
+      if (!pendingState.current || p.state !== pendingState.current) return;
+      pendingState.current = "";
+      if (!p.code) {
+        setBusy("");
+        setError(p.error ? `Meta: ${String(p.error).slice(0, 200)}` : "WhatsApp setup was cancelled.");
+        return;
+      }
+      finishRef.current(String(p.code), `${window.location.origin}${CALLBACK_PATH}`);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin === window.location.origin) onOAuth(event.data);
+    };
+    window.addEventListener("message", onMessage);
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new BroadcastChannel("torri-meta-oauth");
+      channel.onmessage = (event) => onOAuth(event.data);
+    } catch {
+      /* very old browser: the opener message still works */
+    }
+    return () => {
+      window.removeEventListener("message", onMessage);
+      channel?.close();
+    };
+  }, []);
+
+  const finish = async (code: string, redirectUri: string) => {
     setBusy("finishing");
     // The ids event and the code callback can arrive in either order. If the ids never
     // come, the server finds them from what the customer granted in this signup.
-    for (let i = 0; i < 100 && !sessionInfo.current.phone_number_id; i++) {
+    for (let i = 0; i < 30 && !sessionInfo.current.phone_number_id; i++) {
       await new Promise((r) => setTimeout(r, 100));
     }
     const info = sessionInfo.current;
@@ -147,7 +149,7 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
           wabaId: info.waba_id,
           phoneNumberId: info.phone_number_id,
           businessId: info.business_id,
-          pageUrl,
+          redirectUri,
         }),
       });
       const data = await r.json().catch(() => ({}));
@@ -164,40 +166,54 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
     }
   };
 
-  const connect = async () => {
+  finishRef.current = finish;
+
+  const connect = () => {
     setError("");
     sessionInfo.current = {};
     lastEvent.current = "";
-    setBusy("popup");
-    let FB: any;
-    try {
-      FB = await loadFacebookSdk();
-    } catch (e: any) {
-      setBusy("");
-      setError(e?.message || "Could not load Meta's sign-in.");
+    // Our own Meta dialog with one fixed redirect_uri (not FB.login): a code from the SDK
+    // popup is tied to a redirect_uri Meta never tells us, so the server can't swap it
+    // (error 100 / 36008). With an explicit one, the swap uses exactly the same address.
+    const redirectUri = `${window.location.origin}${CALLBACK_PATH}`;
+    const state =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    pendingState.current = state;
+    const params = new URLSearchParams({
+      client_id: APP_ID,
+      config_id: CONFIG_ID,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      override_default_response_type: "true",
+      state,
+      extras: JSON.stringify({ setup: {}, featureType: "", sessionInfoVersion: "3" }),
+    });
+    const w = 640;
+    const h = 760;
+    const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);
+    const top = Math.max(0, window.screenY + (window.outerHeight - h) / 2);
+    // Opened straight from the click (no await before it) so pop-up blockers allow it.
+    const popup = window.open(
+      `https://www.facebook.com/${SDK_VERSION}/dialog/oauth?${params.toString()}`,
+      "torri-wa-signup",
+      `popup=yes,width=${w},height=${h},left=${left},top=${top}`
+    );
+    if (!popup) {
+      pendingState.current = "";
+      setError("Your browser blocked Meta's window. Allow pop-ups for this site and try again.");
       return;
     }
-    // Meta may tie the code to the page that opened the popup; the server needs it to
-    // swap the code (see engine _exchange_code).
-    const pageUrl = window.location.href;
-    // FB.login needs a plain (non-async) callback.
-    FB.login(
-      (response: any) => {
-        const code = response?.authResponse?.code;
-        if (code) {
-          finish(code, pageUrl);
-        } else {
-          setBusy("");
-          setError((prev) => prev || "WhatsApp setup was cancelled.");
-        }
-      },
-      {
-        config_id: CONFIG_ID,
-        response_type: "code",
-        override_default_response_type: true,
-        extras: { setup: {} },
+    setBusy("popup");
+    // If the owner closes Meta's window, let them try again. A code that still arrives
+    // later (pendingState is kept) is handled normally.
+    const timer = window.setInterval(() => {
+      if (popup.closed) {
+        window.clearInterval(timer);
+        window.setTimeout(() => setBusy((b) => (b === "popup" ? "" : b)), 1500);
       }
-    );
+    }, 800);
   };
 
   const disconnect = async () => {
