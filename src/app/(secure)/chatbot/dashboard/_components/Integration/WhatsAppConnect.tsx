@@ -126,7 +126,7 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const finish = async (code: string) => {
+  const finish = async (code: string, pageUrl: string) => {
     setBusy("finishing");
     // The ids event and the code callback can arrive in either order. If the ids never
     // come, the server finds them from what the customer granted in this signup.
@@ -147,6 +147,7 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
           wabaId: info.waba_id,
           phoneNumberId: info.phone_number_id,
           businessId: info.business_id,
+          pageUrl,
         }),
       });
       const data = await r.json().catch(() => ({}));
@@ -176,12 +177,15 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
       setError(e?.message || "Could not load Meta's sign-in.");
       return;
     }
+    // Meta may tie the code to the page that opened the popup; the server needs it to
+    // swap the code (see engine _exchange_code).
+    const pageUrl = window.location.href;
     // FB.login needs a plain (non-async) callback.
     FB.login(
       (response: any) => {
         const code = response?.authResponse?.code;
         if (code) {
-          finish(code);
+          finish(code, pageUrl);
         } else {
           setBusy("");
           setError((prev) => prev || "WhatsApp setup was cancelled.");

@@ -76,6 +76,14 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // WhatsApp Embedded Signup lives in the dashboard. Chrome's FedCM makes the
+        // Facebook SDK skip the classic popup, so Meta never posts the WA_EMBEDDED_SIGNUP
+        // ids back and ties the code to a redirect_uri we can't know. Opt out of FedCM
+        // here so the SDK uses the popup flow Meta documents.
+        source: "/chatbot/:path*",
+        headers: [{ key: "Permissions-Policy", value: "identity-credentials-get=()" }],
+      },
+      {
         // matching all API routes
         source: "/:path*",
         headers: [
