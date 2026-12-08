@@ -72,6 +72,7 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
   const [busy, setBusy] = useState<"" | "popup" | "finishing" | "disconnecting">("");
   const [error, setError] = useState<string>("");
   const sessionInfo = useRef<SessionInfo>({});
+  const lastEvent = useRef<string>("");
   const configured = !!APP_ID && !!CONFIG_ID;
 
   const refresh = useCallback(async () => {
@@ -105,6 +106,9 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
         return;
       }
       if (data?.type !== "WA_EMBEDDED_SIGNUP") return;
+      lastEvent.current = String(data.event || "");
+      // Ids only, never the code — safe to leave in the console for support.
+      console.info("[whatsapp-connect] Meta event:", lastEvent.current, Object.keys(data.data || {}).join(","));
       if (String(data.event || "").startsWith("FINISH")) {
         sessionInfo.current = {
           waba_id: data.data?.waba_id,
@@ -124,15 +128,14 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
 
   const finish = async (code: string) => {
     setBusy("finishing");
-    // The ids event and the code callback can arrive in either order.
-    for (let i = 0; i < 30 && !sessionInfo.current.phone_number_id; i++) {
+    // The ids event and the code callback can arrive in either order. If the ids never
+    // come, the server finds them from what the customer granted in this signup.
+    for (let i = 0; i < 100 && !sessionInfo.current.phone_number_id; i++) {
       await new Promise((r) => setTimeout(r, 100));
     }
     const info = sessionInfo.current;
-    if (!info.waba_id || !info.phone_number_id) {
-      setBusy("");
-      setError("Meta didn't return a WhatsApp number. Please run the setup again and pick a number.");
-      return;
+    if (!info.phone_number_id) {
+      console.info("[whatsapp-connect] no ids from Meta (last event:", lastEvent.current || "none", ") — server will look them up");
     }
     try {
       const r = await fetch(API, {
@@ -163,6 +166,7 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
   const connect = async () => {
     setError("");
     sessionInfo.current = {};
+    lastEvent.current = "";
     setBusy("popup");
     let FB: any;
     try {
