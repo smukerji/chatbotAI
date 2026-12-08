@@ -181,11 +181,57 @@ async function returningCustomerBriefing(ctx: SharedContext): Promise<string> {
   }
 }
 
+/** What this bot can actually do, from what the owner has connected. */
+type Capabilities = { booking: boolean; commerce: boolean };
+const ALL_CAPABILITIES: Capabilities = { booking: true, commerce: true };
+
+/**
+ * Same rules the old reply path used (assistant-tools.ts): booking needs a
+ * connected Google Calendar, store lookups need a Shopify token. Without this
+ * every bot was offered booking-agent and happily "booked" appointments for a
+ * business with no calendar. Fails open, so a database hiccup never removes a
+ * capability a bot really has.
+ */
+async function botCapabilities(chatbotId: string): Promise<Capabilities> {
+  try {
+    const db = (await clientPromise).db();
+    const [record, calendar] = await Promise.all([
+      db.collection("user-chatbots").findOne({ chatbotId }, { projection: { "integrations.shopify.token": 1 } }),
+      db.collection("google-calendar-tokens").findOne({ chatbotId }, { projection: { _id: 1 } }),
+    ]);
+    return { booking: !!calendar, commerce: !!record?.integrations?.shopify?.token };
+  } catch {
+    return ALL_CAPABILITIES;
+  }
+}
+
+/** Tells the orchestrator which subagents are missing and what to do instead. */
+function capabilityNotes(caps: Capabilities): string[] {
+  const notes: string[] = [];
+  if (!caps.booking) {
+    notes.push(
+      "<no_online_booking>\nThis business has not connected a booking calendar, so there is no booking-agent. " +
+        "Never say an appointment is booked, rescheduled or cancelled. If the customer wants to book, say you " +
+        "can't book it directly here and offer to pass their request to the team; when they share contact " +
+        "details, delegate them to lead-agent with the requested service and time in the task.\n</no_online_booking>"
+    );
+  }
+  if (!caps.commerce) {
+    notes.push(
+      "<no_connected_store>\nThis business has no connected online store, so there is no commerce-agent and no " +
+        "way to look up live products, stock or orders. Answer product questions from knowledge-agent only, " +
+        "and never claim to have checked an order.\n</no_connected_store>"
+    );
+  }
+  return notes;
+}
+
 async function buildAgent(
   ctx: SharedContext,
   model?: string,
   baseInstruction?: string,
-  turnNotes: string[] = []
+  turnNotes: string[] = [],
+  caps: Capabilities = ALL_CAPABILITIES
 ) {
   const checkpointer = await getCheckpointer();
   const base = baseInstruction?.trim()
@@ -204,8 +250,8 @@ async function buildAgent(
     systemPrompt,
     subagents: [
       buildKnowledgeAgent(ctx),
-      buildCommerceAgent(ctx),
-      buildBookingAgent(ctx),
+      ...(caps.commerce ? [buildCommerceAgent(ctx)] : []),
+      ...(caps.booking ? [buildBookingAgent(ctx)] : []),
       buildLeadAgent(ctx),
     ],
     checkpointer,
@@ -348,14 +394,16 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
   if (viaEngine) return viaEngine;
 
   ctx.bookingApprovalRequired = await bookingApprovalRequired(params.chatbotId);
-  const turnNotes = (
-    await Promise.all([
-      supersedePendingApprovals(params.chatbotId, params.threadId).catch(() => ""),
-      consumeHandBackNote(params.chatbotId, params.threadId).catch(() => ""),
-    ])
-  ).filter(Boolean);
+  const [caps, ...notes] = await Promise.all([
+    botCapabilities(params.chatbotId),
+    supersedePendingApprovals(params.chatbotId, params.threadId).catch(() => ""),
+    consumeHandBackNote(params.chatbotId, params.threadId).catch(() => ""),
+  ]);
+  const turnNotes = [...capabilityNotes(caps), ...notes.filter(Boolean)];
 
-  const agent = await buildAgent(ctx, params.model, params.baseInstruction, turnNotes);
+  // A resumed approval (resumeAgentInner) keeps every subagent: the paused
+  // tool call must still exist even if the integration was disconnected since.
+  const agent = await buildAgent(ctx, params.model, params.baseInstruction, turnNotes, caps);
   const config = { configurable: { thread_id: `${params.chatbotId}:${params.threadId}` } };
   const sinceIndex = await priorMessageCount(agent, config);
 
