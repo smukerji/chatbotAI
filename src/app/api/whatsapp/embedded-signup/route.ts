@@ -30,6 +30,14 @@ function samePageUrl(req: NextRequest, pageUrl: unknown): string {
   }
 }
 
+/** Our Meta callback page on this site (what the dialog used as redirect_uri), else "". */
+function ownCallbackUrl(req: NextRequest, redirectUri: unknown): string {
+  const url = samePageUrl(req, redirectUri);
+  if (!url) return "";
+  const u = new URL(url);
+  return u.pathname === "/whatsapp/meta-callback" && !u.search ? url : "";
+}
+
 function fail(err: unknown) {
   if (err instanceof EngineRequestError) {
     return NextResponse.json({ error: err.message, step: err.step }, { status: err.status });
@@ -54,7 +62,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const { chatbotId, code, wabaId, phoneNumberId, businessId, pageUrl } = body ?? {};
+  const { chatbotId, code, wabaId, phoneNumberId, businessId, pageUrl, redirectUri } = body ?? {};
   if (!(await ownerOf(chatbotId))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   if (typeof code !== "string" || !code || code.length > 2048) {
     return NextResponse.json({ error: "Missing signup code from Meta." }, { status: 400 });
@@ -74,6 +82,8 @@ export async function POST(req: NextRequest) {
       business_id: businessId ? String(businessId) : "",
       // Meta may tie the code to the page that opened its popup; only our own origin.
       page_url: samePageUrl(req, pageUrl),
+      // The exact redirect_uri our own Meta dialog used; the code swap must repeat it.
+      redirect_uri: ownCallbackUrl(req, redirectUri),
     });
     return NextResponse.json(result);
   } catch (err) {

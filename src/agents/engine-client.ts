@@ -156,7 +156,7 @@ export class EngineRequestError extends Error {
 export async function engineWhatsApp(
   chatbotId: string,
   method: "GET" | "POST" | "DELETE",
-  body?: { code: string; waba_id: string; phone_number_id: string; business_id?: string }
+  body?: { code: string; waba_id: string; phone_number_id: string; business_id?: string; page_url?: string; redirect_uri?: string }
 ): Promise<EngineWhatsApp | { disconnected: boolean }> {
   if (!engineEnabled()) throw new EngineRequestError(503, "The Torri agent engine is not configured.");
   const path = method === "POST" ? "/whatsapp/embedded-signup" : "/whatsapp";
