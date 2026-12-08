@@ -18,6 +18,8 @@ import { buildLeadAgent } from "./subagents/lead-agent";
 import { buildLeadTools } from "./tools/lead-tools";
 import { StepRecorder, type AgentStep } from "./step-recorder";
 import { findContactInText } from "./rules";
+import { recordTurn } from "./activity-log";
+import { engineTurn } from "./engine-client";
 import {
   bookingApprovalRequired,
   consumeHandBackNote,
@@ -115,6 +117,8 @@ export type CallAgentResult = {
   /** The owner has taken this conversation over: the AI did not run and
    * `text` is a short holding line. */
   takenOver?: boolean;
+  /** This turn ran on the agent engine (it keeps its own activity log). */
+  viaEngine?: boolean;
 };
 
 export type ResumeAgentParams = {
@@ -337,6 +341,12 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
     };
   }
 
+  // Bot runs on the agent engine: same channels, same approvals, engine agent.
+  const viaEngine = await runOnEngine(ctx, params, {
+    message: params.userQuery,
+  });
+  if (viaEngine) return viaEngine;
+
   ctx.bookingApprovalRequired = await bookingApprovalRequired(params.chatbotId);
   const turnNotes = (
     await Promise.all([
@@ -396,6 +406,9 @@ async function resumeAgentInner(params: ResumeAgentParams): Promise<CallAgentRes
     channel: params.channel,
     verifiedPhone: asVerifiedPhone(params.verifiedPhone),
   });
+  const viaEngine = await runOnEngine(ctx, params, { decision: params.decision });
+  if (viaEngine) return viaEngine;
+
   // Resuming a paused approval: the graph must be rebuilt WITH the approval
   // step it paused in, even if the owner has since switched approvals off.
   ctx.bookingApprovalRequired = true;
@@ -459,14 +472,78 @@ function logTurn(kind: string, chatbotId: string, threadId: string, r: CallAgent
   if (r.pendingApprovalId) console.log("   ⏸ waiting for owner approval");
 }
 
+/**
+ * Run this turn on the agent engine when the bot is linked to it. Keeps the
+ * app's own approval queue: a paused engine turn is saved as a pending
+ * approval exactly like an in-app one, and the owner's decision comes back
+ * through resumeAgent. Returns null when the bot is not on the engine.
+ */
+async function runOnEngine(
+  ctx: SharedContext,
+  params: { model?: string; baseInstruction?: string },
+  turn: { message?: string; decision?: ResumeAgentParams["decision"] }
+): Promise<CallAgentResult | null> {
+  const started = Date.now();
+  const r = await engineTurn(ctx.chatbotId, {
+    threadId: ctx.threadId,
+    message: turn.message,
+    decision: turn.decision,
+    channel: ctx.channel,
+    verifiedPhone: ctx.verifiedPhone,
+  });
+  if (!r) return null;
+  if (turn.message) {
+    // The engine already cancelled any approval still pending on this thread.
+    await supersedePendingApprovals(ctx.chatbotId, ctx.threadId).catch(() => "");
+  }
+  const base = { trace: r.trace, steps: r.steps, ms: Date.now() - started, viaEngine: true };
+  if (r.pendingActions.length) {
+    await persistPendingApproval(ctx, { actionRequests: r.pendingActions }, params);
+    return {
+      ...base,
+      text: "Let me check on that and get back to you shortly.",
+      pendingApprovalId: `${ctx.chatbotId}:${ctx.threadId}`,
+    };
+  }
+  return { ...base, text: r.reply };
+}
+
 export async function callAgent(params: CallAgentParams): Promise<CallAgentResult> {
   const r = await callAgentInner(params);
   logTurn("message", params.chatbotId, params.threadId, r);
+  // Engine turns are logged by the engine (and shown via /api/agents/activity).
+  if (!r.viaEngine) void recordTurn({
+    chatbotId: params.chatbotId,
+    threadId: params.threadId,
+    channel: params.channel ?? "web",
+    kind: "message",
+    customerMessage: params.userQuery,
+    reply: r.text,
+    trace: r.trace,
+    steps: r.steps ?? [],
+    ms: r.ms ?? null,
+    pendingApproval: !!r.pendingApprovalId,
+    takenOver: !!r.takenOver,
+  });
   return r;
 }
 
 export async function resumeAgent(params: ResumeAgentParams): Promise<CallAgentResult> {
   const r = await resumeAgentInner(params);
-  logTurn(`approval ${params.decision?.type ?? ""}`.trim(), params.chatbotId, params.threadId, r);
+  const kind = `approval ${params.decision?.type ?? ""}`.trim();
+  logTurn(kind, params.chatbotId, params.threadId, r);
+  if (!r.viaEngine) void recordTurn({
+    chatbotId: params.chatbotId,
+    threadId: params.threadId,
+    channel: params.channel ?? "web",
+    kind,
+    customerMessage: null,
+    reply: r.text,
+    trace: r.trace,
+    steps: r.steps ?? [],
+    ms: r.ms ?? null,
+    pendingApproval: !!r.pendingApprovalId,
+    takenOver: false,
+  });
   return r;
 }

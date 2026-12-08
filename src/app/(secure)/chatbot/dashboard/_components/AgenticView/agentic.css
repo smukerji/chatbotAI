@@ -111,6 +111,7 @@ button.a-trace:focus-visible { outline: 2px solid var(--a-accent); outline-offse
 .a-tl-status.is-paused { color: #fbbf24; }
 .a-tl-code { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--a-sand); border: 1px solid var(--a-line); color: #a5b4fc; font-size: 10.5px; }
 .a-tl-time { margin-left: 8px; color: var(--a-ink-soft); font-variant-numeric: tabular-nums; opacity: 0.8; }
+.a-tl-by { margin-left: 8px; font-size: 0.85em; color: var(--a-ink-soft); padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; opacity: 0.75; }
 .a-tl-note { font-size: 11px; color: var(--a-ink-soft); opacity: 0.9; }
 
 /* ---- inline approval card ---- */
@@ -1021,3 +1022,38 @@ button.a-kpi:hover { transform: translateY(-2px); box-shadow: 0 10px 24px color-
 @media (prefers-reduced-motion: reduce) {
   .agentic-root *, .agentic-root *::before { animation: none !important; transition: none !important; }
 }
+
+/* ---- live agent activity panel ---- */
+.a-activity { display: flex; flex-direction: column; gap: 12px; font-family: var(--a-font-body); }
+.a-activity-live {
+  display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--a-ink-soft);
+  padding: 8px 12px; border: 1px solid var(--a-line); border-radius: var(--tr-radius-pill);
+  background: linear-gradient(90deg, var(--a-live-soft), transparent 70%);
+}
+.a-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--a-live); box-shadow: 0 0 0 0 var(--a-live-soft); animation: a-pulse 1.6s ease-out infinite; }
+@keyframes a-pulse { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5); } 100% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); } }
+@media (prefers-reduced-motion: reduce) { .a-live-dot { animation: none; } .a-turn.is-fresh { animation: none; } }
+.a-activity-empty { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; color: var(--a-ink-soft); padding: 14px; border: 1px dashed var(--a-line); border-radius: var(--tr-radius-md); }
+.a-activity-empty svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a-accent); }
+.a-activity-empty b { color: var(--a-ink); }
+.a-activity-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.a-turn { padding: 12px; border: 1px solid var(--a-line); border-radius: var(--tr-radius-md); background: var(--a-paper); display: flex; flex-direction: column; gap: 8px; }
+.a-turn.is-fresh { animation: a-fresh 1.8s ease-out; }
+@keyframes a-fresh { 0% { border-color: var(--a-accent); box-shadow: 0 0 0 3px var(--a-accent-soft); } 100% { border-color: var(--a-line); box-shadow: none; } }
+.a-turn-head { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--a-ink-soft); }
+.a-turn-thread { font-variant-numeric: tabular-nums; opacity: 0.8; }
+.a-turn-time { margin-left: auto; }
+.a-chan { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: var(--tr-radius-pill); font-weight: var(--tr-font-semibold); font-size: 11px; border: 1px solid transparent; }
+.a-chan svg { width: 12px; height: 12px; }
+.a-chan-blue { color: #93c5fd; background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.3); }
+.a-chan-green { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.3); }
+.a-chan-teal { color: #5eead4; background: rgba(20, 184, 166, 0.14); border-color: rgba(20, 184, 166, 0.3); }
+.a-chan-violet { color: #c4b5fd; background: rgba(139, 92, 246, 0.14); border-color: rgba(139, 92, 246, 0.3); }
+.a-chan-slate { color: var(--a-ink-soft); background: var(--a-sand); border-color: var(--a-line); }
+.a-turn-msg, .a-turn-reply, .a-turn-note { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.5; color: var(--a-ink); }
+.a-turn-msg svg, .a-turn-reply svg, .a-turn-note svg { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 3px; color: var(--a-ink-soft); }
+.a-turn-msg.is-owner { color: #fbbf24; }
+.a-turn-msg.is-owner svg { color: #fbbf24; }
+.a-turn-reply { padding: 8px 10px; border-radius: var(--tr-radius-md); background: var(--a-sand); border: 1px solid var(--a-line); color: var(--a-ink-soft); white-space: pre-wrap; }
+.a-turn-reply svg { color: var(--a-accent); }
+.a-turn-note { color: #fbbf24; }

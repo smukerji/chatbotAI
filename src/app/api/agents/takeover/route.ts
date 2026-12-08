@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import clientPromise from "@/db";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { setTakeover } from "@/agents/conversation-control";
+import { ownerOf } from "../_lib/owner";
 
 export const runtime = "nodejs";
 
@@ -14,15 +13,6 @@ export const runtime = "nodejs";
  * While a conversation is taken over, callAgent() returns takenOver and every
  * channel stays silent; the owner answers on the channel itself.
  */
-async function ownerOf(chatbotId: string): Promise<string | null> {
-  const session: any = await getServerSession(authOptions);
-  const uid = session?.user?.id ? String(session.user.id) : null;
-  if (!uid || !chatbotId) return null;
-  const db = (await clientPromise).db();
-  const bot = await db.collection("chatbot-settings").findOne({ chatbotId }, { projection: { userId: 1 } });
-  return bot && String(bot.userId) === uid ? uid : null;
-}
-
 export async function GET(req: NextRequest) {
   const chatbotId = req.nextUrl.searchParams.get("chatbotId") ?? "";
   const threadId = req.nextUrl.searchParams.get("threadId");

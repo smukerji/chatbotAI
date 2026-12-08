@@ -1,0 +1,75 @@
+import { NextRequest, NextResponse } from "next/server";
+import { ownerOf } from "@/app/api/agents/_lib/owner";
+import { EngineRequestError, engineWhatsApp } from "@/agents/engine-client";
+
+export const runtime = "nodejs";
+
+/**
+ * Official WhatsApp connection for one bot, via Meta Embedded Signup.
+ *   GET    ?chatbotId=                      -> current number (no secrets)
+ *   POST   { chatbotId, code, wabaId, phoneNumberId, businessId? }
+ *          finishes signup: the engine swaps the one-time code for the business's
+ *          token server-side, subscribes, registers the number and stores it encrypted
+ *   DELETE ?chatbotId=                      -> disconnect
+ * Only the logged-in owner of the bot may call any of these.
+ */
+
+const META_ID = /^\d{5,25}$/;
+
+function fail(err: unknown) {
+  if (err instanceof EngineRequestError) {
+    return NextResponse.json({ error: err.message, step: err.step }, { status: err.status });
+  }
+  console.error("[api/whatsapp/embedded-signup] failed:", (err as any)?.message);
+  return NextResponse.json({ error: "WhatsApp connection failed. Please try again." }, { status: 500 });
+}
+
+export async function GET(req: NextRequest) {
+  const chatbotId = req.nextUrl.searchParams.get("chatbotId") ?? "";
+  if (!(await ownerOf(chatbotId))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  try {
+    return NextResponse.json(await engineWhatsApp(chatbotId, "GET"));
+  } catch (err) {
+    // The page must still render when the engine is off: report "not connected".
+    if (err instanceof EngineRequestError && (err.status === 409 || err.status === 503)) {
+      return NextResponse.json({ connected: false, unavailable: err.message });
+    }
+    return fail(err);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const { chatbotId, code, wabaId, phoneNumberId, businessId } = body ?? {};
+  if (!(await ownerOf(chatbotId))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  if (typeof code !== "string" || !code || code.length > 2048) {
+    return NextResponse.json({ error: "Missing signup code from Meta." }, { status: 400 });
+  }
+  if (!META_ID.test(String(wabaId ?? "")) || !META_ID.test(String(phoneNumberId ?? ""))) {
+    return NextResponse.json({ error: "Meta did not return a WhatsApp account and number." }, { status: 400 });
+  }
+  if (businessId && !META_ID.test(String(businessId))) {
+    return NextResponse.json({ error: "Invalid business id." }, { status: 400 });
+  }
+  try {
+    const result = await engineWhatsApp(chatbotId, "POST", {
+      code,
+      waba_id: String(wabaId),
+      phone_number_id: String(phoneNumberId),
+      business_id: businessId ? String(businessId) : "",
+    });
+    return NextResponse.json(result);
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const chatbotId = req.nextUrl.searchParams.get("chatbotId") ?? "";
+  if (!(await ownerOf(chatbotId))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  try {
+    return NextResponse.json(await engineWhatsApp(chatbotId, "DELETE"));
+  } catch (err) {
+    return fail(err);
+  }
+}

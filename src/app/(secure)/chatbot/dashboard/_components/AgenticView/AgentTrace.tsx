@@ -14,13 +14,15 @@ import {
 import "./agentic.css";
 
 export type AgentTraceEntry = { subagent: string; task: string };
-export type AgentStep = { tool: string; ok: boolean; ms: number; note?: string };
+/** `agent`: which agent ran the tool (engine turns only, e.g. "booking-agent"). */
+export type AgentStep = { tool: string; ok: boolean; ms: number; note?: string; agent?: string };
 
 const ICONS: Record<string, any> = {
   "knowledge-agent": ClipboardList,
   "commerce-agent": Package,
   "booking-agent": CalendarClock,
   "lead-agent": Users,
+  "customer-agent": Users,
 };
 
 const HELPER_LABEL: Record<string, string> = {
@@ -28,6 +30,8 @@ const HELPER_LABEL: Record<string, string> = {
   "commerce-agent": "Products agent",
   "booking-agent": "Booking agent",
   "lead-agent": "Contacts agent",
+  "customer-agent": "Contacts agent",
+  coordinator: "Main agent",
 };
 
 const TOOL_LABEL: Record<string, string> = {
@@ -38,6 +42,11 @@ const TOOL_LABEL: Record<string, string> = {
   delete_booking: "Cancelled a booking",
   save_lead: "Saved contact details",
   get_lead: "Read contact details",
+  search_knowledge_base: "Searched this business's knowledge base",
+  search_web: "Checked the business's website",
+  find_product: "Looked up a product",
+  get_products: "Listed products",
+  get_customer_orders: "Looked up the customer's orders",
 };
 
 const secs = (ms?: number | null) => (ms == null ? "" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -50,13 +59,15 @@ export default function AgentTrace({
   pendingApprovalId,
   steps = [],
   ms = null,
+  defaultOpen = false,
 }: {
   trace: AgentTraceEntry[];
   pendingApprovalId?: string | null;
   steps?: AgentStep[];
   ms?: number | null;
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   if ((!trace || trace.length === 0) && steps.length === 0) return null;
   const primary = trace[0];
   const Icon = (primary && ICONS[primary.subagent]) ?? ClipboardList;
@@ -104,6 +115,7 @@ export default function AgentTrace({
                 <div>
                   {TOOL_LABEL[s.tool] ?? s.tool} <code className="a-tl-code">{s.tool}</code>
                   <span className="a-tl-time">{secs(s.ms)}</span>
+                  {s.agent && <span className="a-tl-by">by {HELPER_LABEL[s.agent] ?? s.agent}</span>}
                   {s.note && <div className="a-tl-note">{s.note}</div>}
                 </div>
               </li>

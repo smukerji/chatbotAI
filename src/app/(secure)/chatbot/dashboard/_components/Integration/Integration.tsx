@@ -6,6 +6,7 @@ import telegramIcon from "../../../../../../../public/telegram.svg";
 import slackIcon from "../../../../../../../public/Slack_icon_2019.svg";
 import WhatsappModal from "../Modal/WhatsappModal";
 import WhatsappQRModal from "../Modal/WhatsappQRModal";
+import WhatsAppConnect from "./WhatsAppConnect";
 import { useCookies } from "react-cookie";
 import { Spin, message } from "antd";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -211,6 +212,9 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
           </button>
         }
       />
+      {/*------------------------------------------WhatsApp Business (official, Embedded Signup)----------------------*/}
+      <WhatsAppConnect chatbotId={chatbot.id} />
+
       {/*------------------------------------------Whatsapp-integration----------------------------------------------*/}
       <div
         className="integration i-btn"

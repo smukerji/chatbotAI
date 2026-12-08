@@ -9,6 +9,7 @@ import {
   Plus,
   MessagesSquare,
   Code2,
+  Activity,
 } from "lucide-react";
 import AgenticKpis from "./AgenticKpis";
 import "./agentic.css";
@@ -39,6 +40,7 @@ export interface AgenticViewProps {
 }
 
 const DEFAULT_ICONS: Record<string, React.ReactNode> = {
+  activity: <Activity />,
   leads: <Users />,
   bookings: <CalendarClock />,
   history: <MessagesSquare />,
@@ -51,6 +53,7 @@ const DEFAULT_ICONS: Record<string, React.ReactNode> = {
 /** Colour family per section — drives the rail tile gradient, its glow and
  * the panel header tile (see .a-tone-* in agentic.css). */
 const PANEL_TONES: Record<string, string> = {
+  activity: "violet",
   leads: "orange",
   bookings: "green",
   history: "blue",
@@ -71,7 +74,7 @@ function botTone(id: string): string {
 
 /** Panels that host full legacy forms (multi-column layouts, code blocks)
  * get a wider slot so they don't collapse into a cramped column. */
-const WIDE_PANELS = new Set(["embedSite", "sources", "integrations", "settings"]);
+const WIDE_PANELS = new Set(["activity", "embedSite", "sources", "integrations", "settings"]);
 
 /** Shell matching the approved mockup (claude.ai/artifact/1zasD2Dggr2cCSxXzGe1RA):
  * chat as the hero surface, a slim icon rail on the right that opens one

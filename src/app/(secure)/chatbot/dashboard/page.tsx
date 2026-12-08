@@ -41,6 +41,7 @@ import AgenticView from "./_components/AgenticView/AgenticView";
 import AgenticLeadsPanel from "./_components/AgenticView/AgenticLeadsPanel";
 import AgenticBookingsPanel from "./_components/AgenticView/AgenticBookingsPanel";
 import AgenticHistoryPanel from "./_components/AgenticView/AgenticHistoryPanel";
+import AgenticActivityPanel from "./_components/AgenticView/AgenticActivityPanel";
 import TrLoader from "@/app/_components/TrLoader";
 
 function Dashboard() {
@@ -503,6 +504,12 @@ function Dashboard() {
                 )
               }
               panels={[
+                {
+                  key: "activity",
+                  label: "Live agent activity",
+                  description: "What the AI agents are doing right now, on every channel",
+                  content: <AgenticActivityPanel chatbotId={chatbot.id} />,
+                },
                 {
                   key: "leads",
                   label: "Leads",
