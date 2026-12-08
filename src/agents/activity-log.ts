@@ -4,7 +4,7 @@ import clientPromise from "../db";
  * One record per agent turn, on every channel — what the owner's "Live agent
  * activity" panel reads. Kept 7 days (TTL index), then MongoDB deletes it.
  * Writing it must never break or slow a customer reply, so failures are
- * swallowed and the write is not awaited by callers.
+ * swallowed (callers await it: serverless freezes un-awaited work).
  */
 const COLLECTION = "agent_turns";
 const TTL_SECONDS = 7 * 24 * 60 * 60;

@@ -512,7 +512,10 @@ export async function callAgent(params: CallAgentParams): Promise<CallAgentResul
   const r = await callAgentInner(params);
   logTurn("message", params.chatbotId, params.threadId, r);
   // Engine turns are logged by the engine (and shown via /api/agents/activity).
-  if (!r.viaEngine) void recordTurn({
+  // Awaited: on serverless the function is frozen once the reply is sent, so an
+  // un-awaited write was silently dropped and Live agent activity stayed empty.
+  // recordTurn swallows its own errors, so this can only add latency, not fail.
+  if (!r.viaEngine) await recordTurn({
     chatbotId: params.chatbotId,
     threadId: params.threadId,
     channel: params.channel ?? "web",
@@ -532,7 +535,7 @@ export async function resumeAgent(params: ResumeAgentParams): Promise<CallAgentR
   const r = await resumeAgentInner(params);
   const kind = `approval ${params.decision?.type ?? ""}`.trim();
   logTurn(kind, params.chatbotId, params.threadId, r);
-  if (!r.viaEngine) void recordTurn({
+  if (!r.viaEngine) await recordTurn({
     chatbotId: params.chatbotId,
     threadId: params.threadId,
     channel: params.channel ?? "web",
