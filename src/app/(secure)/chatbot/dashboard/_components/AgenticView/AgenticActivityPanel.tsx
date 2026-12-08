@@ -132,7 +132,7 @@ export default function AgenticActivityPanel({ chatbotId }: { chatbotId: string 
 
               {t.takenOver ? (
                 <div className="a-turn-note">
-                  <PauseCircle /> You've taken this conversation over — the AI did not run.
+                  <PauseCircle /> You&apos;ve taken this conversation over — the AI did not run.
                 </div>
               ) : (
                 <AgentTrace
