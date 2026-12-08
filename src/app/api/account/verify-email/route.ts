@@ -19,6 +19,7 @@ export async function POST(request: any) {
   if (user && user.isVerified == true) {
     throw 'Email "' + email + '" is already in use';
   }
+  if (!user) throw 'User not found';
   console.log(user.isVerified, email)
   const userResult = await collection.updateOne({ email: email }, { $set: { isVerified: true } });
 

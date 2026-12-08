@@ -26,7 +26,7 @@ async function giveFreeCreditsToUser(req: NextRequest) {
                     );
                     const user = await collection?.findOne({ userId: userID });
                     if(result.modifiedCount){
-                        return {message: "Free credits added successfully",userCredits:user.voicebotDetails.credits};
+                        return {message: "Free credits added successfully",userCredits:user?.voicebotDetails?.credits};
                     } else {
                         return {error: "Failed to add free credits"};
                     }

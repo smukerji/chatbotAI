@@ -11,6 +11,7 @@ import {
   logo,
   registerationMail,
 } from "../../../_helpers/emailImagesBase64Constants";
+import { must } from "@/app/_helpers/server/must";
 
 export const authOptions: NextAuthOptions = {
   adapter: MongoDBAdapter(clientPromise!) as Adapter,
@@ -55,9 +56,9 @@ export const authOptions: NextAuthOptions = {
       const username: string[] = message.user.name?.split(" ")!;
 
       /// Check if planId is not already set
-      const user = await db
+      const user = must(await db
         .collection("users")
-        .findOne({ _id: new ObjectId(message.user.id) });
+        .findOne({ _id: new ObjectId(message.user.id) }), "User");
 
       if (!user.planId) {
         /// insert in users table too

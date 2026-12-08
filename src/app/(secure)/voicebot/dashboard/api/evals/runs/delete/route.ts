@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiHandler } from "../../../../../../../_helpers/server/api/api-handler";
 import clientPromise from "../../../../../../../../db";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Document } from "mongodb";
 
 module.exports = apiHandler({
   DELETE: deleteEvalRun,
@@ -73,7 +73,7 @@ async function deleteEvalRun(req: NextRequest) {
         {
           $pull: {
             "evals.$[evalItem].runs": { evalRunId: runId }
-          }
+          } as Document
         },
         {
           arrayFilters: [
@@ -97,7 +97,7 @@ async function deleteEvalRun(req: NextRequest) {
         {
           $pull: {
             "evals.$[].runs": { evalRunId: runId }
-          }
+          } as Document
         }
       );
 

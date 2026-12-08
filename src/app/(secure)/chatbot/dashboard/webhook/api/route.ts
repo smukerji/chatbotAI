@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import clientPromise from "@/db";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Document } from "mongodb";
 import { encodeChat, encode, decode, isWithinTokenLimit } from "gpt-tokenizer";
 
 import moment from "moment";
@@ -1034,7 +1034,7 @@ async function whatsAppOperation(res: any) {
         logWithTimestamp(`Phone ${phoneKey} already has conversation today`);
         
         if (useAssistantAPI) {
-          threadIdToUse = existingChatDoc.chats[phoneKey]?.threadId || null;
+          threadIdToUse = existingChatDoc?.chats[phoneKey]?.threadId || null;
           
           if (!threadIdToUse) {
             // Thread missing for this phone, create one
@@ -1090,7 +1090,7 @@ async function whatsAppOperation(res: any) {
         await userChatHistoryCollection.updateOne(
           { userId: userID, date: dateKey },
           {
-            $push: { [`chats.${phoneKey}.messages`]: userMessage },
+            $push: { [`chats.${phoneKey}.messages`]: userMessage } as Document,
             $set: { updatedAt: new Date() }
           }
         );
@@ -1352,7 +1352,7 @@ async function whatsAppOperation(res: any) {
         await userChatHistoryCollection.updateOne(
           { userId: userID, date: dateKey },
           {
-            $push: { [`chats.${phoneKey}.messages`]: assistantMessage },
+            $push: { [`chats.${phoneKey}.messages`]: assistantMessage } as Document,
             $inc: {
               [`chats.${phoneKey}.usage.completion_tokens`]: usage.completion_tokens,
               [`chats.${phoneKey}.usage.prompt_tokens`]: usage.prompt_tokens,
@@ -1449,7 +1449,7 @@ async function whatsAppOperation(res: any) {
         await userChatHistoryCollection.updateOne(
           { userId: userID, date: dateKey },
           {
-            $push: { [`chats.${phoneKey}.messages`]: assistantMessage },
+            $push: { [`chats.${phoneKey}.messages`]: assistantMessage } as Document,
             $inc: {
               [`chats.${phoneKey}.usage.completion_tokens`]: usage.completion_tokens,
               [`chats.${phoneKey}.usage.prompt_tokens`]: usage.prompt_tokens,
@@ -1574,7 +1574,7 @@ async function whatsAppOperation(res: any) {
         await userChatHistoryCollection.updateOne(
           { userId: userID, date: dateKey },
           {
-            $push: { [`chats.${phoneKey}.messages`]: assistantMessage },
+            $push: { [`chats.${phoneKey}.messages`]: assistantMessage } as Document,
             $set: {
               [`chats.${phoneKey}.usage.completion_tokens`]: usage.completion_tokens,
               [`chats.${phoneKey}.usage.prompt_tokens`]: previousTotalTokens + currentQuestionsTotalTokens,

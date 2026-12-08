@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { start } from "repl";
+import { must } from "@/app/_helpers/server/must";
 
 /// function to get leads
 async function getConversationHistory(request: NextRequest) {
@@ -97,18 +98,18 @@ async function getConversationHistory(request: NextRequest) {
       const leadsCollection = db.collection("leads");
       /// first get the leads with the email
       const email = request.nextUrl.searchParams.get("email");
-      const leadsCursor = await leadsCollection.findOne({
+      const leadsCursor = must(await leadsCollection.findOne({
         chatbotId: chatbotId,
         userId: userId,
         "leadDetails.email": email,
-      });
+      }), "Leads");
 
       /// get all the chats of the lead from the chat history collection
       const sessionData: any = Object.entries(leadsCursor.sessions);
       for (const [lead0, lead1] of sessionData) {
-        const historyCursor = await db
+        const historyCursor = must(await db
           .collection("chat-history")
-          .findOne({ _id: new ObjectId(lead0) });
+          .findOne({ _id: new ObjectId(lead0) }), "Chat history");
 
         /// filter the chats of the lead
         const filterChats = Object.entries(historyCursor.chats).filter(

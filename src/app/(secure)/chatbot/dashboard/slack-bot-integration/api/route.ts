@@ -97,7 +97,7 @@ async function saveSlackAppData(req: NextRequest) {
       return { status: 400, message: "User not available" };
     }
 
-    let collection = db.collection("slack-app-details");
+    let collection = db.collection<SlackAppData>("slack-app-details");
 
     //find if the app is already registered
     let appDetails = await collection.findOne({ appId: slackAppData.appId });

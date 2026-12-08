@@ -1,6 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Document } from "mongodb";
 import clientPromise from "@/db";
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
 import { localeData } from "moment";
@@ -216,7 +216,7 @@ async function createEval(req: NextRequest) {
                         createdAt: new Date(),
                         runs: []
                     }
-                }
+                } as Document
             }
         );
 

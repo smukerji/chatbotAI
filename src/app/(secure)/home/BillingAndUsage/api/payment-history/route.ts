@@ -3,6 +3,7 @@ import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { must } from "@/app/_helpers/server/must";
 
 const stripe = new Stripe(String(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY));
 
@@ -34,7 +35,7 @@ async function getPaymentHistory(req: any, res: NextResponse) {
     const db = (await clientPromise!).db();
     let { u_id } = await req.json();
     const collectionUser = db.collection("users");
-    const data = await collectionUser.findOne({ _id: new ObjectId(u_id) });
+    const data = must(await collectionUser.findOne({ _id: new ObjectId(u_id) }), "User");
 
     // const paymentDetails = await cursor.toArray();
 

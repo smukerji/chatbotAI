@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Document } from "mongodb";
 import clientPromise from "@/db";
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
 
@@ -131,7 +131,7 @@ async function createEvalRun(req: NextRequest) {
         {
           $push: {
             "evals.$.runs": newRun,
-          },
+          } as Document,
         }
       );
 

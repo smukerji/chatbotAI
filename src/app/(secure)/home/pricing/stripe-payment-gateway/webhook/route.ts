@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import clientPromise from "@/db";
 import Stripe from "stripe";
 import { ObjectId } from "mongodb";
+import { must } from "@/app/_helpers/server/must";
 const stripe = new Stripe(String(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY));
 
 const businessPlanMonthly = process.env.NEXT_PUBLIC_BUSINESS_PLAN_MONTHLY;
@@ -116,7 +117,7 @@ export async function POST(req: any, res: any) {
               }
             );
           } else if (planId === process.env.NEXT_PUBLIC_LEADS_MONTHLY) {
-            const planData = await collectionPlan.findOne({ priceId: planId });
+            const planData = must(await collectionPlan.findOne({ priceId: planId }), `Plan ${planId}`);
 
             const Details = await collectionDetails.findOne({
               userId: String(userData._id),
@@ -136,7 +137,7 @@ export async function POST(req: any, res: any) {
           } else if (
             planId === process.env.NEXT_PUBLIC_CONVERSATION_HISTORY_MONTHLY
           ) {
-            const planData = await collectionPlan.findOne({ priceId: planId });
+            const planData = must(await collectionPlan.findOne({ priceId: planId }), `Plan ${planId}`);
 
             const Details = await collectionDetails.findOne({
               userId: String(userData._id),
@@ -226,9 +227,9 @@ export async function POST(req: any, res: any) {
         if (isOneOff) {
           for (let planId of oneOffIds) {
             if (planId == process.env.NEXT_PUBLIC_MESSAGESMALL_PLAN_ID) {
-              const planData = await collectionPlan.findOne({
+              const planData = must(await collectionPlan.findOne({
                 priceId: planId,
-              });
+              }), `Plan ${planId}`);
               const Details = await collectionDetails.findOne({
                 userId: String(userData._id),
               });
@@ -244,9 +245,9 @@ export async function POST(req: any, res: any) {
                 }
               );
             } else if (planId == process.env.NEXT_PUBLIC_MESSAGELARGE_PLAN_ID) {
-              const planData = await collectionPlan.findOne({
+              const planData = must(await collectionPlan.findOne({
                 priceId: planId,
-              });
+              }), `Plan ${planId}`);
               const Details = await collectionDetails.findOne({
                 userId: String(userData._id),
               });
@@ -262,9 +263,9 @@ export async function POST(req: any, res: any) {
                 }
               );
             } else if (planId == process.env.NEXT_PUBLIC_ONBOARDING_FEES) {
-              const planData = await collectionPlan.findOne({
+              const planData = must(await collectionPlan.findOne({
                 priceId: planId,
-              });
+              }), `Plan ${planId}`);
               const Details = await collectionDetails.findOne({
                 userId: String(userData._id),
               });
@@ -280,9 +281,9 @@ export async function POST(req: any, res: any) {
             } else if (
               planId == process.env.NEXT_PUBLIC_TRAINING_DATA_MONTHLY
             ) {
-              const planData = await collectionPlan.findOne({
+              const planData = must(await collectionPlan.findOne({
                 priceId: planId,
-              });
+              }), `Plan ${planId}`);
 
               const Details = await collectionDetails.findOne({
                 userId: String(userData._id),
@@ -392,12 +393,9 @@ export async function POST(req: any, res: any) {
                 planId == businessPlanMonthly ||
                 planId == businessPlanYearly
               ) {
-                const planData = await collectionPlan.findOne({
+                const planData = must(await collectionPlan.findOne({
                   priceId: planId,
-                });
-
-                if (!planData) {
-                }
+                }), `Plan ${planId}`);
 
                 await collection.updateOne(
                   { customerId: event.data.object.customer },

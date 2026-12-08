@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import clientPromise from "@/db";
 import Stripe from "stripe";
 import { ObjectId } from "mongodb";
+import { must } from "@/app/_helpers/server/must";
 const stripe = new Stripe(String(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY));
 import express from "express";
 const app = express();
@@ -36,9 +37,9 @@ export async function POST(req: any, res: any) {
     switch (event.type) {
       case "customer.subscription.created":
         date = new Date(event.data.object.current_period_end * 1000);
-        userData = await collection.findOne({
+        userData = must(await collection.findOne({
           customerId: event.data.object.customer,
-        });
+        }), "User");
         Details = await collectionDetails.findOne({
           userId: String(userData._id),
         });
@@ -47,9 +48,9 @@ export async function POST(req: any, res: any) {
             planIdMonth: event.data.object.plan.id,
           });
           if (planData == null) {
-            addOns = await collectionPlan.findOne({
+            addOns = must(await collectionPlan.findOne({
               planId: event.data.object.plan.id,
-            });
+            }), "Add-on plan");
             if (addOns.name == "WhatsApp") {
               await collection.updateOne(
                 { customerId: event.data.object.customer },
@@ -172,9 +173,9 @@ export async function POST(req: any, res: any) {
       //   break;
       case "invoice.paid":
         date = new Date(event.data.object.lines.data[0].period.end * 1000);
-        planData = await collection.findOne({
+        planData = must(await collection.findOne({
           customerId: event.data.object.customer,
-        });
+        }), "User");
         if (event.data.object.status == "paid") {
           status = "success";
         } else {
@@ -208,9 +209,9 @@ export async function POST(req: any, res: any) {
         break;
 
       case "customer.subscription.deleted":
-        userData = await collection.findOne({
+        userData = must(await collection.findOne({
           customerId: event.data.object.customer,
-        });
+        }), "User");
         Details = await collectionDetails.findOne({
           userId: String(userData._id),
         });

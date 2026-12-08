@@ -16,12 +16,6 @@ const nextConfig = {
   // push below, which is what actually does the work here).
   serverExternalPackages: ["googleapis", "google-auth-library"],
 
-  // TEMPORARY: mongodb 6.22 (needed by @langchain/langgraph-checkpoint-mongodb)
-  // has stricter types, which surfaces ~187 pre-existing "possibly null"
-  // errors in older routes (billing, webhooks, history). They are being fixed
-  // with real null checks; remove this flag once `npx tsc --noEmit` is clean.
-  typescript: { ignoreBuildErrors: true },
-
   webpack: (config, { isServer }) => {
     if (isServer) {
       // Also ensure these are treated as externals by webpack directly

@@ -20,7 +20,7 @@ const getPaymentHistory = async (req: any, res: NextApiResponse) => {
     };
   }
 
-  if (!data.customerId) {
+  if (!data?.customerId) {
     return {
       status: 400,
       message: "No Record Found",
