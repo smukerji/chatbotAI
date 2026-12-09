@@ -83,3 +83,64 @@ export function planLeadUndo(
   }
   return { action: "restore", $set, $unset };
 }
+
+/** Comparison operators the spreadsheet query tool accepts. Anything else ($where, $function, $expr...) is refused. */
+const TABLE_FIELD_OPS = new Set(["$eq", "$ne", "$gt", "$gte", "$lt", "$lte", "$in", "$nin", "$regex", "$options", "$exists"]);
+const TABLE_LOGIC_OPS = new Set(["$and", "$or"]);
+
+/**
+ * Checks a filter the agent wrote for one of the bot's uploaded spreadsheets.
+ * Only the table's own columns and plain comparisons are allowed, so the model
+ * cannot run code in the database or reach fields that aren't spreadsheet data.
+ */
+export function sanitizeTableFilter(
+  filter: unknown,
+  columns: string[],
+  depth = 0
+): { ok: true; filter: Record<string, unknown> } | { ok: false; error: string } {
+  if (filter === undefined || filter === null) return { ok: true, filter: {} };
+  if (typeof filter !== "object" || Array.isArray(filter)) return { ok: false, error: "filter must be an object" };
+  if (depth > 4) return { ok: false, error: "filter is nested too deeply" };
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(filter as Record<string, unknown>)) {
+    if (TABLE_LOGIC_OPS.has(key)) {
+      if (!Array.isArray(value) || !value.length || value.length > 10) {
+        return { ok: false, error: `${key} needs a list of 1-10 conditions` };
+      }
+      const parts: Record<string, unknown>[] = [];
+      for (const part of value) {
+        const r = sanitizeTableFilter(part, columns, depth + 1);
+        if (!r.ok) return r;
+        parts.push(r.filter);
+      }
+      out[key] = parts;
+      continue;
+    }
+    if (key.startsWith("$")) return { ok: false, error: `operator ${key} is not allowed` };
+    if (!columns.includes(key)) return { ok: false, error: `unknown column "${key}". Columns: ${columns.join(", ")}` };
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      const cond: Record<string, unknown> = {};
+      for (const [op, operand] of Object.entries(value as Record<string, unknown>)) {
+        if (!TABLE_FIELD_OPS.has(op)) return { ok: false, error: `operator ${op} is not allowed` };
+        if (op === "$regex") {
+          if (typeof operand !== "string" || operand.length > 100) return { ok: false, error: "$regex must be a short string" };
+        } else if (op === "$options") {
+          if (typeof operand !== "string" || !/^[imx]{0,3}$/.test(operand)) return { ok: false, error: "$options may only use i, m, x" };
+        } else if (op === "$in" || op === "$nin") {
+          if (!Array.isArray(operand) || operand.length > 50 || operand.some((v) => v !== null && typeof v === "object")) {
+            return { ok: false, error: `${op} needs a list of plain values` };
+          }
+        } else if (operand !== null && typeof operand === "object") {
+          return { ok: false, error: `${op} needs a plain value` };
+        }
+        cond[op] = operand;
+      }
+      out[key] = cond;
+    } else if (Array.isArray(value)) {
+      return { ok: false, error: `use {"$in": [...]} to match a list for "${key}"` };
+    } else {
+      out[key] = value;
+    }
+  }
+  return { ok: true, filter: out };
+}

@@ -2,6 +2,50 @@ import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import type { SharedContext } from "../shared-context";
 import clientPromise from "../../db";
+import type { MongoClient } from "mongodb";
+import { sanitizeTableFilter } from "../rules";
+import { allowsOpenWebSearch } from "../skills";
+
+type SpreadsheetTable = { table: string; file: string; columns: Record<string, string>; sampleRows: unknown[] };
+
+/**
+ * The bot's uploaded CSV/Excel sheets. Each upload stores, on its chatbots-data
+ * record, schema_info = { tableName: { column: type, ..., top_3_row: [...] } };
+ * the rows themselves live in the user-schema database under tableName. Only
+ * tables listed here can be queried, so one bot never reads another's data.
+ */
+async function botTables(chatbotId: string): Promise<SpreadsheetTable[]> {
+  const db = (await clientPromise).db();
+  const docs = await db
+    .collection("chatbots-data")
+    .find({ chatbotId, schema_info: { $exists: true } }, { projection: { fileName: 1, schema_info: 1 } })
+    .toArray();
+  const tables: SpreadsheetTable[] = [];
+  for (const doc of docs) {
+    for (const [table, info] of Object.entries((doc.schema_info ?? {}) as Record<string, any>)) {
+      if (!info || typeof info !== "object") continue;
+      const { top_3_row, ...columns } = info;
+      tables.push({
+        table,
+        file: String(doc.fileName ?? table),
+        columns: Object.fromEntries(Object.entries(columns).map(([k, v]) => [k, String(v)])),
+        sampleRows: Array.isArray(top_3_row) ? top_3_row.slice(0, 3) : [],
+      });
+    }
+  }
+  return tables;
+}
+
+const MAX_ROWS = 25;
+/**
+ * Spreadsheet rows live in their own database (userSchemaDb.js, untyped JS).
+ * Imported lazily: that module throws at load time when its URI isn't set, and
+ * a missing spreadsheet database must not take every bot's replies down with it.
+ */
+async function spreadsheetDb() {
+  const mod = await import("../../userSchemaDb");
+  return (await (mod.default as Promise<MongoClient>)).db();
+}
 
 const BASE = process.env.NEXT_PUBLIC_WEBSITE_URL || "http://localhost:3000/";
 
@@ -58,27 +102,125 @@ export function buildKnowledgeTools(ctx: SharedContext) {
     }
   );
 
+  // Research assistants exist to search the web; every other type may only
+  // search its own site, so industry pages are never passed off as the business's.
+  const openWeb = allowsOpenWebSearch(ctx.assistantType);
+
   const searchWeb = tool(
     async ({ userQuery }: { userQuery: string }) => {
-      const domains = await businessDomains(ctx.chatbotId);
-      if (!domains.length) return JSON.stringify({ success: false, message: NO_WEB_ANSWER });
+      const domains = openWeb ? [] : await businessDomains(ctx.chatbotId);
+      if (!openWeb && !domains.length) return JSON.stringify({ success: false, message: NO_WEB_ANSWER });
       const r = await fetch(`${BASE}api/integrations/perplexity/sonar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userQuery, domains }),
+        body: JSON.stringify(openWeb ? { userQuery } : { userQuery, domains }),
       });
-      if (!r.ok) return JSON.stringify({ success: false, message: NO_WEB_ANSWER });
+      if (!r.ok) {
+        return JSON.stringify({
+          success: false,
+          message: openWeb ? "Web search is unavailable right now. Say so; do not answer from memory." : NO_WEB_ANSWER,
+        });
+      }
       const d = await r.json();
-      return JSON.stringify({ success: true, searchedSites: domains, data: d.message, sources: d.sources });
+      return JSON.stringify({
+        success: true,
+        searchedSites: openWeb ? "the open web" : domains,
+        data: d.message,
+        sources: d.sources,
+      });
     },
     {
       name: "search_web",
-      description:
-        "Search the business's own live website for something the knowledge base does not hold. " +
-        "Only this business's site is searched; it is not a general web search.",
+      description: openWeb
+        ? "Search the open web for information the knowledge base does not hold. Results come with source links."
+        : "Search the business's own live website for something the knowledge base does not hold. " +
+          "Only this business's site is searched; it is not a general web search.",
       schema: z.object({ userQuery: z.string() }),
     }
   );
 
-  return [searchKnowledgeBase, searchWeb];
+  const listSpreadsheets = tool(
+    async () => {
+      try {
+        const tables = await botTables(ctx.chatbotId);
+        if (!tables.length) return JSON.stringify({ success: true, tables: [], message: "No spreadsheets uploaded." });
+        return JSON.stringify({ success: true, tables });
+      } catch {
+        return JSON.stringify({ success: false, message: "Could not read the spreadsheet list." });
+      }
+    },
+    {
+      name: "list_spreadsheets",
+      description:
+        "List the CSV/Excel sheets this business uploaded (price lists, property listings, product or " +
+        "service tables), with each table's columns, their types and 3 sample rows.",
+      schema: z.object({}),
+    }
+  );
+
+  const querySpreadsheet = tool(
+    async ({ table, filter, sortBy, sortDescending }: {
+      table: string;
+      filter?: string;
+      sortBy?: string;
+      sortDescending?: boolean;
+    }) => {
+      try {
+        const tables = await botTables(ctx.chatbotId);
+        const t = tables.find((x) => x.table === table);
+        if (!t) {
+          return JSON.stringify({
+            success: false,
+            message: `No table "${table}". Tables: ${tables.map((x) => x.table).join(", ") || "none"}`,
+          });
+        }
+        const columns = Object.keys(t.columns);
+        let parsed: unknown = {};
+        if (filter?.trim()) {
+          try {
+            parsed = JSON.parse(filter);
+          } catch {
+            return JSON.stringify({ success: false, message: "filter must be valid JSON" });
+          }
+        }
+        const safe = sanitizeTableFilter(parsed, columns);
+        if (!safe.ok) return JSON.stringify({ success: false, message: safe.error });
+        if (sortBy && !columns.includes(sortBy)) {
+          return JSON.stringify({ success: false, message: `unknown sort column "${sortBy}"` });
+        }
+        const db = await spreadsheetDb();
+        const cursor = db
+          .collection(t.table)
+          .find(safe.filter, { projection: { _id: 0 } })
+          .limit(MAX_ROWS + 1);
+        if (sortBy) cursor.sort({ [sortBy]: sortDescending ? -1 : 1 });
+        const rows = await cursor.toArray();
+        return JSON.stringify({
+          success: true,
+          table: t.table,
+          rows: rows.slice(0, MAX_ROWS),
+          truncated: rows.length > MAX_ROWS,
+          ...(rows.length ? {} : { message: "No rows match. Say so; do not invent rows." }),
+        });
+      } catch {
+        return JSON.stringify({ success: false, message: "Spreadsheet query failed." });
+      }
+    },
+    {
+      name: "query_spreadsheet",
+      description:
+        "Get exact rows from one uploaded spreadsheet. Call list_spreadsheets first for table names, " +
+        "columns and value types. filter is a JSON object over the columns using only $eq $ne $gt $gte $lt " +
+        '$lte $in $nin $regex $options $exists $and $or, e.g. {"Bedrooms":{"$gte":3},"City":{"$regex":"pune",' +
+        '"$options":"i"}}. Compare numbers to numbers when the column type is int/float. Returns at most 25 rows.',
+      schema: z.object({
+        table: z.string().describe("Table name from list_spreadsheets"),
+        filter: z.string().optional().describe("JSON filter object; omit for the first rows"),
+        sortBy: z.string().optional().describe("Column to sort by"),
+        sortDescending: z.boolean().optional(),
+      }),
+    }
+  );
+
+  return [searchKnowledgeBase, searchWeb, listSpreadsheets, querySpreadsheet];
 }

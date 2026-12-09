@@ -191,11 +191,22 @@ export async function engineWhatsApp(
 const notLinkedUntil = new Map<string, number>();
 const NOT_LINKED_TTL_MS = 60_000;
 
+/** While the engine is unreachable, skip it for a short while instead of on every message. */
+let engineDownUntil = 0;
+const ENGINE_DOWN_TTL_MS = 30_000;
+/** Statuses a proxy/tunnel returns when nothing is answering behind it. */
+const UNREACHABLE_STATUSES = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530]);
+
+function markEngineDown(reason: string) {
+  engineDownUntil = Date.now() + ENGINE_DOWN_TTL_MS;
+  console.warn(`[engine] unreachable (${reason}); using the in-app agent for ${ENGINE_DOWN_TTL_MS / 1000}s`);
+}
+
 /**
  * Run one turn of an app conversation on the engine. Returns null when this bot
- * is not on the engine (or the engine is off) — the caller then runs the in-app
- * agent. Throws if the engine is configured, the bot is linked, and the turn
- * fails: a customer must not silently get a different agent mid-conversation.
+ * is not on the engine, the engine is off, or the engine can't be reached — the
+ * caller then runs the in-app agent, so an engine outage never takes every bot
+ * down. Throws only when the engine answered and the turn itself failed.
  */
 export async function engineTurn(
   chatbotId: string,
@@ -209,19 +220,30 @@ export async function engineTurn(
 ): Promise<EngineTurnResult | null> {
   if (!engineEnabled()) return null;
   if ((notLinkedUntil.get(chatbotId) ?? 0) > Date.now()) return null;
-  const r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/chat`, {
-    method: "POST",
-    headers: { "X-Engine-Key": ENGINE_KEY, "Content-Type": "application/json" },
-    cache: "no-store",
-    signal: AbortSignal.timeout(170_000),
-    body: JSON.stringify({
-      thread_id: turn.threadId,
-      message: turn.message ?? null,
-      decision: turn.decision ?? null,
-      channel: turn.channel || "web",
-      verified_phone: turn.verifiedPhone || "",
-    }),
-  });
+  if (engineDownUntil > Date.now()) return null;
+  let r: Response;
+  try {
+    r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/chat`, {
+      method: "POST",
+      headers: { "X-Engine-Key": ENGINE_KEY, "Content-Type": "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(170_000),
+      body: JSON.stringify({
+        thread_id: turn.threadId,
+        message: turn.message ?? null,
+        decision: turn.decision ?? null,
+        channel: turn.channel || "web",
+        verified_phone: turn.verifiedPhone || "",
+      }),
+    });
+  } catch (err) {
+    markEngineDown(err instanceof Error ? err.message : "fetch failed");
+    return null;
+  }
+  if (UNREACHABLE_STATUSES.has(r.status)) {
+    markEngineDown(`HTTP ${r.status}`);
+    return null;
+  }
   if (r.status === 404) {
     const detail = await r.json().catch(() => ({}));
     if (detail?.detail === "bot not linked") {

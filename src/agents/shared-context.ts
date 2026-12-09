@@ -20,6 +20,8 @@ export interface SharedContext {
   lastLeadChangeId?: string;
   /** This bot's setting: do booking changes wait for owner approval? Default true. */
   bookingApprovalRequired?: boolean;
+  /** user-chatbots.assistantType — picks the skill and, for research bots, open web search. */
+  assistantType?: string;
 }
 
 export function createInitialContext(params: {
