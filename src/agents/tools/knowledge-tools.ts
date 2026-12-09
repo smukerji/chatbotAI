@@ -195,12 +195,23 @@ export function buildKnowledgeTools(ctx: SharedContext) {
           .limit(MAX_ROWS + 1);
         if (sortBy) cursor.sort({ [sortBy]: sortDescending ? -1 : 1 });
         const rows = await cursor.toArray();
+        // Logged so a wrong answer can be traced to the filter the model sent.
+        console.log(
+          `[spreadsheet] ${ctx.chatbotId} ${t.table} filter=${JSON.stringify(safe.filter)} sort=${sortBy ?? "-"} -> ${rows.length} rows`
+        );
         return JSON.stringify({
           success: true,
           table: t.table,
+          appliedFilter: safe.filter,
           rows: rows.slice(0, MAX_ROWS),
           truncated: rows.length > MAX_ROWS,
-          ...(rows.length ? {} : { message: "No rows match. Say so; do not invent rows." }),
+          ...(rows.length
+            ? {}
+            : {
+                message:
+                  "No rows match. Say so plainly, then query again without that condition (sorted by the " +
+                  "relevant column) and give the closest rows, e.g. the highest or lowest price. Never invent rows.",
+              }),
         });
       } catch {
         return JSON.stringify({ success: false, message: "Spreadsheet query failed." });
