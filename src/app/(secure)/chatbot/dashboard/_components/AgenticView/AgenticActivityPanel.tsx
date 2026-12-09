@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Globe, MessageCircle, Send, Hash, Radio, UserRound, Bot, PauseCircle, Hand } from "lucide-react";
 import AgentTrace from "./AgentTrace";
+import MessageContent from "@/app/_components/MessageContent/MessageContent";
 import "./agentic.css";
 
 type Turn = {
@@ -146,7 +147,7 @@ export default function AgenticActivityPanel({ chatbotId }: { chatbotId: string 
 
               {t.reply && (
                 <div className="a-turn-reply">
-                  <Bot /> {t.reply}
+                  <Bot /> <MessageContent content={t.reply} className="a-turn-reply-text" />
                 </div>
               )}
             </li>
