@@ -399,6 +399,39 @@ export default async function handler(req, res) {
         }
       }
 
+      /// Bots trained before hybrid search was switched on only have vectors in
+      /// the old dense index; the hybrid index holds nothing for them, so every
+      /// question came back empty. When hybrid finds nothing for this bot,
+      /// search the old index the same way the non-hybrid path does.
+      const legacyIndexName =
+        process.env.PINECONE_LEGACY_INDEX?.trim() ||
+        process.env.NEXT_PUBLIC_PINECONE_INDEX?.trim();
+      if (
+        hybridSearchEnabled &&
+        allResultsWithScores.length === 0 &&
+        legacyIndexName &&
+        legacyIndexName !== pineconeIndexName
+      ) {
+        try {
+          log.step("search.legacy-index", { index: legacyIndexName });
+          const legacyStore = await PineconeStore.fromExistingIndex(
+            new OpenAIEmbeddings({ apiKey: openaiKey, timeout: 20000, maxRetries: 2 }),
+            { pineconeIndex: pinecone.Index(legacyIndexName), namespace: userId }
+          );
+          for (const query of queries) {
+            const results = await legacyStore.similaritySearchWithScore(query, 20, {
+              chatbotId: chatbotId,
+            });
+            results.forEach(([doc, score]) => {
+              allResultsWithScores.push([doc, score, query]);
+            });
+          }
+          log.step("search.legacy-index.done", { matches: allResultsWithScores.length });
+        } catch (error) {
+          console.error("[rag] legacy-index search failed:", error?.message);
+        }
+      }
+
       if (hybridSearchEnabled && orgHistoryQuery) {
         try {
           log.step("search.org-history-sparse", { alpha: 0 });
