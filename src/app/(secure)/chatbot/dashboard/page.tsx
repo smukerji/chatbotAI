@@ -1,4 +1,5 @@
 "use client";
+import { isFullChatbotParam, parseChatbotParam } from "@/app/_helpers/client/chatbotParam";
 import {
   Button,
   Dropdown,
@@ -61,7 +62,7 @@ function Dashboard() {
 
   /// fetch the params
   const params: any = useSearchParams();
-  const chatbot = JSON.parse(decodeURIComponent(params.get("chatbot")));
+  const chatbot = (parseChatbotParam(params.get("chatbot")) ?? { id: "" });
 
   const editChatbotSource = params.get("editChatbotSource") ?? "chatbot";
 
@@ -592,4 +593,47 @@ function Dashboard() {
   return <TrLoader label="Loading dashboard…" fullHeight />;
 }
 
-export default dynamic((): any => Promise.resolve(Dashboard), { ssr: false });
+/**
+ * Opens the dashboard only once the URL carries the full bot. A link with just
+ * the bot id (or a broken param) used to crash the page; now a bare id is
+ * looked up in the owner's own bot list and the URL is rewritten to the full
+ * form, and anything else goes back to My Assistants.
+ */
+function DashboardGate() {
+  const params: any = useSearchParams();
+  const [cookies] = useCookies(["userId"]);
+  const parsed = parseChatbotParam(params.get("chatbot"));
+  const ready = isFullChatbotParam(parsed);
+
+  useEffect(() => {
+    if (ready) return;
+    const home = `${process.env.NEXT_PUBLIC_WEBSITE_URL}chatbot`;
+    if (!parsed) {
+      window.location.replace(home);
+      return;
+    }
+    fetch(`${process.env.NEXT_PUBLIC_WEBSITE_URL}chatbot/api`, {
+      method: "POST",
+      body: JSON.stringify({ userId: cookies.userId }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        const bot = (data?.chatbots ?? []).find((b: any) => b?.id === parsed?.id);
+        if (!bot) return window.location.replace(home);
+        const { id, name, botType, assistantType } = bot;
+        const rest = new URLSearchParams(window.location.search);
+        rest.set("chatbot", JSON.stringify({ id, name, botType, assistantType }));
+        if (!rest.get("editChatbotSource")) rest.set("editChatbotSource", "chatbot");
+        window.location.replace(`${window.location.pathname}?${rest.toString()}`);
+      })
+      .catch(() => window.location.replace(home));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  if (!ready) {
+    return <div style={{ padding: 48, textAlign: "center", opacity: 0.7 }}>Opening assistant…</div>;
+  }
+  return <Dashboard />;
+}
+
+export default dynamic((): any => Promise.resolve(DashboardGate), { ssr: false });

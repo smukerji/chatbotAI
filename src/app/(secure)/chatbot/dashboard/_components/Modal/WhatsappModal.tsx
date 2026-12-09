@@ -1,3 +1,4 @@
+import { parseChatbotParam } from "@/app/_helpers/client/chatbotParam";
 import { Modal, Spin, Steps, Switch, message } from "antd";
 import React, { useEffect, useRef, useState } from "react";
 import copyIcon from "../../../../../../../public/svgs/copy-icon.svg";
@@ -112,7 +113,7 @@ const checkIfDirty = (data: any) => {
 
   // This code is for gettig chatbot id
   const params: any = useSearchParams();
-  const chatbot = JSON.parse(decodeURIComponent(params.get("chatbot")));
+  const chatbot = (parseChatbotParam(params.get("chatbot")) ?? { id: "" });
 
   const userId = useCookies(["userId"]);
 

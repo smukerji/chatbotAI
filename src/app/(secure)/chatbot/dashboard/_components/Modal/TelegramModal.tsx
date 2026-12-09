@@ -1,3 +1,4 @@
+import { parseChatbotParam } from "@/app/_helpers/client/chatbotParam";
 import { Button, Modal, Switch, message } from "antd";
 import { useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
@@ -18,7 +19,7 @@ function TelegramModal({
 }: any) {
   /// fetch the params
   const params: any = useSearchParams();
-  const chatbot = JSON.parse(decodeURIComponent(params.get("chatbot")));
+  const chatbot = (parseChatbotParam(params.get("chatbot")) ?? { id: "" });
   const userID = useCookies(["userId"]);
 
   //chat-bot name in telegram
