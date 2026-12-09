@@ -1,4 +1,4 @@
-import { createDeepAgent } from "deepagents";
+import { createDeepAgent, type SubAgent } from "deepagents";
 import { ChatOpenAI } from "@langchain/openai";
 import { HumanMessage } from "@langchain/core/messages";
 import { Command } from "@langchain/langgraph";
@@ -235,6 +235,24 @@ async function botAssistantType(chatbotId: string): Promise<string | undefined> 
   }
 }
 
+/**
+ * Stand-in for a subagent this bot can't use. The name must stay registered:
+ * when an earlier turn in the thread used the real one (or the model guesses
+ * it anyway), deepagents throws "invoked agent of type X, the only allowed
+ * types are ..." and the whole reply fails. This one has no tools and just
+ * reports that the capability isn't available.
+ */
+function unavailableAgent(name: string, reason: string): SubAgent {
+  return {
+    name,
+    description: `Not available for this business. ${reason} Do not delegate to it.`,
+    tools: [],
+    systemPrompt:
+      `Reply with exactly this and nothing else: "NOT AVAILABLE: ${reason} Nothing was looked up or changed. ` +
+      `Tell the customer you can't do this here and offer to pass the request to the team."`,
+  };
+}
+
 /** Tells the orchestrator which subagents are missing and what to do instead. */
 function capabilityNotes(caps: Capabilities): string[] {
   const notes: string[] = [];
@@ -289,8 +307,12 @@ async function buildAgent(
     systemPrompt,
     subagents: [
       buildKnowledgeAgent(ctx),
-      ...(caps.commerce ? [buildCommerceAgent(ctx)] : []),
-      ...(caps.booking ? [buildBookingAgent(ctx)] : []),
+      caps.commerce
+        ? buildCommerceAgent(ctx)
+        : unavailableAgent("commerce-agent", "This business has no working online store connection."),
+      caps.booking
+        ? buildBookingAgent(ctx)
+        : unavailableAgent("booking-agent", "This business has no online booking calendar connected."),
       buildLeadAgent(ctx),
     ],
     checkpointer,
