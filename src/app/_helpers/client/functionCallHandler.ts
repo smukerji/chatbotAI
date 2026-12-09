@@ -136,6 +136,7 @@ export const functionCallHandler = async (
         {
           method: "POST",
           body: JSON.stringify({
+            chatbotId,
             collection: args.collection,
             filter: args.filter,
             projection: args.projection,
