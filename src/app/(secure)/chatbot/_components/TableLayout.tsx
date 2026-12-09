@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useState } from "react";
-import { LoadingOutlined } from "@ant-design/icons";
 import Image from "next/image";
-import MoreDotsIcon from "./MoreDotsIcon";
+import chatbotBg from "../../../../../public/sections-images/common/chatbot-bg-img.svg";
+import chatbotMenuIcon from "../../../../../public/sections-images/common/chatbot-menu-icon.svg";
 import shareIcon from "../../../../../public/sections-images/common/share.svg";
 import duplicateIcon from "../../../../../public/sections-images/common/document-copy.svg";
 import renameIcon from "../../../../../public/sections-images/common/edit.svg";
@@ -9,24 +9,6 @@ import deleteIcon from "../../../../../public/sections-images/common/trash.svg";
 import { formatTimestamp } from "../../../_helpers/client/formatTimestamp";
 import { formatNumber } from "../../../_helpers/client/formatNumber";
 import { UserDetailsContext } from "../../../_helpers/client/Context/UserDetailsContext";
-
-/// gradient avatar backgrounds, cycled by index - purely decorative, not data
-const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg, #2E58EA, #5C8DFF)",
-  "linear-gradient(135deg, #EC4899, #F472B6)",
-  "linear-gradient(135deg, #10B981, #34D399)",
-  "linear-gradient(135deg, #F59E0B, #FCD34D)",
-  "linear-gradient(135deg, #7C5CFF, #A78BFA)",
-];
-
-/// derive up to two initials from the real chatbot name
-function getInitials(name: string) {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
 
 function TableLayout({
   chatbotData,
@@ -39,7 +21,6 @@ function TableLayout({
   setOpenDeleteModal,
   setOpenRenameModal,
   disabled,
-  openingChatbotId,
 }: any) {
   /// state to maintain the hovering over chatbots
   const [currentChatbotId, setCurrentChatbotId] = useState(null);
@@ -116,46 +97,29 @@ function TableLayout({
             {chatbotData?.map((data: any, index: number) => {
               return (
                 <tr
-                  className={`chatbot${
-                    openingChatbotId === data.id ? " chatbot-opening" : ""
-                  }`}
-                  key={data.id ?? data.chatbotId ?? index}
-                  tabIndex={0}
-                  aria-busy={openingChatbotId === data.id}
-                  onClick={(event: any) => {
-                    // the actions menu / its trigger live in the last cell
-                    if (event.target.closest(".menu, .menu-icon")) return;
-                    openChatbot(data.id);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") openChatbot(data.id);
-                  }}
+                  className="chatbot"
+                  key={data.chatbotId}
                   style={{
                     background: `${
-                      data.id === chatbotId || openMenu?.[index]
-                        ? "rgba(46, 88, 234, 0.12)"
+                      data.id === chatbotId
+                        ? "#ecf0fe"
+                        : openMenu?.[index]
+                        ? "ecf0fe"
                         : ""
                     }`,
                   }}
                   //   onClick={() => openMenu && setOpenMenu(null)}
                 >
-                  <td>
-                    <div
-                      className="avatar"
+                  <td onClick={() => openChatbot(data.id)}>
+                    <Image
                       style={{
-                        background: AVATAR_GRADIENTS[index % AVATAR_GRADIENTS.length],
+                        width: "48px",
+                        height: "48px",
                       }}
-                    >
-                      {openingChatbotId === data.id ? (
-                        <LoadingOutlined spin aria-label="Opening dashboard" />
-                      ) : (
-                        getInitials(data.name)
-                      )}
-                    </div>
+                      src={chatbotBg}
+                      alt={"chatbot-img"}
+                    />
                     {data.name}
-                    {openingChatbotId === data.id ? (
-                      <span className="opening-hint">Opening…</span>
-                    ) : null}
                   </td>
 
                   <td>
@@ -165,7 +129,7 @@ function TableLayout({
                         : 0}
                     </span>
 
-                    <span style={{ color: "var(--tr-color-muted)" }}>
+                    <span style={{ color: "#777E90" }}>
                       /{formatNumber(userDetails?.plan?.trainingDataLimit)}
                     </span>
                   </td>
@@ -192,8 +156,7 @@ function TableLayout({
                       textAlign: "end",
                     }}
                   >
-                    <button
-                      type="button"
+                    <Image
                       //   style={{
                       //     visibility: `${
                       //       data.id === currentChatbotId
@@ -204,17 +167,17 @@ function TableLayout({
                       //     }`,
                       //   }}
                       style={{
+                        cursor: "pointer",
                         opacity: `${openMenu?.[index] && 1}`,
                       }}
                       className="menu-icon"
-                      aria-label="Chatbot actions"
+                      src={chatbotMenuIcon}
+                      alt={"chatbot-menu-icon"}
                       onClick={() => {
                         changeMenu({ [index]: !openMenu?.[index] });
                         setChatbotId(data.id);
                       }}
-                    >
-                      <MoreDotsIcon />
-                    </button>
+                    />
 
                     {/* opening the menu for chatbot actions */}
                     {openMenu?.[index] ? (
