@@ -1,3 +1,4 @@
+import { shopifyCredentials } from "@/app/_helpers/server/shopify";
 // function to book get the customer orders
 export async function POST(_request: any) {
   const data = await _request.json();
@@ -5,17 +6,15 @@ export async function POST(_request: any) {
   /// check the availability from the third part api
   try {
     /// get the integrations access keys for the chatbot
-    const integrationData = await fetch(
-      `${process.env.NEXT_PUBLIC_WEBSITE_URL}chatbot/dashboard/api/integrations/${chatbotId}`,
-      {
-        method: "GET",
-        next: { revalidate: 0 },
-      }
-    );
-    const data = await integrationData.json();
-
-    const shop = data?.shopify?.store;
-    const accessToken = data?.shopify?.token;
+    const creds = await shopifyCredentials(chatbotId);
+    if (!creds) {
+      return new Response(JSON.stringify({ error: "no shopify store connected" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    const shop = creds.store;
+    const accessToken = creds.token;
 
     const query = `{
                         customers(first: 1, query: "${email}") {
