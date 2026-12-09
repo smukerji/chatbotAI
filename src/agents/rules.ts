@@ -144,3 +144,19 @@ export function sanitizeTableFilter(
   }
   return { ok: true, filter: out };
 }
+
+/** True when a Shopify error means the saved token is no longer accepted (revoked, uninstalled, wrong). */
+export function isShopifyAuthError(detail: unknown): boolean {
+  const text = typeof detail === "string" ? detail : JSON.stringify(detail ?? "");
+  return /invalid api key|access token|unrecognized login|wrong password|\b401\b|unauthori[sz]ed|\[API\] Invalid/i.test(text);
+}
+
+/** "https://My-Shop.myshopify.com/admin" -> "my-shop.myshopify.com"; null if it isn't a store domain. */
+export function normalizeShopDomain(input: string): string | null {
+  const host = String(input || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .split(/[/?#]/)[0];
+  return /^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(host) ? host : null;
+}

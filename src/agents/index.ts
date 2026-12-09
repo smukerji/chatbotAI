@@ -204,12 +204,19 @@ async function botCapabilities(chatbotId: string): Promise<Capabilities & { assi
     const [record, calendar] = await Promise.all([
       db
         .collection("user-chatbots")
-        .findOne({ chatbotId }, { projection: { "integrations.shopify.token": 1, assistantType: 1 } }),
+        .findOne(
+          { chatbotId },
+          { projection: { "integrations.shopify.token": 1, "integrations.shopify.status": 1, assistantType: 1 } }
+        ),
       db.collection("google-calendar-tokens").findOne({ chatbotId }, { projection: { _id: 1 } }),
     ]);
+    // A token Shopify has rejected (marked by the commerce tools) counts as no
+    // store until the owner reconnects: offering lookups that always fail just
+    // makes the agent tell customers to "try again later".
+    const shopify = record?.integrations?.shopify;
     return {
       booking: !!calendar,
-      commerce: !!record?.integrations?.shopify?.token,
+      commerce: !!shopify?.token && shopify?.status !== "auth_failed",
       assistantType: typeof record?.assistantType === "string" ? record.assistantType : undefined,
     };
   } catch {
