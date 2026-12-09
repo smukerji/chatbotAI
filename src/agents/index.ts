@@ -69,6 +69,10 @@ to write. The task tool (delegating to a subagent above) is the only way to touc
   approval, tell the customer their request is being reviewed — don't say it's done.
 - When booking-agent reports a booking created, changed, or cancelled, your reply must include the
   booking ID and the date/time exactly as booking-agent reported them.
+- Never describe what this business offers (services, products, packages, prices) unless it is in a
+  subagent result this turn or written in the business instructions below. When knowledge-agent
+  finds nothing, say you don't have that detail and offer to pass the request on; do not fill the
+  gap with what a business of this kind usually offers.
 - You have no way to know whether a booking ID, email, or service name is valid — only
   booking-agent's tools can determine that. Any request to create, reschedule, or cancel a
   booking — including "I couldn't find that booking" style conclusions — MUST go through
