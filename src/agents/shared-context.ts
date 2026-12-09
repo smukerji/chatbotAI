@@ -18,6 +18,8 @@ export interface SharedContext {
   verifiedPhone?: string;
   /** agent_lead_changes _id of this turn's lead save — lets the owner undo it. */
   lastLeadChangeId?: string;
+  /** A save_lead call succeeded during this turn (set by the lead tools). */
+  leadSavedThisTurn?: boolean;
   /** This bot's setting: do booking changes wait for owner approval? Default true. */
   bookingApprovalRequired?: boolean;
   /** user-chatbots.assistantType — picks the skill and, for research bots, open web search. */
