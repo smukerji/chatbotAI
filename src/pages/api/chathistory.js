@@ -27,37 +27,9 @@ export default async function handler(req, res) {
       collection = db.collection("whatsapp-chat-history");
     }
 
-    /// update the chat count
-    const updateBotCount = await db.collection("user-details").updateOne(
-      { userId: userId },
-      {
-        $set: {
-          userId: userId,
-        },
-        $inc: {
-          totalMessageCount: 1,
-        },
-      },
-      {
-        upsert: true,
-      }
-    );
-
-    /// update chat count for each chatbot
-    await db.collection("user-chatbots").updateOne(
-      { userId: userId, chatbotId: chatbotId },
-      {
-        $set: {
-          lastUsed: new Date().getTime(),
-        },
-        $inc: {
-          noOfMessagesSent: 1,
-        },
-      },
-      {
-        upsert: true,
-      }
-    );
+    // Message counts (plan usage and per-bot) are now updated on the server
+    // when the agent answers (src/agents/usage.ts). Counting here let any
+    // caller inflate an owner's usage and counted failed replies.
 
     let user = undefined;
     if (historyCollectionName === "whatsapp") {

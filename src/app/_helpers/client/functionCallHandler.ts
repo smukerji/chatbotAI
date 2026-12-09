@@ -207,22 +207,12 @@ export const functionCallHandler = async (
         data: similaritySearchResults,
       });
     } else if (functionName === "get_db_data") {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_WEBSITE_URL}api/get-db-data`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            collection: args.collection,
-            filter: args.filter,
-            projection: args.projection,
-          }),
-        }
-      );
-      const dbData = await response.text();
-      console.log("DB Data", dbData);
+      // /api/get-db-data ran any query a browser sent against every customer's
+      // spreadsheet data, with no login; it has been removed. Spreadsheet
+      // lookups now run server-side in the agent (query_spreadsheet).
       return JSON.stringify({
-        success: true,
-        data: dbData,
+        success: false,
+        message: "Spreadsheet lookups are not available here.",
       });
       // {"collection":"FSI_2023_DOWNLOAD.xlsx_table_1","filter":{"S1: Demographic Pressures":{"$gt":"9"}}}
       /// get the data from the database based on the filter

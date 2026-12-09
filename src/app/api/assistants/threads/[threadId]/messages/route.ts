@@ -1,6 +1,7 @@
 import clientPromise from "@/db";
 import { callAgent } from "@/agents";
 import { callDemoAgent, demoPersona } from "@/agents/demo-agents";
+import { countMessage, overMessageLimit } from "@/agents/usage";
 
 export const runtime = "nodejs";
 
@@ -92,6 +93,15 @@ export async function POST(request: any, { params: { threadId } }: any) {
     });
   }
 
+  // Plan limit, checked here so the embed widget enforces it too (it used to be
+  // checked only in the dashboard's browser code).
+  if (await overMessageLimit(chatbotRecord.userId).catch(() => false)) {
+    return new Response(
+      streamAgentReplyAsSSE({ text: "This assistant can't reply right now. Please contact the business directly." }),
+      { headers: SSE_HEADERS }
+    );
+  }
+
   try {
     const agentResult = await callAgent({
       chatbotId: assistantId,
@@ -102,6 +112,12 @@ export async function POST(request: any, { params: { threadId } }: any) {
       baseInstruction: settings?.instruction ?? "",
       channel: "web",
     });
+    // Count only answered messages (failures above never reach here).
+    if (agentResult.text) {
+      await countMessage(chatbotRecord.userId, assistantId).catch((e) =>
+        console.error("[widget] message count failed:", e?.message ?? e)
+      );
+    }
     return new Response(streamAgentReplyAsSSE(agentResult), { headers: SSE_HEADERS });
   } catch (err: any) {
     console.error("[widget] agent turn failed:", err?.message ?? err);
