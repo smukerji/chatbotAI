@@ -1,5 +1,6 @@
 import clientPromise from "@/db";
 import { callAgent } from "@/agents";
+import { callDemoAgent, demoPersona } from "@/agents/demo-agents";
 
 export const runtime = "nodejs";
 
@@ -62,6 +63,22 @@ const SSE_HEADERS = {
  */
 export async function POST(request: any, { params: { threadId } }: any) {
   const { content, assistantId } = await request.json();
+
+  // Landing-page demo agents have no bot record; they run on their own light path.
+  const persona = demoPersona(assistantId);
+  if (persona) {
+    try {
+      return new Response(streamAgentReplyAsSSE(await callDemoAgent(persona, threadId, content)), {
+        headers: SSE_HEADERS,
+      });
+    } catch (err: any) {
+      console.error("[widget] demo agent failed:", err?.message ?? err);
+      return new Response(
+        streamAgentReplyAsSSE({ text: "Sorry, I couldn't answer that just now. Please try again in a moment." }),
+        { headers: SSE_HEADERS }
+      );
+    }
+  }
 
   const db = (await clientPromise!).db();
   const [settings, chatbotRecord] = await Promise.all([
