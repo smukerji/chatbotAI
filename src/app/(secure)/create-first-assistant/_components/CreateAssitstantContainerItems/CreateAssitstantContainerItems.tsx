@@ -28,8 +28,8 @@ function CreateAssitstantContainerItems({
   crawlData,
   isModalVisible,
   setIsModalVisible,
-  plan,
-  voicePlan,
+  blankTemplateClickHandler,
+  isBlankTemplateSelected,
 }: any) {
   /// get the context data
   const createAssistantFlowContext: any = useContext(
@@ -37,37 +37,18 @@ function CreateAssitstantContainerItems({
   );
   const createAssistantFlowContextDetails =
     createAssistantFlowContext.createAssistantFlowInfo;
-
-  /// one-page mode: stack every section the user has already reached instead
-  /// of swapping full screens. "reached" mirrors the exact skip condition
-  /// continuesChangeHandler already uses, so a satisfied Plan step stays hidden
-  /// exactly as it does today.
-  const stepOrder = [
-    AssistantFlowStep.CHOOSE_BOT_TYPE,
-    AssistantFlowStep.CHOOSE_PLAN,
-    AssistantFlowStep.CHOOSE_ASSISTANT_TYPE,
-    AssistantFlowStep.CHOOSE_INDUSTRY_EXPERT,
-    AssistantFlowStep.ADD_DATA_SOURCES,
-  ];
-  const currentIndex = stepOrder.indexOf(
-    createAssistantFlowContextDetails?.currentAssistantFlowStep
-  );
-  const reached = (step: any) => currentIndex >= stepOrder.indexOf(step);
-  const planSatisfied =
-    createAssistantFlowContextDetails?.creationFlow === SelectedAssistantType.CHAT
-      ? !!plan?.price
-      : voicePlan > 0;
-
   return (
     <div className="create-assistant-containerp-items">
-      {reached(AssistantFlowStep.CHOOSE_BOT_TYPE) && <SelectAssistantType />}
-      {reached(AssistantFlowStep.CHOOSE_PLAN) &&
-        !planSatisfied &&
+      {createAssistantFlowContextDetails?.currentAssistantFlowStep ===
+        AssistantFlowStep.CHOOSE_BOT_TYPE && <SelectAssistantType />}
+      {createAssistantFlowContextDetails?.currentAssistantFlowStep ===
+        AssistantFlowStep.CHOOSE_PLAN &&
         (createAssistantFlowContextDetails?.creationFlow ===
         SelectedAssistantType.CHAT ? (
           <PricingWrapperNew firstPurchase={true} />
         ) : <VoicebotUsage firstPurchase={true}/>)}
-      {reached(AssistantFlowStep.CHOOSE_ASSISTANT_TYPE) &&
+      {createAssistantFlowContextDetails?.currentAssistantFlowStep ===
+        AssistantFlowStep.CHOOSE_ASSISTANT_TYPE &&
         (createAssistantFlowContextDetails?.creationFlow ===
         SelectedAssistantType.CHAT ? (
           <ChooseAssistant />
@@ -77,10 +58,13 @@ function CreateAssitstantContainerItems({
               assistantList={assistantList}
               selectedAssistantIndex={selectedAssistantIndex}
               selectedAssistantChangeHandler={selectedAssistantChangeHandler}
+              blankTemplateClickHandler={blankTemplateClickHandler}
+              isBlankTemplateSelected={isBlankTemplateSelected}
             />
           </div>
         ))}
-      {reached(AssistantFlowStep.CHOOSE_INDUSTRY_EXPERT) &&
+      {createAssistantFlowContextDetails?.currentAssistantFlowStep ===
+        AssistantFlowStep.CHOOSE_INDUSTRY_EXPERT &&
         (createAssistantFlowContextDetails?.creationFlow ===
         SelectedAssistantType.CHAT ? (
           <ChooseIndustryExpert />
@@ -93,7 +77,8 @@ function CreateAssitstantContainerItems({
             />
           </div>
         ))}
-      {reached(AssistantFlowStep.ADD_DATA_SOURCES) && (
+      {createAssistantFlowContextDetails?.currentAssistantFlowStep ===
+        AssistantFlowStep.ADD_DATA_SOURCES && (
         <>
           <div className="title">
             <h1>Create your AI Assistant</h1>
@@ -111,7 +96,8 @@ function CreateAssitstantContainerItems({
           />
         </>
       )}
-      {reached(AssistantFlowStep.ADD_DATA_SOURCES) &&
+      {createAssistantFlowContextDetails?.currentAssistantFlowStep ===
+        AssistantFlowStep.ADD_DATA_SOURCES &&
         createAssistantFlowContextDetails?.industryExpertType?.abbreviation ===
           "shopify" && (
           <ShopifySecretModal

@@ -1,58 +1,12 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import TrLoader from "@/app/_components/TrLoader";
-import MoreDotsIcon from "./MoreDotsIcon";
+import chatbotBg from "../../../../../public/sections-images/common/chatbot-bg-img.svg";
+import chatbotOpenIcon from "../../../../../public/sections-images/common/chatbot-open-icon.svg";
+import chatbotMenuIcon from "../../../../../public/sections-images/common/chatbot-menu-icon.svg";
 import shareIcon from "../../../../../public/sections-images/common/share.svg";
 import duplicateIcon from "../../../../../public/sections-images/common/document-copy.svg";
 import renameIcon from "../../../../../public/sections-images/common/edit.svg";
 import deleteIcon from "../../../../../public/sections-images/common/trash.svg";
-
-/// gradient avatar backgrounds, cycled by index - purely decorative, not data
-const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg, #2E58EA, #5C8DFF)",
-  "linear-gradient(135deg, #EC4899, #F472B6)",
-  "linear-gradient(135deg, #10B981, #34D399)",
-  "linear-gradient(135deg, #F59E0B, #FCD34D)",
-  "linear-gradient(135deg, #7C5CFF, #A78BFA)",
-];
-
-const GOAL_LABELS: Record<string, string> = {
-  cs: "Customer support",
-  sales: "Sales",
-  it: "IT helpdesk",
-  booking: "Bookings",
-  ecommerce: "Online store",
-  re: "Real estate",
-};
-const INDUSTRY_LABELS: Record<string, string> = {
-  "sme-business": "Small business",
-  "hospitality-expert": "Hospitality",
-  "real-estate": "Real estate",
-  general: "General",
-  shopify: "Shopify",
-};
-
-/// turn the stored assistantType (e.g. "cs-agent-real-estate") into readable text
-export function describeAssistantType(assistantType?: string, botType?: string) {
-  if (!assistantType) return botType === "bot-v2" || !botType ? "Chatbot" : botType;
-  const match = String(assistantType).match(/^([a-z]+)-agent-(.+)$/);
-  if (match) {
-    const goal = GOAL_LABELS[match[1]];
-    const industry = INDUSTRY_LABELS[match[2]] || match[2].split("-").join(" ");
-    if (goal && goal !== industry) return `${goal} · ${industry}`;
-    if (goal) return goal;
-  }
-  return String(assistantType).split("-").join(" ");
-}
-
-/// derive up to two initials from the real chatbot name
-function getInitials(name: string) {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
 
 function GridLayout({
   chatbotData,
@@ -65,11 +19,6 @@ function GridLayout({
   setOpenDeleteModal,
   setOpenRenameModal,
   disabled,
-  openingChatbotId,
-  onCreate,
-  createDisabled,
-  slotsLeft,
-  planExpired,
 }: any) {
   /// state to maintain the hovering over chatbots
   const [currentChatbotId, setCurrentChatbotId] = useState(null);
@@ -129,93 +78,56 @@ function GridLayout({
           return (
             <React.Fragment key={index}>
               <div
-                className={`chatbot${
-                  openingChatbotId === data.id ? " chatbot-opening" : ""
-                }`}
+                className="chatbot"
                 key={data.id}
-                role="button"
-                tabIndex={0}
-                aria-busy={openingChatbotId === data.id}
-                aria-label={`Open ${data.name}`}
                 onMouseEnter={() => setCurrentChatbotId(data.id)}
                 onMouseLeave={() => {
                   setCurrentChatbotId(null);
                 }}
-                onClick={(event: any) => {
-                  // clicks inside the actions menu must not open the dashboard
-                  if (event.target.closest(".menu")) return;
+                onClick={() => {
                   openChatbot(data.id);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    openChatbot(data.id);
-                  }
                 }}
                 style={{
                   background: `${
-                    data.id === currentChatbotId || openMenu?.[index]
-                      ? "rgba(46, 88, 234, 0.12)"
+                    data.id === currentChatbotId
+                      ? "#ecf0fe"
+                      : openMenu?.[index]
+                      ? "ecf0fe"
                       : ""
                   }`,
                 }}
                 //   onClick={() => openMenu && setOpenMenu(null)}
               >
-                <div className="chatbot-card-top">
-                  <div
-                    className="avatar"
-                    style={{
-                      background: AVATAR_GRADIENTS[index % AVATAR_GRADIENTS.length],
-                      color: index % AVATAR_GRADIENTS.length === 3 ? "#1B1405" : "#fff",
-                    }}
-                  >
-                    {getInitials(data.name)}
-                  </div>
-                  <div className="chatbot-card-title">
-                    <div className="name">{data.name}</div>
-                    <div className="subtitle">
-                      {describeAssistantType(data?.assistantType, data?.botType)}
-                    </div>
-                  </div>
-                </div>
-                {openingChatbotId === data.id ? (
-                  <div className="chatbot-opening-overlay">
-                    <TrLoader size="small" label="Opening dashboard…" />
-                  </div>
-                ) : null}
-                <div className="trained-line">
-                  {Number(data?.numberOfCharacterTrained) > 0
-                    ? `${Number(data.numberOfCharacterTrained).toLocaleString()} characters learned`
-                    : "No pages or files learned yet"}
-                </div>
-                <div className="mini-stats">
-                  <span>
-                    <b>{Number(data?.noOfMessagesSent || 0).toLocaleString()}</b>{" "}
-                    messages
-                  </span>
-                  <span
-                    className={`status-pill ${
-                      data?.lastTrained ? "status-trained" : "status-draft"
-                    }`}
-                  >
-                    <span className="status-dot" aria-hidden="true" />
-                    {data?.lastTrained ? "Live · trained" : "Draft"}
-                  </span>
+                <Image src={chatbotBg} alt={"chatbot-img"} />
+                <div className="name">
+                  {data.name}
+                  {/* <Image
+                  className="open-icon"
+                  src={chatbotOpenIcon}
+                  alt={"chatbot-open-icon"}
+                /> */}
                 </div>
 
                 {/* opening the menu for chatbot actions */}
-                <button
-                  type="button"
+                <Image
+                  style={{
+                    visibility: `${
+                      data.id === currentChatbotId
+                        ? "visible"
+                        : openMenu?.[index]
+                        ? "visible"
+                        : "hidden"
+                    }`,
+                  }}
                   className="menu-icon"
-                  aria-label={`Actions for ${data.name}`}
+                  src={chatbotMenuIcon}
+                  alt={"chatbot-menu-icon"}
                   onClick={(event) => {
                     event.stopPropagation();
                     changeMenu({ [index]: !openMenu?.[index] });
                     setChatbotId(data.id);
                   }}
-                >
-                  <MoreDotsIcon />
-                </button>
+                />
 
                 {/* opening the menu for chatbot actions */}
                 {openMenu?.[index] ? (
@@ -243,34 +155,6 @@ function GridLayout({
             </React.Fragment>
           );
         })}
-        {onCreate ? (
-          <button
-            type="button"
-            className="new-assistant-tile"
-            onClick={onCreate}
-            disabled={createDisabled}
-          >
-            <span className="new-assistant-icon" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </span>
-            <span className="new-assistant-text">
-              <span className="new-assistant-title">New assistant</span>
-              <span className="new-assistant-sub">
-                {planExpired
-                  ? "Your plan has expired — renew to create more"
-                  : `3 quick questions · ready in about a minute${
-                      slotsLeft !== undefined
-                        ? slotsLeft === 0
-                          ? " · plan limit reached"
-                          : ` · ${slotsLeft} slot${slotsLeft === 1 ? "" : "s"} left`
-                        : ""
-                    }`}
-              </span>
-            </span>
-          </button>
-        ) : null}
       </div>
     );
   }

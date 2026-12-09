@@ -5,7 +5,6 @@ import infoImage from "../../../../../../public/voiceBot/SVG/info-circle.svg";
 import { CreateVoiceBotContext } from '@/app/_helpers/client/Context/VoiceBotContextApi';
 import customTemplate from "../../../../../../public/voiceBot/SVG/profile-circle.svg";
 import { Tooltip } from 'antd';
-import TrLoader from "@/app/_components/TrLoader";
 
 interface IndustryExpertListProps {
   industryExpertList: any[];
@@ -38,7 +37,6 @@ const ChooseVoiceAssistantExpert: React.FC<IndustryExpertListProps> = ({
           <h3 className="card_sub-header">Blank Template</h3>
         </div>
       </div>
-      {industryExpertList.length === 0 && <TrLoader label="Loading industry experts…" />}
       {industryExpertList.map((assistant, index) => (
         <div
           className={
@@ -52,11 +50,11 @@ const ChooseVoiceAssistantExpert: React.FC<IndustryExpertListProps> = ({
           }}
         >
           <div className="card-image">
-            <Image src={assistant.imageUrl || customTemplate} alt="" height={100} width={100} />
+            <Image src={assistant.imageUrl} alt="" height={100} width={100} />
           </div>
           <div className="header-information">
             <div className="header_container">
-              <h2 className="card_header">{String(assistant.assistantType ?? "").replace(/Choosen/g, "Chosen")}</h2>
+              <h2 className="card_header">{assistant.assistantType}</h2>
               <div className="image-info">
               <Tooltip placement="bottomRight" title={assistant.info}>
                 <Image src={infoImage} alt="" height={100} width={100} />
