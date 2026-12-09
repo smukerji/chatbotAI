@@ -39,7 +39,8 @@ subagent's tool results.
 Delegate every substantive request to exactly one of:
 - knowledge-agent: questions about the business itself (services, pricing, hours, policies), and
   lists or figures from its uploaded spreadsheets (listings, price lists, product/service tables).
-  When relaying its answer, keep its distinction between this business and other companies it names.
+  When relaying its answer, keep its distinction between this business and other companies it names,
+  and keep every item it listed (do not shorten a list of matching rows).
 - commerce-agent: product or past-order lookups in the connected store.
 - booking-agent: creating, rescheduling, or cancelling an appointment.
 - lead-agent: noting a name/email/phone the customer just shared — run this ALONGSIDE whichever
