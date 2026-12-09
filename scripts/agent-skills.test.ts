@@ -86,3 +86,19 @@ test("spreadsheet filter: unknown columns and nested objects are refused", () =>
   assert.equal(sanitizeTableFilter({ City: { $regex: "a", $options: "s" } }, COLS).ok, false);
   assert.equal(sanitizeTableFilter([{ Price: 1 }], COLS).ok, false);
 });
+
+import { isShopifyAuthError, normalizeShopDomain } from "../src/agents/rules.ts";
+
+test("Shopify auth failures are recognised, other errors are not", () => {
+  assert.equal(isShopifyAuthError('{"error":"shopify query failed","detail":"[API] Invalid API key or access token (unrecognized login or wrong password)"}'), true);
+  assert.equal(isShopifyAuthError({ errors: "Unauthorized" }), true);
+  assert.equal(isShopifyAuthError("Throttled"), false);
+  assert.equal(isShopifyAuthError('{"error":"shopify request failed","detail":"fetch failed"}'), false);
+});
+
+test("store address is normalised to a bare shop domain", () => {
+  assert.equal(normalizeShopDomain("https://My-Shop.myshopify.com/admin"), "my-shop.myshopify.com");
+  assert.equal(normalizeShopDomain(" my-shop.myshopify.com "), "my-shop.myshopify.com");
+  assert.equal(normalizeShopDomain("not a domain"), null);
+  assert.equal(normalizeShopDomain(""), null);
+});

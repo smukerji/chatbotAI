@@ -206,7 +206,8 @@ function markEngineDown(reason: string) {
  * Run one turn of an app conversation on the engine. Returns null when this bot
  * is not on the engine, the engine is off, or the engine can't be reached — the
  * caller then runs the in-app agent, so an engine outage never takes every bot
- * down. Throws only when the engine answered and the turn itself failed.
+ * down. A 5xx from the engine also falls back. Throws only on a 4xx (a bad
+ * request the in-app agent can't fix either).
  */
 export async function engineTurn(
   chatbotId: string,
@@ -250,6 +251,14 @@ export async function engineTurn(
       notLinkedUntil.set(chatbotId, Date.now() + NOT_LINKED_TTL_MS);
       return null;
     }
+  }
+  if (r.status >= 500) {
+    // The engine answered but the turn crashed (e.g. a tool backend it depends
+    // on is down). A reply from the in-app agent beats "Sorry, I couldn't
+    // answer" for the customer; the engine is still tried on the next message.
+    const detail = await r.text().catch(() => "");
+    console.warn(`[engine] turn failed (HTTP ${r.status}) for ${chatbotId}; using the in-app agent. ${detail.slice(0, 200)}`);
+    return null;
   }
   if (!r.ok) throw new Error(`engine turn failed (HTTP ${r.status})`);
   const data = await r.json();
