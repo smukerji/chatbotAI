@@ -1,18 +1,18 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import AuthBrandPanel from "../../_components/AuthBrandPanel";
-import {
-  EyeToggle,
-  FieldError,
-  GithubIcon,
-  GoogleIcon,
-} from "../../_components/AuthBits";
-import "../../_components/auth-v2.scss";
+import Image from "next/image";
+import registerBg from "../../../../../../public/sections-images/common/contact-us-bg-cover.png";
+import luciferIcon from "../../../../../../public/svgs/lucifer-ai-logo.svg";
+import googleIcon from "../../../../../../public/google-icon-blue.svg";
+import githubIcon from "../../../../../../public/github-icon-blue.svg";
+import "../register.scss";
 import { signIn, useSession } from "next-auth/react";
 import { LoadingOutlined } from "@ant-design/icons";
 import { redirect, useRouter } from "next/navigation";
 import { useUserService } from "../../../../_services/useUserService";
 import { Modal, Spin, message } from "antd";
+import openEyeIcon from "../../../../../../public/svgs/open-eye.svg";
+import closeEyeIcon from "../../../../../../public/svgs/close-eye.svg";
 import useVerifyReCaptcha from "@/app/_helpers/useVerifyRecaptcha";
 import CaptchaErrorMessage from "@/app/_components/CaptchaErrorMessage";
 
@@ -38,7 +38,7 @@ function RegisterPage() {
   const [modelLoading, setModelLoading] = useState(false);
   const antIcon = (
     <LoadingOutlined
-      style={{ fontSize: 24, color: "#9FA5C9", margin: "4px 0" }}
+      style={{ fontSize: 24, color: "black", margin: "10px 0" }}
       spin
     />
   );
@@ -196,16 +196,6 @@ function RegisterPage() {
     }
   };
 
-  const fieldsValid = () =>
-    emailMessage == "" &&
-    passwordMessage == "" &&
-    firstNameMessage == "" &&
-    lastNameMessage == "";
-
-  const onEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key == "Enter") if (fieldsValid()) register();
-  };
-
   return (
     <>
       <Modal
@@ -213,13 +203,34 @@ function RegisterPage() {
         open={isModalOpen}
         onCancel={handleCancel}
         footer={[
-          <div key="footer" className="auth-v2__modal-footer">
+          <div
+            key="footer"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "24px",
+              justifyContent: "center",
+              width: "100%",
+            }}
+          >
             <button
-              type="button"
               disabled={modelLoading}
               onClick={handleOk}
+              style={{
+                background: "blue",
+                cursor: modelLoading ? "not-allowed" : "pointer",
+                width: "138px",
+                padding: "12px 16px",
+                borderRadius: "12px",
+                fontSize: "16px",
+                color: "#FCFCFD",
+                fontSizeAdjust: "20px",
+                fontWeight: "600",
+                border: "none",
+              }}
               key="submit"
-              className="auth-v2__modal-btn"
+              className="ant-btn ant-btn-primary"
             >
               Verify
             </button>
@@ -233,9 +244,14 @@ function RegisterPage() {
           </div>,
         ]}
         className="model"
-        wrapClassName="auth-v2-modal"
         centered
-        width={520}
+        style={{
+          width: "688px",
+          gap: "24px",
+          alignItems: "center",
+          justifyContent: "center",
+          flexDirection: "column",
+        }}
       >
         <p>
           To complete the signup process, please click on the button below.
@@ -244,167 +260,179 @@ function RegisterPage() {
         </p>
       </Modal>
 
-      <div className="auth-v2">
-        <AuthBrandPanel variant="register" />
+      <div className="register-container">
+        {/* --------------------------left section------------------------------ */}
+        <div className="left">
+          <Image src={registerBg} alt="register-background" />
+        </div>
+        {/* --------------------------right section------------------------------ */}
+        <div className="right">
+          <Image
+            src={luciferIcon}
+            alt="torri-logo"
+            onClick={() => (window.location.href = "/")}
+            style={{ cursor: "pointer" }}
+          />
+          <div className="register-form">
+            <h1>
+              <span>Welcome! </span>
+              <span>Get Started</span>
+            </h1>
 
-        <main className="auth-v2__main">
-          <div className="auth-v2__card">
-            <div className="auth-v2__head">
-              <h1>Create your account</h1>
-              <p>Set up your first AI assistant in minutes.</p>
-            </div>
-
-            <div className="auth-v2__social">
-              <button
-                type="button"
-                className="auth-v2__social-btn auth-v2__social-btn--google"
-                onClick={() => handleSignIn("google")}
-              >
-                <GoogleIcon />
-                Continue with Google
-              </button>
-              <button
-                type="button"
-                className="auth-v2__social-btn"
-                onClick={() => handleSignIn("github")}
-              >
-                <GithubIcon />
-                GitHub
-              </button>
-            </div>
-
-            <div className="auth-v2__divider">or with email</div>
-
-            <div className="auth-v2__fields">
-              <div className="auth-v2__row">
-                <div className="auth-v2__field">
-                  <label className="auth-v2__label" htmlFor="register-first">
-                    First name
-                  </label>
-                  <div
-                    className={`auth-v2__control${firstNameMessage ? " is-invalid" : ""}`}
-                  >
-                    <input
-                      id="register-first"
-                      type="text"
-                      autoComplete="given-name"
-                      placeholder="Jane"
-                      aria-invalid={!!firstNameMessage}
-                      aria-describedby={
-                        firstNameMessage ? "register-first-error" : undefined
-                      }
-                      onChange={checkFirstName}
-                      onKeyDown={onEnter}
-                    />
-                  </div>
-                  <FieldError
-                    id="register-first-error"
-                    message={firstNameMessage}
-                  />
-                </div>
-                <div className="auth-v2__field">
-                  <label className="auth-v2__label" htmlFor="register-last">
-                    Last name
-                  </label>
-                  <div
-                    className={`auth-v2__control${lastNameMessage ? " is-invalid" : ""}`}
-                  >
-                    <input
-                      id="register-last"
-                      type="text"
-                      autoComplete="family-name"
-                      placeholder="Doe"
-                      aria-invalid={!!lastNameMessage}
-                      aria-describedby={
-                        lastNameMessage ? "register-last-error" : undefined
-                      }
-                      onChange={checklastName}
-                      onKeyDown={onEnter}
-                    />
-                  </div>
-                  <FieldError
-                    id="register-last-error"
-                    message={lastNameMessage}
-                  />
-                </div>
-              </div>
-
-              <div className="auth-v2__field">
-                <label className="auth-v2__label" htmlFor="register-email">
-                  Work email
-                </label>
-                <div
-                  className={`auth-v2__control${emailMessage ? " is-invalid" : ""}`}
-                >
-                  <input
-                    id="register-email"
-                    type="text"
-                    inputMode="email"
-                    autoComplete="email"
-                    placeholder="you@company.com"
-                    aria-invalid={!!emailMessage}
-                    aria-describedby={
-                      emailMessage ? "register-email-error" : undefined
-                    }
-                    onBlur={checkEmail}
-                    onKeyDown={onEnter}
-                  />
-                </div>
-                <FieldError id="register-email-error" message={emailMessage} />
-              </div>
-
-              <div className="auth-v2__field">
-                <label className="auth-v2__label" htmlFor="register-password">
-                  Password
-                </label>
-                <div
-                  className={`auth-v2__control${passwordMessage ? " is-invalid" : ""}`}
-                >
-                  <input
-                    id="register-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    placeholder="Create a password"
-                    aria-invalid={!!passwordMessage}
-                    aria-describedby={
-                      passwordMessage ? "register-password-error" : undefined
-                    }
-                    onChange={checkPassword}
-                    onKeyDown={onEnter}
-                  />
-                  <EyeToggle
-                    shown={showPassword}
-                    onToggle={togglePasswordVisibility}
-                  />
-                </div>
-                <FieldError
-                  id="register-password-error"
-                  message={passwordMessage}
+            <div className="input-container">
+              <div>
+                <input
+                  type="text"
+                  placeholder="Enter your First Name"
+                  onChange={checkFirstName}
+                  onKeyDown={(e) => {
+                    if (e.key == "Enter")
+                      if (
+                        emailMessage == "" &&
+                        passwordMessage == "" &&
+                        firstNameMessage == "" &&
+                        lastNameMessage == ""
+                      )
+                        register();
+                  }}
                 />
+                <p
+                  style={{
+                    color: "red",
+                    margin: "5px 0 0 5px",
+                  }}
+                >
+                  {firstNameMessage}
+                </p>
+              </div>
+              <div>
+                <input
+                  type="text"
+                  placeholder="Enter your Last Name"
+                  onChange={checklastName}
+                  onKeyDown={(e) => {
+                    if (e.key == "Enter")
+                      if (
+                        emailMessage == "" &&
+                        passwordMessage == "" &&
+                        firstNameMessage == "" &&
+                        lastNameMessage == ""
+                      )
+                        register();
+                  }}
+                />
+                <p
+                  style={{
+                    color: "red",
+                    margin: "5px 0 0 5px",
+                  }}
+                >
+                  {lastNameMessage}
+                </p>
+              </div>
+              <div>
+                <input
+                  type="text"
+                  placeholder="Enter your Email"
+                  onBlur={checkEmail}
+                  onKeyDown={(e) => {
+                    if (e.key == "Enter")
+                      if (
+                        emailMessage == "" &&
+                        passwordMessage == "" &&
+                        firstNameMessage == "" &&
+                        lastNameMessage == ""
+                      )
+                        register();
+                  }}
+                />
+                <p
+                  style={{
+                    color: "red",
+                    margin: "5px 0 0 5px",
+                  }}
+                >
+                  {emailMessage}
+                </p>
+              </div>
+              <div className="password-container">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter your Password"
+                  onChange={checkPassword}
+                  onKeyDown={(e) => {
+                    if (e.key == "Enter")
+                      if (
+                        emailMessage == "" &&
+                        passwordMessage == "" &&
+                        firstNameMessage == "" &&
+                        lastNameMessage == ""
+                      )
+                        register();
+                  }}
+                />
+                <Image
+                  className="eye-icon"
+                  src={showPassword ? openEyeIcon : closeEyeIcon}
+                  alt="eye-icon"
+                  width={24}
+                  height={24}
+                  onClick={togglePasswordVisibility}
+                />
+                <p
+                  style={{
+                    color: "red",
+                    margin: "5px 0 0 5px",
+                  }}
+                >
+                  {passwordMessage}
+                </p>
+              </div>
+            </div>
+            <CaptchaErrorMessage captchaVerifyMessage={captchaVerifyMessage} />
+            <div className="login-register-cotainer">
+              <div style={{ width: "fit-content" }}>
+                <button
+                  className="register-btn"
+                  onClick={() => {
+                    if (
+                      emailMessage == "" &&
+                      passwordMessage == "" &&
+                      firstNameMessage == "" &&
+                      lastNameMessage == ""
+                    )
+                      register();
+                  }}
+                >
+                  Create Account
+                </button>
+                {loading && (
+                  <Spin style={{ width: "100%" }} indicator={antIcon} />
+                )}
               </div>
 
-              <CaptchaErrorMessage captchaVerifyMessage={captchaVerifyMessage} />
-            </div>
+              <div className="section">
+                <label>Or Register with</label>
 
-            <div className="auth-v2__cta-wrap">
-              <button
-                type="button"
-                className="auth-v2__cta"
-                aria-busy={loading}
-                onClick={() => {
-                  if (fieldsValid()) register();
-                }}
-              >
-                Create account
-              </button>
-              {loading && <Spin indicator={antIcon} />}
-            </div>
+                <button onClick={() => handleSignIn("google")}>
+                  <Image src={googleIcon} alt="" />
+                  <span>Google</span>
+                </button>
 
-            <p className="auth-v2__foot">
-              Already have an account? <a href="/account/login">Log in</a>
-            </p>
+                <button onClick={() => handleSignIn("github")}>
+                  <Image src={githubIcon} alt="" />
+                  <span>Github</span>
+                </button>
+              </div>
+
+              <div className="section">
+                <label>Already have an account?</label>
+
+                <a href="/account/login">Log In</a>
+              </div>
+            </div>
           </div>
-        </main>
+        </div>
       </div>
     </>
   );

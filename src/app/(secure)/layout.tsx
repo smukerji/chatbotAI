@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { auth } from "../_helpers/server/auth";
 import { CreateAssistantFlowDataProvider } from "../_helpers/client/Context/CreateAssistantFlowContext";
 import { CreateBotDataProvider } from "../_helpers/client/Context/CreateBotContext";
-import SecureTheme from "./SecureTheme";
 
 export default function HomeLayout({
   children,
@@ -20,11 +19,11 @@ export default function HomeLayout({
   }
 
   return (
-    <SecureTheme>
+    <>
       <CreateAssistantFlowDataProvider>
         <CreateBotDataProvider>
           {children}</CreateBotDataProvider>
       </CreateAssistantFlowDataProvider>
-    </SecureTheme>
+    </>
   );
 }

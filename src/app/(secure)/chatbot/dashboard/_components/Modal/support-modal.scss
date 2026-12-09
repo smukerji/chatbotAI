@@ -1,9 +1,9 @@
 .ant-modal {
     .ant-modal-title {
-        color: var(--tr-color-ink);
-        font-size: var(--tr-text-xl);
+        color: #141416;
+        font-size: 20px;
         font-style: normal;
-        font-weight: var(--tr-font-medium);
+        font-weight: 500;
         line-height: 28px; /* 140% */
     }
 
@@ -15,28 +15,28 @@
     .ok-btn {
         cursor: pointer;
         display: flex;
-        padding: var(--tr-space-3) var(--tr-space-5);
+        padding: 12px 24px;
         justify-content: center;
         align-items: center;
         gap: 10px;
-        border-radius: var(--tr-radius-md);
+        border-radius: 12px;
 
         text-align: center;
-        font-size: var(--tr-text-base);
+        font-size: 16px;
         font-style: normal;
-        font-weight: var(--tr-font-semibold);
+        font-weight: 600;
         line-height: 28px;
 
         border: none;
 
         &:first-child {
-            background: var(--tr-color-border);
-            color: var(--tr-color-ink);
+            background: #e6e8ec;
+            color: #141416;
         }
 
         &:last-child {
-            background: var(--tr-color-primary);
-            color: #fff;
+            background: #2e58ea;
+            color: #fcfcfd;
         }
     }
 }

@@ -4,7 +4,6 @@
   flex-wrap: wrap;
   height: 100vh;
   overflow: hidden;
-  background: var(--tr-color-bg);
 
   .verify-main {
     display: flex;
@@ -14,18 +13,14 @@
     max-height: 100vh;
 
     .img-container{
-      margin-top:32px;
-      padding:16px 0px;
-      img {
-        max-width: 160px;
-        height: auto;
-      }
+      margin-top:56px;
+      padding:47px 0px
     }
     .description-verify {
       h1 {
         margin-top: 24px;
         align-items: center;
-        color: var(--tr-color-heading);
+        color: #141416;
         font-size: 48px;
         font-style: normal;
         font-weight: 600;
@@ -36,7 +31,7 @@
       .para {
         margin-top: 19px;
         text-align: center;
-        color: var(--tr-color-muted);
+        color: var(--Neutral-5, #777e90);
         font-family: 'General Sans';
         font-size: 16px;
         font-style: normal;
@@ -57,13 +52,9 @@
           border: none;
           cursor: pointer;
           border-radius: 12px;
-          background: var(--tr-color-primary);
-
-          &:hover {
-            background: var(--tr-color-primary-hover);
-          }
+          background: var(--Primary-7, #2e58ea);
           .btnText {
-            color: #fff;
+            color: var(--Neutral-1, #fcfcfd);
             text-align: center;
             font-family: sans-serif;
             font-size: 20px;

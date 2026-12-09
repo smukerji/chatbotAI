@@ -14,10 +14,7 @@ function AccountSettings() {
 
   /// loading icon
   const antIcon = (
-    <LoadingOutlined
-      style={{ fontSize: 24, color: 'var(--tr-color-primary)' }}
-      spin
-    />
+    <LoadingOutlined style={{ fontSize: 24, color: 'black' }} spin />
   );
   if (status === 'loading') {
     return (

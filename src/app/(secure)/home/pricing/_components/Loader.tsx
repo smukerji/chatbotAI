@@ -1,11 +1,11 @@
 import React from "react";
-import TrLoader from "@/app/_components/TrLoader";
+import { Spin } from "antd";
 import "../../pricing/stripe.scss";
 
-function Loader({ label }: { label?: string }) {
+function Loader() {
   return (
     <div className="example">
-      <TrLoader label={label} size="large" />
+      <Spin />
     </div>
   );
 }

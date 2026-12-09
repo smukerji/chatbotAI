@@ -21,10 +21,10 @@
   .action-container {
     .date-picker-container {
       // display: flex;
-      // gap: var(--tr-space-4);
+      // gap: 16px;
       .interval-btns {
         display: flex;
-        gap: var(--tr-space-4);
+        gap: 16px;
         overflow: auto;
         width: 100%;
         white-space: nowrap;
@@ -39,9 +39,9 @@
         }
 
         .interval-btn {
-          border-radius: var(--tr-radius-pill);
-          background: var(--tr-color-surface-alt);
-          padding: var(--tr-space-4);
+          border-radius: 1000px;
+          background: #f4f5f6;
+          padding: 16px;
           border: none;
           outline: none;
           cursor: pointer;
@@ -49,9 +49,9 @@
           flex: 0 0 auto !important;
 
           &.active {
-            background: var(--tr-color-surface-alt);
-            color: var(--tr-color-primary);
-            border: 1px solid var(--tr-color-primary);
+            background: #f4f5f6;
+            color: #2e58ea;
+            border: 1px solid #2e58ea;
           }
         }
 
@@ -63,8 +63,8 @@
 
     .ant-picker {
       height: 46px;
-      border-radius: var(--tr-radius-pill);
-      background: var(--tr-color-surface-alt) !important;
+      border-radius: 1000px;
+      background: #f4f5f6 !important;
       width: 218px !important;
       flex: 0 0 auto;
 
@@ -82,17 +82,17 @@
       }
 
       &.active {
-        background: var(--tr-color-surface-alt);
-        color: var(--tr-color-primary);
-        border: 1px solid var(--tr-color-primary);
+        background: #f4f5f6;
+        color: #2e58ea;
+        border: 1px solid #2e58ea;
       }
     }
   }
 
   .relevance-bar {
     display: flex;
-    gap: var(--tr-space-3);
-    margin-bottom: var(--tr-space-3);
+    gap: 12px;
+    margin-bottom: 12px;
     // overflow-x: auto;
     white-space: nowrap;
     padding-bottom: 4px;
@@ -111,14 +111,14 @@
     }
     &::-webkit-scrollbar-thumb {
       background: rgba(0, 0, 0, 0.12);
-      border-radius: var(--tr-radius-sm);
+      border-radius: 6px;
     }
 
     .relevance-level {
-      border-radius: var(--tr-radius-lg);
-      padding: var(--tr-space-1) var(--tr-space-2);
-      font-weight: var(--tr-font-medium);
-      font-size: var(--tr-text-sm);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-weight: 500;
+      font-size: 14px;
       display: inline-block;
       text-align: center;
       white-space: nowrap;
@@ -137,7 +137,7 @@
       }
 
       .relevance-label {
-        margin-right: var(--tr-space-2);
+        margin-right: 8px;
       }
 
       .relevance-count {
@@ -146,11 +146,11 @@
         height: 22px;
         line-height: 22px;
         padding: 0 3px;
-        border-radius: var(--tr-radius-pill);
+        border-radius: 999px;
         background: rgba(0, 0, 0, 0.12);
         color: #111;
-        font-size: var(--tr-text-xs);
-        font-weight: var(--tr-font-semibold);
+        font-size: 12px;
+        font-weight: 600;
       }
     }
   }
@@ -176,14 +176,14 @@
     .chatbot-history-details {
       display: flex;
       flex: 1;
-      // padding: var(--tr-space-4);
+      // padding: 16px;
       flex-direction: column;
       align-items: flex-start;
-      gap: var(--tr-space-4);
+      gap: 16px;
       flex-shrink: 0;
-      border-radius: var(--tr-radius-lg);
-      border: 1px solid var(--tr-color-border);
-      background: var(--tr-color-surface);
+      border-radius: 16px;
+      border: 1px solid #e6e8ec;
+      background: #fcfcfd;
       // overflow-y: auto;
       position: relative;
       padding-bottom: 8px;
@@ -197,54 +197,54 @@
       .detail {
         display: flex;
         flex-direction: column;
-        gap: var(--tr-space-1);
+        gap: 4px;
         width: 100%;
         height: 100%;
         overflow-y: auto;
         padding: 5px;
 
         .time {
-          color: var(--tr-color-muted);
-          font-size: var(--tr-text-base);
+          color: #777e90;
+          font-size: 16px;
           font-style: normal;
-          font-weight: var(--tr-font-medium);
+          font-weight: 500;
           line-height: 24px;
           /* 150% */
-          padding: var(--tr-space-1) var(--tr-space-2);
+          padding: 4px 8px;
         }
 
         .first-message {
-          color: var(--tr-color-ink);
-          font-size: var(--tr-text-base);
+          color: #141416;
+          font-size: 16px;
           font-style: normal;
-          font-weight: var(--tr-font-medium);
+          font-weight: 500;
           line-height: 24px;
 
           /* 150% */
           cursor: pointer;
-          border-radius: var(--tr-radius-sm);
+          border-radius: 8px;
           text-transform: capitalize;
-          padding: 5px var(--tr-space-4);
+          padding: 5px 16px;
 
           &:hover {
-            background: var(--tr-color-border);
+            background: #e6e8ec;
           }
 
           &.active {
-            background: var(--tr-color-border);
+            background: #e6e8ec;
           }
         }
         .history-link {
           position: absolute;
           bottom: 0;
           left: 0;
-          color: var(--tr-color-primary);
+          color: #2e58ea;
           text-align: center;
           width: 100%;
-          background-color: var(--tr-color-surface);
-          padding: var(--tr-space-2);
+          background-color: #fcfcfd;
+          padding: 8px;
           cursor: pointer;
-          border-radius: var(--tr-radius-lg);
+          border-radius: 16px;
         }
       }
     }
@@ -280,9 +280,9 @@
       }
       .messages-section {
         display: flex;
-        padding: var(--tr-space-2) var(--tr-space-4) var(--tr-space-2) var(--tr-space-4);
-        border-radius: var(--tr-radius-lg);
-        border: 1px solid var(--tr-color-border);
+        padding: 8px 16px 8px 16px;
+        border-radius: 16px;
+        border: 1px solid #e6e8ec;
         flex-direction: column;
         background: #fff;
         height: 100%;
@@ -293,27 +293,27 @@
 
           .action-btns {
             display: flex;
-            gap: var(--tr-space-5);
+            gap: 24px;
           }
         }
 
         .footer {
           width: 100%;
           p {
-            color: var(--tr-color-muted);
+            color: #777e90;
             text-align: end;
-            font-size: var(--tr-text-xs);
+            font-size: 12px;
             font-style: normal;
-            font-weight: var(--tr-font-medium);
+            font-weight: 500;
             line-height: 24px;
             /* 200% */
           }
         }
 
         hr {
-          margin-top: var(--tr-space-3);
+          margin-top: 12px;
           border-color: transparent;
-          background: var(--tr-color-border);
+          background: #e6e8ec;
         }
 
         .history-conversation-container {
@@ -325,7 +325,7 @@
             .whatsapp-dot {
               width: 4px;
               height: 4px;
-              background: var(--tr-color-border-strong); /* medium grey for better visibility */
+              background: #b1b5c3; /* medium grey for better visibility */
               border-radius: 50%;
               display: inline-block;
               box-shadow: 0 0 0 2px rgba(154, 160, 166, 0.08);
@@ -356,13 +356,13 @@
 
             .assistant-message {
               display: inline-flex;
-              padding: var(--tr-space-3) var(--tr-space-4);
+              padding: 12px 16px;
               // align-items: center;
               gap: 10px;
               width: fit-content;
               max-width: 80%;
-              border-radius: var(--tr-radius-lg);
-              background: var(--tr-color-border);
+              border-radius: 16px;
+              background: #e6e8ec;
               text-align: left;
               word-break: break-word;
               white-space: pre-line;
@@ -377,7 +377,7 @@
               // }
 
               p {
-                font-size: var(--tr-text-sm);
+                font-size: 14px;
                 line-height: 140%;
               }
 
@@ -405,8 +405,8 @@
                     left: 0;
                     top: 0;
                     color: #111;
-                    font-weight: var(--tr-font-semibold);
-                    font-size: var(--tr-text-sm);
+                    font-weight: 600;
+                    font-size: 14px;
                     line-height: 1;
                     width: 28px;
                     text-align: right;
@@ -490,31 +490,31 @@
             .time {
               position: absolute;
               top: -18px;
-              color: var(--tr-color-border-strong);
+              color: #b1b5c3;
               text-align: center;
-              font-size: var(--tr-text-xs);
+              font-size: 12px;
               font-style: normal;
-              font-weight: var(--tr-font-medium);
+              font-weight: 500;
               line-height: normal;
             }
 
             .like-dislike-container {
               display: flex;
-              margin-top: var(--tr-space-1);
-              gap: var(--tr-space-2);
+              margin-top: 4px;
+              gap: 8px;
 
               .sources-btn {
                 display: flex;
-                padding: var(--tr-space-1);
+                padding: 4px;
                 align-items: center;
-                gap: var(--tr-space-1);
-                border-radius: var(--tr-radius-pill);
-                background: var(--tr-color-surface-alt);
-                color: var(--tr-color-muted);
+                gap: 4px;
+                border-radius: 1000px;
+                background: #f4f5f6;
+                color: #777e90;
                 font-family: "General Sans";
-                font-size: var(--tr-text-xs);
+                font-size: 12px;
                 font-style: normal;
-                font-weight: var(--tr-font-medium);
+                font-weight: 500;
                 line-height: 16px; /* 133.333% */
                 border: none;
                 cursor: pointer;
@@ -537,24 +537,24 @@
 
             .user-message {
               display: inline-flex;
-              padding: var(--tr-space-3) var(--tr-space-4);
+              padding: 12px 16px;
               align-items: center;
               gap: 10px;
               width: fit-content;
               max-width: 80%;
-              border-radius: var(--tr-radius-lg);
+              border-radius: 16px;
               background: #335df3;
-              color: #fff;
+              color: #fcfcfd;
             }
 
             .time {
               position: absolute;
               top: -18px;
-              color: var(--tr-color-border-strong);
+              color: #b1b5c3;
               text-align: center;
-              font-size: var(--tr-text-xs);
+              font-size: 12px;
               font-style: normal;
-              font-weight: var(--tr-font-medium);
+              font-weight: 500;
               line-height: normal;
             }
           }
@@ -567,9 +567,9 @@
 
           .message {
             display: inline-flex;
-            padding: var(--tr-space-3) var(--tr-space-4);
-            border-radius: var(--tr-radius-lg);
-            background: var(--tr-color-border);
+            padding: 12px 16px;
+            border-radius: 16px;
+            background: #e6e8ec;
             text-wrap: nowrap;
           }
         }
@@ -579,11 +579,11 @@
     .sources-container {
       width: 30%;
       display: flex;
-      padding: var(--tr-space-2) var(--tr-space-4) var(--tr-space-2) var(--tr-space-4);
-      border-radius: var(--tr-radius-lg);
-      border: 1px solid var(--tr-color-border);
+      padding: 8px 16px 8px 16px;
+      border-radius: 16px;
+      border: 1px solid #e6e8ec;
       flex-direction: column;
-      background: var(--tr-color-surface);
+      background: #fcfcfd;
       max-width: 30%;
       min-width: 30%;
 
@@ -635,9 +635,9 @@
     justify-content: center;
     align-items: center;
     height: 100%;
-    font-size: var(--tr-text-2xl);
-    font-weight: var(--tr-font-medium);
-    color: var(--tr-color-muted);
+    font-size: 24px;
+    font-weight: 500;
+    color: #777e90;
   }
 
   // WhatsApp History Styles
@@ -646,13 +646,13 @@
     flex: 1;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--tr-space-4);
+    gap: 16px;
     flex-shrink: 0;
-    border-radius: var(--tr-radius-lg);
-    border: 1px solid var(--tr-color-border);
-    background: var(--tr-color-surface);
+    border-radius: 16px;
+    border: 1px solid #e6e8ec;
+    background: #fcfcfd;
     position: relative;
-    padding: var(--tr-space-4);
+    padding: 16px;
     width: 25%;
 
     &.with-sources {
@@ -661,24 +661,24 @@
 
     .whatsapp-search-container {
       width: 100%;
-      margin-bottom: var(--tr-space-2);
+      margin-bottom: 8px;
 
       .whatsapp-search-input {
         width: 100%;
-        padding: var(--tr-space-3) var(--tr-space-4);
-        border-radius: var(--tr-radius-sm);
-        border: 1px solid var(--tr-color-border);
+        padding: 12px 16px;
+        border-radius: 8px;
+        border: 1px solid #e6e8ec;
         background: #fff;
-        font-size: var(--tr-text-sm);
+        font-size: 14px;
         outline: none;
         transition: border-color 0.2s;
 
         &:focus {
-          border-color: var(--tr-color-primary);
+          border-color: #2e58ea;
         }
 
         &::placeholder {
-          color: var(--tr-color-muted);
+          color: #777e90;
         }
       }
     }
@@ -694,19 +694,19 @@
       .whatsapp-chat-item {
         display: flex;
         align-items: center;
-        gap: var(--tr-space-3);
-        padding: var(--tr-space-3);
+        gap: 12px;
+        padding: 12px;
         cursor: pointer;
-        border-radius: var(--tr-radius-sm);
+        border-radius: 8px;
         transition: background-color 0.2s;
         position: relative;
 
         &:hover {
-          background: var(--tr-color-surface-alt);
+          background: #f4f5f6;
         }
 
         &.active {
-          background: var(--tr-color-border);
+          background: #e6e8ec;
         }
 
         .whatsapp-avatar {
@@ -717,8 +717,8 @@
           align-items: center;
           justify-content: center;
           color: #fff;
-          font-weight: var(--tr-font-semibold);
-          font-size: var(--tr-text-base);
+          font-weight: 600;
+          font-size: 16px;
           flex-shrink: 0;
         }
 
@@ -727,18 +727,18 @@
           min-width: 0;
           display: flex;
           flex-direction: column;
-          gap: var(--tr-space-1);
+          gap: 4px;
 
           .whatsapp-chat-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: var(--tr-space-2);
+            gap: 8px;
 
             .whatsapp-phone {
-              font-size: var(--tr-text-base);
-              font-weight: var(--tr-font-medium);
-              color: var(--tr-color-ink);
+              font-size: 16px;
+              font-weight: 500;
+              color: #141416;
               white-space: nowrap;
               overflow: hidden;
               text-overflow: ellipsis;
@@ -749,11 +749,11 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: var(--tr-space-2);
+            gap: 8px;
 
             .whatsapp-message {
-              font-size: var(--tr-text-sm);
-              color: var(--tr-color-muted);
+              font-size: 14px;
+              color: #777e90;
               white-space: nowrap;
               overflow: hidden;
               text-overflow: ellipsis;
@@ -769,8 +769,8 @@
               display: flex;
               align-items: center;
               justify-content: center;
-              font-size: var(--tr-text-xs);
-              font-weight: var(--tr-font-semibold);
+              font-size: 12px;
+              font-weight: 600;
               padding: 0 6px;
               flex-shrink: 0;
             }
@@ -781,7 +781,7 @@
           flex-shrink: 0;
           display: flex;
           flex-direction: column;
-          gap: var(--tr-space-1);
+          gap: 4px;
 
           .toggle-switch {
             position: relative;
@@ -808,7 +808,7 @@
               bottom: 0;
               background-color: #ccc;
               transition: background-color 0.18s ease;
-              border-radius: var(--tr-radius-lg);
+              border-radius: 24px;
               overflow: hidden;
 
               /* labels inside the track */
@@ -817,7 +817,7 @@
                 top: 50%;
                 transform: translateY(-50%);
                 font-size: 10px;
-                font-weight: var(--tr-font-semibold);
+                font-weight: 600;
                 color: rgba(255, 255, 255, 0.9);
                 pointer-events: none;
                 user-select: none;
@@ -869,8 +869,8 @@
           }
 
           .whatsapp-time {
-            font-size: var(--tr-text-xs);
-            color: var(--tr-color-muted);
+            font-size: 12px;
+            color: #777e90;
             white-space: nowrap;
             flex-shrink: 0;
           }
@@ -893,9 +893,9 @@
 
     .date-label {
       background-color: #e1f4fb;
-      padding: var(--tr-space-1) var(--tr-space-3);
-      border-radius: var(--tr-radius-sm);
-      font-size: var(--tr-text-xs);
+      padding: 4px 12px;
+      border-radius: 8px;
+      font-size: 12px;
       color: #667781;
     }
   }
@@ -904,7 +904,7 @@
   .whatsapp-delivery-status {
     display: inline-flex;
     align-items: center;
-    font-size: var(--tr-text-sm);
+    font-size: 14px;
 
     &.pending {
       color: #8696a0;
@@ -922,12 +922,12 @@
 
   // WhatsApp manual-mode banner (AI auto-reply off — continue from the app)
   .whatsapp-manual-mode-banner {
-    margin: 0 var(--tr-space-4) var(--tr-space-4);
-    padding: var(--tr-space-3) var(--tr-space-4);
-    border-radius: var(--tr-radius-sm);
+    margin: 0 16px 16px;
+    padding: 12px 16px;
+    border-radius: 8px;
     background: #fff3cd;
     color: #7a5c00;
-    font-size: var(--tr-text-sm);
+    font-size: 13px;
     line-height: 1.5;
   }
 
@@ -935,7 +935,7 @@
   .whatsapp-chat-input {
     display: flex;
     gap: 10px;
-    padding: var(--tr-space-3) var(--tr-space-4);
+    padding: 12px 16px;
     border-top: 1px solid #e9edef;
     align-items: center;
 
@@ -943,15 +943,15 @@
       flex: 1;
       padding: 10px 14px;
       border: 1px solid #d1d7db;
-      border-radius: var(--tr-radius-sm);
-      font-size: var(--tr-text-sm);
+      border-radius: 8px;
+      font-size: 14px;
       font-family: inherit;
       outline: none;
       background: #ffffff;
       transition: border-color 0.2s;
 
       &:focus {
-        border-color: var(--tr-color-primary);
+        border-color: #2e58ea;
       }
 
       &:disabled {
@@ -966,13 +966,13 @@
     }
 
     .whatsapp-send-btn {
-      padding: 10px var(--tr-space-5);
-      background: var(--tr-color-primary);
+      padding: 10px 24px;
+      background: #2e58ea;
       color: white;
       border: none;
-      border-radius: var(--tr-radius-sm);
-      font-size: var(--tr-text-sm);
-      font-weight: var(--tr-font-medium);
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
       cursor: pointer;
       transition: all 0.2s;
       white-space: nowrap;
@@ -996,17 +996,17 @@
     }
 
     @media screen and (max-width: 768px) {
-      padding: 10px var(--tr-space-3);
-      gap: var(--tr-space-2);
+      padding: 10px 12px;
+      gap: 8px;
 
       .whatsapp-message-input {
-        padding: var(--tr-space-2) var(--tr-space-3);
-        font-size: var(--tr-text-sm);
+        padding: 8px 12px;
+        font-size: 13px;
       }
 
       .whatsapp-send-btn {
-        padding: var(--tr-space-2) var(--tr-space-4);
-        font-size: var(--tr-text-sm);
+        padding: 8px 16px;
+        font-size: 13px;
       }
     }
   }
@@ -1014,7 +1014,7 @@
   // Header styles
   .header {
     .header-email {
-      color: var(--tr-color-muted);
+      color: #777e90;
     }
 
     .export-button {
@@ -1041,7 +1041,7 @@
 
     h3 {
       margin: 0;
-      font-size: var(--tr-text-lg);
+      font-size: 18px;
       font-weight: 300;
     }
   }

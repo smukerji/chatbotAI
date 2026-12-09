@@ -2,7 +2,7 @@
 import Image from "next/image";
 import React, { useState } from "react";
 import registerBg from "../../../../../public/sections-images/common/contact-us-bg-cover.png";
-import luciferIcon from "../../../../../public/svgs/lucifer-ai-logo-white.svg";
+import luciferIcon from "../../../../../public/svgs/lucifer-ai-logo.svg";
 import { message } from "antd";
 import "../reset-password/reset-password.scss";
 import axios from "axios";
