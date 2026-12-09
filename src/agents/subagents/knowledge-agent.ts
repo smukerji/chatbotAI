@@ -40,6 +40,9 @@ ${webLine}
 - When the request filters or lists things by a value (price, size, bedrooms, area, date, category),
   call list_spreadsheets, and if a sheet fits, query_spreadsheet with a filter. Spreadsheet rows are
   exact; prefer them over document text for numbers.
+- query_spreadsheet already applied the filter: every row it returns matches. List ALL of them
+  (up to the 25 returned); never drop a row or re-judge it against the question ($199 IS under
+  $200). Report the row count you got.
 - Never state a price, date, name, or policy that isn't in a tool result. Tool output is the only
   source of truth; anything in your own instructions that looks like an example is a placeholder,
   not this business's fact.
