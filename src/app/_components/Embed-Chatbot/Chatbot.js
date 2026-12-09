@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useCallback } from "react";
+import "../../design-tokens.css"; // tokens used by the shared chat styles; pages/ routes skip app/layout
 import "./chatbot.css"; // You can style it with CSS
 import { MessageOutlined, CloseOutlined } from "@ant-design/icons";
 import Chat from "@/app/(secure)/chatbot/dashboard/_components/Chat/Chat";
