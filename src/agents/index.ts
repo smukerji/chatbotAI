@@ -20,6 +20,7 @@ import { StepRecorder, type AgentStep } from "./step-recorder";
 import { findContactInText } from "./rules";
 import { recordTurn } from "./activity-log";
 import { engineTurn } from "./engine-client";
+import { LEGACY_TOOL_NOTE, mentionsLegacyTools, typeSkill } from "./skills";
 import {
   bookingApprovalRequired,
   consumeHandBackNote,
@@ -36,7 +37,8 @@ subagent's tool results.
 
 <tools>
 Delegate every substantive request to exactly one of:
-- knowledge-agent: questions about the business itself (services, pricing, hours, policies).
+- knowledge-agent: questions about the business itself (services, pricing, hours, policies), and
+  lists or figures from its uploaded spreadsheets (listings, price lists, product/service tables).
 - commerce-agent: product or past-order lookups in the connected store.
 - booking-agent: creating, rescheduling, or cancelling an appointment.
 - lead-agent: noting a name/email/phone the customer just shared — run this ALONGSIDE whichever
@@ -196,16 +198,33 @@ const ALL_CAPABILITIES: Capabilities = { booking: true, commerce: true };
  * business with no calendar. Fails open, so a database hiccup never removes a
  * capability a bot really has.
  */
-async function botCapabilities(chatbotId: string): Promise<Capabilities> {
+async function botCapabilities(chatbotId: string): Promise<Capabilities & { assistantType?: string }> {
   try {
     const db = (await clientPromise).db();
     const [record, calendar] = await Promise.all([
-      db.collection("user-chatbots").findOne({ chatbotId }, { projection: { "integrations.shopify.token": 1 } }),
+      db
+        .collection("user-chatbots")
+        .findOne({ chatbotId }, { projection: { "integrations.shopify.token": 1, assistantType: 1 } }),
       db.collection("google-calendar-tokens").findOne({ chatbotId }, { projection: { _id: 1 } }),
     ]);
-    return { booking: !!calendar, commerce: !!record?.integrations?.shopify?.token };
+    return {
+      booking: !!calendar,
+      commerce: !!record?.integrations?.shopify?.token,
+      assistantType: typeof record?.assistantType === "string" ? record.assistantType : undefined,
+    };
   } catch {
     return ALL_CAPABILITIES;
+  }
+}
+
+/** The bot's assistant type, for paths that don't load capabilities (approval resume). */
+async function botAssistantType(chatbotId: string): Promise<string | undefined> {
+  try {
+    const db = (await clientPromise).db();
+    const record = await db.collection("user-chatbots").findOne({ chatbotId }, { projection: { assistantType: 1 } });
+    return typeof record?.assistantType === "string" ? record.assistantType : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -238,9 +257,18 @@ async function buildAgent(
   caps: Capabilities = ALL_CAPABILITIES
 ) {
   const checkpointer = await getCheckpointer();
+  // Skill for this assistant type (how to work), then the owner's own
+  // instructions (tone, extra rules), which win when the two conflict.
+  const generic = [
+    ORCHESTRATOR_PROMPT,
+    typeSkill(ctx.assistantType),
+    mentionsLegacyTools(baseInstruction) ? LEGACY_TOOL_NOTE : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   const base = baseInstruction?.trim()
-    ? `${ORCHESTRATOR_PROMPT}\n\n<business_specific_instructions>\nThis tenant's own configured instructions — these describe the actual business, its tone and any extra rules, and take priority over anything generic above when they conflict:\n${baseInstruction.trim()}\n</business_specific_instructions>`
-    : ORCHESTRATOR_PROMPT;
+    ? `${generic}\n\n<business_specific_instructions>\nThis tenant's own configured instructions — these describe the actual business, its tone and any extra rules, and take priority over anything generic above when they conflict:\n${baseInstruction.trim()}\n</business_specific_instructions>`
+    : generic;
   const customer = await returningCustomerBriefing(ctx);
   const systemPrompt = [base, await todayBriefing(ctx.chatbotId), customer, ...turnNotes]
     .filter(Boolean)
@@ -404,6 +432,7 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
     consumeHandBackNote(params.chatbotId, params.threadId).catch(() => ""),
   ]);
   const turnNotes = [...capabilityNotes(caps), ...notes.filter(Boolean)];
+  ctx.assistantType = caps.assistantType;
 
   // A resumed approval (resumeAgentInner) keeps every subagent: the paused
   // tool call must still exist even if the integration was disconnected since.
@@ -464,6 +493,7 @@ async function resumeAgentInner(params: ResumeAgentParams): Promise<CallAgentRes
   // Resuming a paused approval: the graph must be rebuilt WITH the approval
   // step it paused in, even if the owner has since switched approvals off.
   ctx.bookingApprovalRequired = true;
+  ctx.assistantType = await botAssistantType(params.chatbotId);
 
   const agent = await buildAgent(ctx, params.model, params.baseInstruction);
   const config = { configurable: { thread_id: `${params.chatbotId}:${params.threadId}` } };
