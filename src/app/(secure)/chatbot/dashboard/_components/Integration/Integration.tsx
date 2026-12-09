@@ -1,3 +1,4 @@
+import { parseChatbotParam } from "@/app/_helpers/client/chatbotParam";
 import React, { useEffect, useState } from "react";
 import "./integration.scss";
 import Image from "next/image";
@@ -46,7 +47,7 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
     useState<boolean>(false);
   const params: any = useSearchParams();
 
-  const chatbot = JSON.parse(decodeURIComponent(params.get("chatbot")));
+  const chatbot = (parseChatbotParam(params.get("chatbot")) ?? { id: "" });
   const userId = useCookies(["userId"]);
   const router = useRouter();
 

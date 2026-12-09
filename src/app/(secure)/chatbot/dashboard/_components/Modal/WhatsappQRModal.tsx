@@ -1,4 +1,5 @@
 "use client";
+import { parseChatbotParam } from "@/app/_helpers/client/chatbotParam";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Spin, message } from "antd";
@@ -22,7 +23,7 @@ const SESSION_API = `${BASE_URL}/chatbot/dashboard/whatsapp-qr/session/api`;
 
 function WhatsappQRModal({ isOpen, onClose, onConnected, onDisconnected }: Props) {
   const params: any = useSearchParams();
-  const chatbot = JSON.parse(decodeURIComponent(params.get("chatbot")));
+  const chatbot = (parseChatbotParam(params.get("chatbot")) ?? { id: "" });
   const [cookies] = useCookies(["userId"]);
   const userId: string = cookies.userId;
 
