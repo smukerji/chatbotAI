@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ownerOf } from "@/app/api/agents/_lib/owner";
-import { EngineRequestError, engineWhatsApp } from "@/agents/engine-client";
+import { EngineRequestError, NOT_LINKED, engineWhatsApp } from "@/agents/engine-client";
+import { registerBotOnEngine } from "@/agents/engine-link";
 
 export const runtime = "nodejs";
 
@@ -12,6 +13,7 @@ export const runtime = "nodejs";
  *          token server-side, subscribes, registers the number and stores it encrypted
  *   DELETE ?chatbotId=                      -> disconnect
  * Only the logged-in owner of the bot may call any of these.
+ * A bot that isn't on the agent engine yet is set up there on connect (POST).
  */
 
 const META_ID = /^\d{5,25}$/;
@@ -52,6 +54,10 @@ export async function GET(req: NextRequest) {
   try {
     return NextResponse.json(await engineWhatsApp(chatbotId, "GET"));
   } catch (err) {
+    // Not on the engine yet: simply not connected; connecting sets it up.
+    if (err instanceof EngineRequestError && err.step === NOT_LINKED) {
+      return NextResponse.json({ connected: false });
+    }
     // The page must still render when the engine is off: report "not connected".
     if (err instanceof EngineRequestError && (err.status === 409 || err.status === 503)) {
       return NextResponse.json({ connected: false, unavailable: err.message });
@@ -74,8 +80,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid id from Meta." }, { status: 400 });
     }
   }
-  try {
-    const result = await engineWhatsApp(chatbotId, "POST", {
+  const signup = () =>
+    engineWhatsApp(chatbotId, "POST", {
       code,
       waba_id: wabaId ? String(wabaId) : "",
       phone_number_id: phoneNumberId ? String(phoneNumberId) : "",
@@ -85,7 +91,15 @@ export async function POST(req: NextRequest) {
       // The exact redirect_uri our own Meta dialog used; the code swap must repeat it.
       redirect_uri: ownCallbackUrl(req, redirectUri),
     });
-    return NextResponse.json(result);
+  try {
+    try {
+      return NextResponse.json(await signup());
+    } catch (err) {
+      if (!(err instanceof EngineRequestError && err.step === NOT_LINKED)) throw err;
+      // First channel on the engine for this bot: set its agent up, then finish signup.
+      await registerBotOnEngine(chatbotId);
+      return NextResponse.json(await signup());
+    }
   } catch (err) {
     return fail(err);
   }
