@@ -245,13 +245,18 @@ export default async function handler(req, res) {
       log.step("pinecone.connect", { hybridSearchEnabled });
       /// confirms the index is actually reachable from this runtime, and
       /// whether the caller's namespace holds any vectors at all
-      const stats = await pineconeIndex.describeIndexStats();
-      log.step("pinecone.stats", {
-        dimension: stats?.dimension,
-        totalRecords: stats?.totalRecordCount,
-        namespaceRecords: stats?.namespaces?.[userId]?.recordCount ?? 0,
-        namespaceExists: !!stats?.namespaces?.[userId],
-      });
+      /// (logged only, so it runs alongside query expansion instead of before it)
+      void pineconeIndex
+        .describeIndexStats()
+        .then((stats) =>
+          log.step("pinecone.stats", {
+            dimension: stats?.dimension,
+            totalRecords: stats?.totalRecordCount,
+            namespaceRecords: stats?.namespaces?.[userId]?.recordCount ?? 0,
+            namespaceExists: !!stats?.namespaces?.[userId],
+          })
+        )
+        .catch((err) => console.error("[rag] describeIndexStats failed:", err?.message));
 
       let vectorStore = null;
       if (!hybridSearchEnabled) {
@@ -265,9 +270,11 @@ export default async function handler(req, res) {
       }
 
       /// Custom Multi-Query Retriever with Scores
+      /// Rewording the question into a few search queries is a small job: the
+      /// mini model does it about 3x faster than gpt-4o, on every question.
       const llm = new ChatOpenAI({
         apiKey: openaiKey,
-        model: "gpt-4o",
+        model: process.env.RAG_QUERY_EXPANSION_MODEL?.trim() || "gpt-4o-mini",
         timeout: 25000,
         maxRetries: 2,
       });
@@ -356,7 +363,9 @@ export default async function handler(req, res) {
 
       // Search with each query variation
       let searchFailures = 0;
-      for (const [i, query] of queries.entries()) {
+      /// All variations are searched at once (they used to run one after
+      /// another); results are added in query order, as before.
+      const perQueryResults = await Promise.all(queries.map(async (query, i) => {
         const searchStartedAt = Date.now();
         try {
           log.step(`search.${i}`, { query: query?.slice(0, 80), hybrid: hybridSearchEnabled });
@@ -381,10 +390,7 @@ export default async function handler(req, res) {
             hybrid: hybridSearchEnabled,
           });
 
-          // Add query source to each result
-          results.forEach(([doc, score]) => {
-            allResultsWithScores.push([doc, score, query]);
-          });
+          return results.map(([doc, score]) => [doc, score, query]);
         } catch (error) {
           /// one failed variation should not sink the request, but it must be
           /// visible - a silent catch here is why this looked like "no data"
@@ -396,8 +402,10 @@ export default async function handler(req, res) {
             error?.message,
             error?.cause ? `| cause: ${error.cause?.message ?? error.cause}` : ""
           );
+          return [];
         }
-      }
+      }));
+      for (const r of perQueryResults) allResultsWithScores.push(...r);
 
       /// Bots trained before hybrid search was switched on only have vectors in
       /// the old dense index; the hybrid index holds nothing for them, so every
@@ -418,14 +426,14 @@ export default async function handler(req, res) {
             new OpenAIEmbeddings({ apiKey: openaiKey, timeout: 20000, maxRetries: 2 }),
             { pineconeIndex: pinecone.Index(legacyIndexName), namespace: userId }
           );
-          for (const query of queries) {
-            const results = await legacyStore.similaritySearchWithScore(query, 20, {
-              chatbotId: chatbotId,
-            });
-            results.forEach(([doc, score]) => {
-              allResultsWithScores.push([doc, score, query]);
-            });
-          }
+          const legacyResults = await Promise.all(
+            queries.map((query) =>
+              legacyStore
+                .similaritySearchWithScore(query, 20, { chatbotId: chatbotId })
+                .then((results) => results.map(([doc, score]) => [doc, score, query]))
+            )
+          );
+          for (const r of legacyResults) allResultsWithScores.push(...r);
           log.step("search.legacy-index.done", { matches: allResultsWithScores.length });
         } catch (error) {
           console.error("[rag] legacy-index search failed:", error?.message);
