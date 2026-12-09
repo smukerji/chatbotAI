@@ -6,10 +6,10 @@
     left:12vw;
     display: flex;
     align-items: center;
-    color: var(--Neutral-6, var(--tr-color-heading));
-    font-size: var(--tr-text-xl);
+    color: var(--Neutral-6, #353945);
+    font-size: 20px;
     font-style: normal;
-    font-weight: var(--tr-font-regular);
+    font-weight: 400;
     line-height: 28px;
     width: 100%;
     // @media only screen and (max-width: 991px){
@@ -27,10 +27,10 @@
     justify-content: flex-start;
     padding: 20px;
     .telegram-title {
-        color: var(--Neutral-8, var(--tr-color-ink));
+        color: var(--Neutral-8, #141416);
         font-size: 36px;
         font-style: normal;
-        font-weight: var(--tr-font-semibold);
+        font-weight: 600;
         line-height: 44px;
     }
     .telegram-steps {
@@ -39,10 +39,10 @@
         align-items: flex-start;
         margin-top: 20px; /* Adjust spacing between steps */
         .telegram-step {
-            color: var(--Neutral-6, var(--tr-color-heading));
-            font-size: var(--tr-text-xl);
+            color: var(--Neutral-6, #353945);
+            font-size: 20px;
             font-style: normal;
-            font-weight: var(--tr-font-regular);
+            font-weight: 400;
             line-height: 28px;
             span {
                 font-weight: bold; /* Adjust styling for span if needed */
@@ -60,7 +60,7 @@
         }
         .telegram-steps{
             .telegram-step {
-                font-size: var(--tr-text-lg);
+                font-size: 18px;
                 line-height: 26px;
             }
         }
@@ -77,7 +77,7 @@
         }
         .telegram-steps{
             .telegram-step {
-                font-size: var(--tr-text-base);
+                font-size: 16px;
                 line-height: 27px;
                
             }

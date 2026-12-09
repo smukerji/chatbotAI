@@ -37,9 +37,7 @@ export default function AuthHeader() {
 
   const pathName = usePathname(); //get the current path;
 
-  const isPublicDemo =
-    pathName?.startsWith("/home/chat") || pathName?.startsWith("/home/call");
-  const shouldShowHeader = isLoggedIn && !isPublicDemo;
+  const shouldShowHeader = isLoggedIn && !pathName?.includes("/home/");
 
   return <>{shouldShowHeader ? <Header /> : <></>}</>;
 }

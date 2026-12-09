@@ -7,17 +7,17 @@
 .pdf-error-box {
   color: #dc2626;
   border: 1px solid #fca5a5;
-  border-radius: var(--tr-radius-sm);
-  padding: var(--tr-space-3);
+  border-radius: 4px;
+  padding: 12px;
 }
 .pdf-error-box__desc {
-  margin-top: var(--tr-space-2);
-  font-size: var(--tr-text-sm);
+  margin-top: 8px;
+  font-size: 14px;
 }
 
 .pdf-loading {
   text-align: center;
-  padding: var(--tr-space-4);
+  padding: 16px;
 }
 
 .pdf-loading .ant-space {
@@ -31,39 +31,39 @@
 
 .highlighted-info-outer > .highlighted-info-inner > .no-sources,
 .no-sources {
-  padding: var(--tr-space-5);
+  padding: 24px;
 }
 
 .pdf-page-loading {
   text-align: center;
-  padding: var(--tr-space-6);
+  padding: 32px;
 }
 
 .pdf-failed {
   color: #dc2626;
   border: 1px solid #fca5a5;
-  border-radius: var(--tr-radius-sm);
-  padding: var(--tr-space-4);
-  margin: var(--tr-space-4);
+  border-radius: 4px;
+  padding: 16px;
+  margin: 16px;
 }
 
 .pdf-pagination {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: var(--tr-space-3);
+  padding: 12px;
   background-color: #f9fafb;
-  gap: var(--tr-space-3);
+  gap: 12px;
 }
 
 .pdf-btn {
-  padding: var(--tr-space-1) var(--tr-space-2);
+  padding: 4px 8px;
   background-color: transparent;
   color: #374151;
   border: 1px solid #d1d5db;
-  border-radius: var(--tr-radius-sm);
+  border-radius: 4px;
   cursor: pointer;
-  font-size: var(--tr-text-sm);
+  font-size: 14px;
   min-width: 28px;
   height: 28px;
   display: flex;
@@ -76,14 +76,14 @@
 }
 
 .pdf-page-count {
-  font-size: var(--tr-text-sm);
+  font-size: 14px;
   color: #374151;
   min-width: 120px;
   text-align: center;
 }
 
 .single-page-container {
-  padding: var(--tr-space-3);
+  padding: 12px;
   min-height: 300px;
 }
 
@@ -106,7 +106,7 @@
 
 .pdf-page-error {
   color: #dc2626;
-  padding: var(--tr-space-6);
+  padding: 32px;
   text-align: center;
 }
 
@@ -115,7 +115,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  border-radius: var(--tr-radius-sm);
+  border-radius: 3px;
   z-index: 10;
   mix-blend-mode: multiply;
   opacity: 0.85;
@@ -141,8 +141,8 @@
 .qa-highlight {
   background-color: var(--qa-bg);
   border-left: 4px solid var(--qa-border);
-  padding: var(--tr-space-2);
-  border-radius: var(--tr-radius-sm);
+  padding: 8px;
+  border-radius: 6px;
 }
 
 .qa-expanded--q {
@@ -162,9 +162,9 @@
 
 .no-highlights {
   text-align: center;
-  padding: 64px var(--tr-space-6);
+  padding: 64px 32px;
   color: #6b7280;
-  font-size: var(--tr-text-base);
+  font-size: 16px;
 }
 
 .highlighted-info-outer {
@@ -216,8 +216,8 @@
   overflow: hidden;
   position: relative;
   border: 1px solid #e5e7eb;
-  border-radius: var(--tr-radius-sm);
-  padding: var(--tr-space-3);
+  border-radius: 4px;
+  padding: 12px;
 }
 .viewer-preview--pdf {
   padding: 0;
@@ -227,14 +227,14 @@
   background: transparent;
 }
 .qa-paragraph--q {
-  margin-bottom: var(--tr-space-2);
+  margin-bottom: 8px;
 }
 .qa-paragraph--a {
   margin-bottom: 0;
 }
 
 .text-preview {
-  border-radius: var(--tr-radius-sm);
+  border-radius: 6px;
   background: #fafafa;
   white-space: pre-wrap;
   display: -webkit-box;
@@ -242,8 +242,8 @@
   -webkit-line-clamp: 10;
   line-clamp: 10;
   overflow: hidden;
-  font-size: var(--tr-text-sm);
-  padding: 0 var(--tr-space-3);
+  font-size: 14px;
+  padding: 0 12px;
 }
 
 .expanded-panel {
@@ -252,26 +252,26 @@
 .expanded-panel__back {
   display: flex;
   justify-content: flex-start;
-  margin-bottom: var(--tr-space-2);
+  margin-bottom: 8px;
 }
 .expanded-panel__back-btn {
   border: 1px solid #d1d5db;
   background: #fff;
-  border-radius: var(--tr-radius-sm);
+  border-radius: 4px;
   padding: 6px 10px;
   cursor: pointer;
 }
 
 .qa-expanded {
   border: 1px solid #e5e7eb;
-  border-radius: var(--tr-radius-sm);
-  padding: var(--tr-space-3);
+  border-radius: 6px;
+  padding: 12px;
   background: #fafafa;
 }
 .text-expanded {
   border: 1px solid #e5e7eb;
-  border-radius: var(--tr-radius-sm);
-  padding: var(--tr-space-3);
+  border-radius: 6px;
+  padding: 12px;
   background: #fafafa;
   white-space: pre-wrap;
 }

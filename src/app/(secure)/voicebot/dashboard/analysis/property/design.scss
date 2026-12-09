@@ -1,11 +1,11 @@
-﻿.data-schema{
+.data-schema{
   margin-top: 2rem;
     .title_ {
 
-      color:  var(--tr-color-ink);
+      color:  #353945;
         // text-align: center;
         /* Body/Medium */
-        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        // font-family: "General Sans";
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -13,11 +13,11 @@
       }
     
       .description {
-        color: var(--tr-color-muted);
+        color: #777E90;
         width: 50vw;
     
         /* Body/Small */
-        // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        // font-family: "General Sans";
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -32,10 +32,10 @@
           display: flex;
           gap: 8px;
           .text{
-            color:  var(--tr-color-muted-soft);
+            color:  #B1B5C3;
               text-align: center;
               /* Body/Medium */
-              // font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+              // font-family: "General Sans";
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -58,7 +58,7 @@
             margin: 0;
             &.saved{
               .ant-select-selector{
-                  background: var(--tr-color-surface-alt);
+                  background: lightgray;
                 }
               }
           }
@@ -75,7 +75,7 @@
             }
 
             .save{
-              color: var(--tr-color-primary);
+              color: #2E58EA;
             }
 
             
@@ -87,12 +87,12 @@
           display: flex;
           padding: 8px 16px;
           &.saved{
-            background-color: var(--tr-color-surface-alt);
+            background-color: lightgray;
           }
         }
       }
 }
 
 .saved-property{
-  background-color: var(--tr-color-muted);
+  background-color: #777E90;
 }

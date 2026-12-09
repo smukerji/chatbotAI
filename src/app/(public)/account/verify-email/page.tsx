@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import loginBg from '../../../../../public/sections-images/common/contact-us-bg-cover.png';
-import luciferIcon from '../../../../../public/svgs/lucifer-ai-logo-white.svg';
+import luciferIcon from '../../../../../public/svgs/lucifer-ai-logo.svg';
 
 import './verifyEmail.scss';
 import { signIn, useSession } from 'next-auth/react';
@@ -59,7 +59,7 @@ function VerifyEmail() {
             <span>Email Address</span>
           </h1>
           <p className='para'>
-            {email ? (<><span>We have sent a verification link to </span><span style={{color:'var(--tr-color-heading)', fontWeight: 'bold'}}>{email}</span></>) : (<span>We have sent a verification link to your email address.</span>)}<br/>
+            <span>We have sent a verification link to </span><span style={{color:'black', fontWeight: 'bold'}}>{email}</span><br/>
             <span>Click on the link to complete the verification process.</span>
           </p>
 

@@ -4,7 +4,8 @@
 
 .parents-voicebot {
   padding: 20px 15px;
-  background: var(--tr-color-bg);
+  // border: 2px solid black;
+  background: #f4f5f6;
   display: flex;
 
   .stepper {
@@ -18,50 +19,9 @@
     gap: 40px;
     flex-shrink: 0;
     border-radius: 16px;
-    background: var(--tr-color-surface);
-    border: 1px solid var(--tr-color-border);
-
-    h2 {
-      color: var(--tr-color-heading);
-    }
-    h3 {
-      color: var(--tr-color-muted);
-    }
+    background: #fcfcfd;
 
     .stepper-steps {
-      // antd Steps: dark-mode overrides (titles/descriptions/connector lines
-      // default to light-theme colors and go near-invisible on dark bg)
-      .ant-steps-item-title {
-        color: var(--tr-color-ink) !important;
-      }
-      .ant-steps-item-description {
-        color: var(--tr-color-muted) !important;
-      }
-      .ant-steps-item-tail::after {
-        background-color: var(--tr-color-border) !important;
-      }
-      .ant-steps-item-icon {
-        background: var(--tr-color-surface-alt) !important;
-        border-color: var(--tr-color-border-strong) !important;
-        .ant-steps-icon {
-          color: var(--tr-color-muted) !important;
-        }
-      }
-      .ant-steps-item-active .ant-steps-item-icon {
-        background: var(--tr-color-primary) !important;
-        border-color: var(--tr-color-primary) !important;
-        .ant-steps-icon {
-          color: var(--tr-color-white) !important;
-        }
-      }
-      .ant-steps-item-finish .ant-steps-item-icon {
-        background: transparent !important;
-        border-color: var(--tr-color-primary) !important;
-        .ant-steps-icon {
-          color: var(--tr-color-primary) !important;
-        }
-      }
-
       .selected-assistant {
         display: flex;
         margin-bottom: 40px;
@@ -70,7 +30,7 @@
           img {
             cursor: pointer;
             border-radius: 12px;
-            background: var(--tr-color-surface-alt);
+            background: lightgray;
             width: 80px;
             height: 80px;
           }
@@ -80,24 +40,30 @@
           margin-left: 8px;
 
           .heading_title {
-            color: var(--tr-color-heading);
+            // width: 135px;
+            color: #23262f;
+            // font-family: "General Sans";
             font-size: 16px;
             font-style: normal;
             font-weight: 600;
+            // display: inline-block;
             line-height: 24px;
           }
 
           .heading_description {
-            color: var(--tr-color-muted);
+            color: #23262f;
+            /* Body/Small */
+            // font-family: "General Sans";
             font-size: 14px;
             font-style: normal;
             font-weight: 500;
             line-height: 24px;
+            /* 171.429% */
           }
         }
       }
       .steps-assistant-heading {
-        color: var(--tr-color-primary-hover);
+        color: #2e58ea;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -117,7 +83,7 @@
         }
       }
       .invalidation-message {
-        color: var(--tr-color-danger);
+        color: #f00000;
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -144,8 +110,7 @@
       gap: 27px;
       align-self: stretch;
       border-radius: 12px;
-      background: var(--tr-color-surface-alt);
-      border: 1px solid var(--tr-color-border);
+      background: #f4f5f6;
 
       & > :last-child {
         margin-top: -23px;
@@ -160,8 +125,7 @@
         align-items: center;
         gap: 10px;
         border-radius: 1000px;
-        background: var(--tr-color-primary-dark-soft);
-        border: 1px solid var(--tr-color-border-strong);
+        background: #e6e8ec;
       }
 
       .voicebot-avatar-img__info {
@@ -175,30 +139,17 @@
           flex-direction: column;
         }
 
-        // antd Input: force dark surface + light text (default is a white
-        // input background that silently stays white inside this dark card)
         .assi-input-field {
-          background: var(--tr-color-surface) !important;
-          border: 1px solid var(--tr-color-border) !important;
-          color: var(--tr-color-ink) !important;
+          color: #141416;
+          /* Subtitle/Large */
           font-size: 20px;
           font-style: normal;
           font-weight: 500;
           line-height: 28px;
-
-          &::placeholder {
-            color: var(--tr-color-muted-soft);
-          }
-
-          &:disabled {
-            background: var(--tr-color-surface) !important;
-            color: var(--tr-color-muted) !important;
-            border-color: var(--tr-color-border) !important;
-          }
         }
 
         .invalid-input {
-          border-color: var(--tr-color-danger) !important;
+          border-color: #f00000;
         }
 
         .voicebot-avatar-img__botname {
@@ -221,19 +172,14 @@
       .previous-button {
         padding-left: 10px;
         border: none;
-        background: transparent;
 
         .arrow-left {
           width: 24px;
           height: 24px;
         }
 
-        .arrow-left {
-          filter: brightness(0) invert(0.9);
-        }
-
         .previous-button-text {
-          color: var(--tr-color-heading);
+          color: #23262f;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -246,16 +192,8 @@
       }
 
       .continue-button {
-        background: var(--tr-color-primary);
-        border-color: var(--tr-color-primary);
-
-        &:hover {
-          background: var(--tr-color-primary-hover);
-          border-color: var(--tr-color-primary-hover);
-        }
-
         span {
-          color: var(--tr-color-white);
+          color: #fcfcfd;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -267,17 +205,19 @@
 
   .main-voicebot {
     flex: 1;
+    // background: violet;
 
     .main-voiceboot__title {
+      // font-family: "General Sans";
       font-size: 36px;
       font-style: normal;
       font-weight: 600;
       line-height: 44px;
-      color: var(--tr-color-heading);
     }
 
     .main-voiceboot__subtitle {
-      color: var(--tr-color-muted);
+      color: #777e90;
+      // font-family: "General Sans";
       font-size: 16px;
       font-style: normal;
       font-weight: 500;
@@ -290,6 +230,7 @@
       flex-wrap: wrap;
       gap: 40px;
 
+      // display: flex;
       .assistant-card {
         display: flex;
         width: 280px;
@@ -298,8 +239,7 @@
         align-items: flex-start;
         gap: 12px;
         align-self: stretch;
-        background: var(--tr-color-surface);
-        border: 1px solid var(--tr-color-border);
+        background: #fcfcfd;
         border-radius: 16px;
 
         .card-image {
@@ -310,16 +250,9 @@
             color: transparent;
             height: 239px;
             width: 100%;
-            object-fit: cover;
             border-radius: 12px;
-            background-color: var(--tr-color-surface-alt);
-            background-image: linear-gradient(
-              100deg,
-              rgba(255, 255, 255, 0) 30%,
-              rgba(255, 255, 255, 0.06) 50%,
-              rgba(255, 255, 255, 0) 70%
-            );
-            animation: tr-voice-shimmer 1.4s linear infinite;
+            // background: url(<path-to-image>) lightgray -32.037px -31.683px / 175.868% 125.585% no-repeat;
+            background-color: lightgray;
             background-position: -32.037px -31.683px;
             background-size: 175.868% 125.585%;
             background-repeat: no-repeat;
@@ -336,7 +269,8 @@
             justify-content: space-between;
 
             .card_header {
-              color: var(--tr-color-heading);
+              color: #000;
+              // font-family: "General Sans";
               font-size: 16px;
               font-style: normal;
               font-weight: 600;
@@ -355,7 +289,8 @@
           }
 
           .card_sub-header {
-            color: var(--tr-color-muted);
+            color: #777e90;
+            // font-family: "General Sans";
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -364,32 +299,7 @@
         }
       }
       .selected-assistant {
-        background: rgba(46, 88, 234, 0.14) !important;
-        border: 2px solid var(--tr-color-primary-hover) !important;
-        box-shadow: 0 0 0 3px rgba(92, 141, 255, 0.18), 0 8px 24px rgba(46, 88, 234, 0.25);
-        position: relative;
-
-        &::after {
-          content: "✓";
-          position: absolute;
-          top: 10px;
-          right: 10px;
-          width: 24px;
-          height: 24px;
-          border-radius: 50%;
-          background: var(--tr-color-primary);
-          color: #fff;
-          font-size: 13px;
-          font-weight: 700;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .card_header,
-        .card_sub-header {
-          color: var(--tr-color-heading) !important;
-        }
+        background: #9fb5ff !important;
       }
 
       .custom_assistant-card {
@@ -401,8 +311,8 @@
         align-items: center;
         gap: 20px;
         border-radius: 12px;
-        background: var(--tr-color-surface);
-        border: 1px solid var(--tr-color-border);
+        background: #fcfcfd;
+        // margin-top: 35px;
 
         .blank-template {
           display: flex;
@@ -413,33 +323,34 @@
           align-items: center;
           gap: 20px;
           border-radius: 12px;
-          background: var(--tr-color-surface);
+          background: #fcfcfd;
           cursor: pointer;
 
           .image-card {
+            // gap: 10px;
             display: flex;
             padding: 32px;
             align-items: center;
             border-radius: 1000px;
-            background: var(--tr-color-primary-dark-soft);
+            background: var(--Primary-2, #ecf0fe);
             margin-bottom: 20px;
           }
 
           .card_sub-header {
+            // font-family: "General Sans";
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
             line-height: 24px;
-            color: var(--tr-color-primary-hover);
+            color: #2e58ea;
             text-align: center;
           }
+
+          // &.hover{
+          //   cursor: pointer !important;
+          // }
         }
       }
     }
   }
-}
-
-@keyframes tr-voice-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
 }

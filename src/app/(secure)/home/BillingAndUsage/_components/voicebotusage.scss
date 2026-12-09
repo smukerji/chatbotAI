@@ -12,16 +12,3 @@
       }
     }
   }
-.voicebot-usage-container .usage-error {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 12px;
-  border: 1px solid var(--tr-color-border);
-  background: var(--tr-color-surface);
-  color: var(--tr-color-muted);
-  p {
-    margin: 0;
-  }
-}

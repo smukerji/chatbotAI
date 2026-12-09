@@ -1,11 +1,11 @@
-﻿.transcribe-container {
+.transcribe-container {
 
   display: flex;
   gap: 2rem;
   // width: 594px;
   border-radius: 8px;
-  border: 1px solid var(--tr-color-border);
-  background: var(--tr-color-surface);
+  border: 1px solid #E6E8EC;
+  background: #FCFCFD;
   margin: auto;
   padding: 24px;
   // flex-direction: column;
@@ -14,7 +14,7 @@
 
     width: 50%;
     .provider {
-        color: var(--tr-color-ink);
+        color: #353945;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -22,7 +22,7 @@
       }
 
       .invalidation-message {
-        color: var(--tr-color-danger);
+        color: #F00000;
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -32,14 +32,14 @@
       .ant-select {
         &.error-provider {
           .ant-select-selector {
-            // border: var(--tr-color-danger);
-            border-color: var(--tr-color-danger) !important;
+            // border: #F00000;
+            border-color: #F00000 !important;
           }
         }
 
         &.error-model {
           .ant-select-selector {
-            border-color: var(--tr-color-danger) !important;
+            border-color: #F00000 !important;
           }
         }
       }
@@ -49,7 +49,7 @@
         height: 49.45px;
         margin-top: 8px;
         input {
-          color: var(--tr-color-ink);
+          color: #23262F;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -57,7 +57,7 @@
         }
     
         .ant-select-selection-placeholder {
-          // color: var(--tr-color-ink);
+          // color: #23262F;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -65,7 +65,7 @@
         }
     
         .ant-select-selection-search-input {
-          color: var(--tr-color-ink);
+          color: #23262F;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -73,7 +73,7 @@
         }
     
         .ant-select-selection-item {
-          color: var(--tr-color-ink);
+          color: #23262F;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -86,8 +86,8 @@
       }
     
       .model-info {
-        color: var(--tr-color-muted);
-        /* font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; */
+        color: #777E90;
+        /* font-family: "General Sans"; */
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -103,7 +103,7 @@
   .right-column{
       width: 50%;
       .provider {
-          color: var(--tr-color-ink);
+          color: #353945;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -111,7 +111,7 @@
         }
 
                 .invalidation-message {
-                  color: var(--tr-color-danger);
+                  color: #F00000;
                   font-size: 14px;
                   font-style: normal;
                   font-weight: 500;
@@ -121,8 +121,8 @@
                 .ant-select {
                   &.error-language {
                     .ant-select-selector {
-                      // border: var(--tr-color-danger);
-                      border-color: var(--tr-color-danger) !important;
+                      // border: #F00000;
+                      border-color: #F00000 !important;
                     }
                   }
         
@@ -134,7 +134,7 @@
           margin-top: 8px;
       
           input {
-            color: var(--tr-color-ink);
+            color: #23262F;
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -142,7 +142,7 @@
           }
       
           .ant-select-selection-placeholder {
-            // color: var(--tr-color-ink);
+            // color: #23262F;
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -150,7 +150,7 @@
           }
       
           .ant-select-selection-search-input {
-            color: var(--tr-color-ink);
+            color: #23262F;
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -158,7 +158,7 @@
           }
       
           .ant-select-selection-item {
-            color: var(--tr-color-ink);
+            color: #23262F;
             font-size: 16px;
             font-style: normal;
             font-weight: 500;

@@ -1,5 +1,4 @@
-import { Empty, Table, TableProps } from "antd";
-import TrLoader from "@/app/_components/TrLoader";
+import { Table, TableProps } from "antd";
 import Image from "next/image";
 import React, { useEffect, useState } from "react";
 import ArrowDownBlack from "../../../../../../public/svgs/arrow-down-bold.svg";
@@ -20,7 +19,7 @@ function PaymentTable() {
   const [cookies, setCookie] = useCookies(["userId"]);
   const [dataSource, setDataSource] = useState([]);
   const [tranformedDataSource, setTransformedDataSource] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   const columns = [
     {
@@ -94,22 +93,10 @@ function PaymentTable() {
     }
   }, [dataSource]);
 
-  if (loading) {
-    return <TrLoader label="Loading payment history…" />;
-  }
-
   return (
     <>
       <Table
         className="payment-table"
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="No payments yet"
-            />
-          ),
-        }}
         dataSource={tranformedDataSource} // Use the transformed data
         columns={columns}
         expandable={{

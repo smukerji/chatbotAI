@@ -38,36 +38,36 @@
   --tr-radius-lg: 16px;
   --tr-radius-pill: 999px;
 
-  /* Color palette — global default is the approved "Dark Glass" dark theme
-     (user-requested redesign pass: the dark palette is now the ONLY palette,
-     no .agentic-root/[?agentic=1] scoping — see MEMORY.md / project notes).
-     Values taken directly from the approved DarkGlass.dc.html mockup. */
+  /* Color palette = the production Torri theme (main branch): white page,
+     #fcfcfd cards with #e6e8ec borders, #2e58ea blue, #141416 headings.
+     The client rejected the dark redesign; new features use these tokens so
+     they match the production look. */
   --tr-color-primary: #2e58ea;
-  --tr-color-primary-hover: #5c8dff;
+  --tr-color-primary-hover: #0035f0;
   /* Brand blue darkened + desaturated toward navy-indigo — for dark-chrome
      surfaces (bot rail, dark panels) so they read as "this app's dark mode"
      instead of generic unstyled black. */
-  --tr-color-primary-dark: #161b33;
-  --tr-color-primary-dark-soft: #1f2748;
-  --tr-color-danger: #f87171;
-  --tr-color-success: #34d399;
-  --tr-color-warning: #ffb454;
+  --tr-color-primary-dark: #ecf0fe;
+  --tr-color-primary-dark-soft: #f4f5f6;
+  --tr-color-danger: #dc2626;
+  --tr-color-success: #16a34a;
+  --tr-color-warning: #d97706;
   /* The one secondary/accent color, reserved for interactive emphasis — the
      same warm orange already dominant across the real chat widget (send
      button, user bubbles, "Connect" links), now named and used on purpose. */
-  --tr-color-accent: #ff8a3d;
-  --tr-color-accent-hover: #fe632f;
-  --tr-color-accent-soft: rgba(255, 138, 61, 0.14);
+  --tr-color-accent: #fe632f;
+  --tr-color-accent-hover: #e5521f;
+  --tr-color-accent-soft: rgba(254, 99, 47, 0.1);
 
-  --tr-color-bg: #0b0e1a;          /* page-level background — same on every route */
-  --tr-color-ink: #e3e5f0;         /* primary text */
-  --tr-color-heading: #f1f2f9;     /* headings */
-  --tr-color-muted: #9fa5c9;       /* captions, labels, helper text */
-  --tr-color-muted-soft: #696e89;  /* tertiary / faintest text */
-  --tr-color-border: rgba(255, 255, 255, 0.1);   /* standard card/input border */
-  --tr-color-border-strong: rgba(255, 255, 255, 0.18);
-  --tr-color-surface: #11162c;     /* card / panel background */
-  --tr-color-surface-alt: #171b2c; /* secondary / nested surface */
+  --tr-color-bg: #ffffff;          /* page-level background — same on every route */
+  --tr-color-ink: #353945;         /* primary text */
+  --tr-color-heading: #141416;     /* headings */
+  --tr-color-muted: #777e90;       /* captions, labels, helper text */
+  --tr-color-muted-soft: #b1b5c3;  /* tertiary / faintest text */
+  --tr-color-border: #e6e8ec;   /* standard card/input border */
+  --tr-color-border-strong: #d1d5db;
+  --tr-color-surface: #fcfcfd;     /* card / panel background */
+  --tr-color-surface-alt: #f4f5f6; /* secondary / nested surface */
   --tr-color-white: #fff;
 
   /* Type scale */
@@ -90,18 +90,4 @@
   --tr-shadow-lg: 0 10px 28px rgba(20, 27, 51, 0.14);
   --tr-shadow-card: var(--tr-shadow-sm);
   --tr-border-width: 1px;
-}
-
-/* Logged-in app only: the public marketing site never renders .tr-secure-root. */
-html:has(.tr-secure-root),
-body:has(.tr-secure-root) {
-  background: var(--tr-color-bg);
-  color: var(--tr-color-ink);
-  /* Native scrollbars, textarea resizers, date/select widgets render dark. */
-  color-scheme: dark;
-}
-
-.tr-secure-root {
-  min-height: calc(100vh - 70px);
-  background: var(--tr-color-bg);
 }

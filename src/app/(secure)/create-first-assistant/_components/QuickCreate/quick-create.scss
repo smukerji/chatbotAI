@@ -23,7 +23,7 @@
 
 .qc-root {
   /* tone palette: [from, to, glow] per goal */
-  --qc-blue-a: #2e58ea;   --qc-blue-b: #5c8dff;   --qc-blue-glow: rgba(46, 88, 234, 0.45);
+  --qc-blue-a: #2e58ea;   --qc-blue-b: var(--tr-color-primary);   --qc-blue-glow: rgba(46, 88, 234, 0.45);
   --qc-orange-a: #fe632f; --qc-orange-b: #ff8a3d; --qc-orange-glow: rgba(255, 138, 61, 0.4);
   --qc-green-a: #0e9f6e;  --qc-green-b: #34d399;  --qc-green-glow: rgba(52, 211, 153, 0.35);
   --qc-pink-a: #db2777;   --qc-pink-b: #f472b6;   --qc-pink-glow: rgba(236, 72, 153, 0.38);
@@ -105,18 +105,18 @@
     border-radius: 999px;
     background: rgba(92, 141, 255, 0.12);
     border: 1px solid rgba(92, 141, 255, 0.35);
-    color: #b9ccff;
+    color: var(--tr-color-primary);
     font-size: 12.5px;
     font-weight: 500;
 
     svg {
-      color: #8fb0ff;
+      color: var(--tr-color-primary);
     }
   }
 
   .qc-gradient-text {
     display: block;
-    background: linear-gradient(90deg, #5c8dff, #a78bfa 50%, #ff8a3d);
+    background: linear-gradient(90deg, var(--tr-color-primary), #a78bfa 50%, #ff8a3d);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -132,7 +132,7 @@
     flex: 1;
     height: 4px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(20, 27, 51, 0.07);
     position: relative;
     overflow: hidden;
 
@@ -160,9 +160,9 @@
     gap: 12px;
     padding: 22px;
     border-radius: 20px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    background: linear-gradient(180deg, rgba(20, 27, 51, 0.032), rgba(20, 27, 51, 0.01));
+    border: 1px solid rgba(20, 27, 51, 0.063);
+    box-shadow: inset 0 1px 0 rgba(20, 27, 51, 0.035);
   }
 
   .qc-step-head {
@@ -209,14 +209,14 @@
     align-items: center;
     gap: 10px;
     padding: 0 16px;
-    background: #0e1226;
-    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    background: var(--tr-color-surface);
+    border: 1.5px solid rgba(20, 27, 51, 0.098);
     border-radius: 14px;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
     svg {
       flex-shrink: 0;
-      color: #8fb0ff;
+      color: var(--tr-color-primary);
     }
 
     input {
@@ -255,8 +255,8 @@
 
   .qc-input {
     width: 100%;
-    background: #0e1226;
-    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    background: var(--tr-color-surface);
+    border: 1.5px solid rgba(20, 27, 51, 0.098);
     border-radius: 14px;
     padding: 15px 16px;
     color: var(--tr-color-heading);
@@ -307,14 +307,14 @@
     background: none;
     border: none;
     padding: 4px 0;
-    color: #8fb0ff;
+    color: var(--tr-color-primary);
     font-size: 12.5px;
     font-weight: 500;
     font-family: inherit;
     cursor: pointer;
 
     &:hover {
-      color: #b9ccff;
+      color: var(--tr-color-primary);
       text-decoration: underline;
     }
     &:focus-visible {
@@ -332,7 +332,7 @@
     flex-wrap: wrap;
     padding: 14px 16px;
     border-radius: 14px;
-    border: 1px dashed rgba(255, 255, 255, 0.18);
+    border: 1px dashed rgba(20, 27, 51, 0.12);
     font-size: 13.5px;
     color: var(--tr-color-muted);
   }
@@ -361,20 +361,20 @@
     font: inherit;
     cursor: pointer;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1.5px solid rgba(255, 255, 255, 0.09);
+    background: rgba(20, 27, 51, 0.021);
+    border: 1.5px solid rgba(20, 27, 51, 0.063);
     transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 
     &:hover {
       transform: translateY(-2px);
-      border-color: rgba(255, 255, 255, 0.22);
+      border-color: rgba(20, 27, 51, 0.12);
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
     }
 
     &:focus-visible {
       outline: none;
       border-color: var(--tone-b);
-      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12);
+      box-shadow: 0 0 0 4px rgba(20, 27, 51, 0.084);
     }
 
     .qc-goal-icon {
@@ -486,7 +486,7 @@
         color: var(--tr-color-ink);
       }
       select {
-        background: #0e1226;
+        background: var(--tr-color-surface);
         color: var(--tr-color-ink);
         border: 1px solid var(--tr-color-border-strong);
         border-radius: 12px;
@@ -629,7 +629,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(20, 27, 51, 0.12);
     color: #fff;
     font-family: "Manrope", "Inter", sans-serif;
     font-weight: 800;
@@ -657,7 +657,7 @@
     align-items: center;
     gap: 6px;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.9);
+    color: rgba(20, 27, 51, 0.12);
   }
 
   .qc-status-dot {
@@ -686,7 +686,7 @@
     &.qc-bot {
       align-self: flex-start;
       background: #1a1f38;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(20, 27, 51, 0.056);
       border-radius: 16px 16px 16px 4px;
       color: var(--tr-color-ink);
     }
@@ -707,13 +707,13 @@
     padding: 14px 16px;
     border-radius: 16px;
     background: #1a1f38;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(20, 27, 51, 0.056);
 
     span {
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: #8fb0ff;
+      background: var(--tr-color-primary);
       animation: qc-typing 1.2s infinite;
       &:nth-child(2) { animation-delay: 0.2s; }
       &:nth-child(3) { animation-delay: 0.4s; }
@@ -741,7 +741,7 @@
     align-items: center;
     gap: 10px;
     padding: 14px 18px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    border-top: 1px solid rgba(20, 27, 51, 0.049);
   }
 
   .qc-fake-input {
@@ -749,7 +749,7 @@
     padding: 11px 14px;
     border-radius: 12px;
     background: var(--tr-color-bg);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(20, 27, 51, 0.07);
     font-size: 13px;
     color: var(--tr-color-muted-soft);
   }
@@ -772,14 +772,14 @@
     gap: 10px;
     padding: 12px 14px;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(20, 27, 51, 0.021);
+    border: 1px solid rgba(20, 27, 51, 0.056);
     font-size: 12.5px;
     color: var(--tr-color-muted);
 
     svg {
       flex-shrink: 0;
-      color: #8fb0ff;
+      color: var(--tr-color-primary);
     }
     b {
       color: var(--tr-color-ink);

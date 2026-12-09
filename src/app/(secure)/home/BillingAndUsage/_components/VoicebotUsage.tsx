@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import CryptoJS from "crypto-js";
 import { useCookies } from "react-cookie";
 import axios from "axios";
-import TrLoader from "@/app/_components/TrLoader";
+import Loader from "../../pricing/_components/Loader";
 import moment from "moment";
 import { Flex, Modal, message, Spin } from 'antd';
 import "./voicebotusage.scss";
@@ -53,47 +53,38 @@ function VoicebotUsage({ firstPurchase = false }) {
   };
   
 
-  const [usageError, setUsageError] = useState(false);
-
   const fetchVoicebotUsageDetail = async () => {
-    // Never leave the usage area spinning forever: each request gets a
-    // timeout, and each value falls back to 0 independently.
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 45000);
     try {
       setLoading(true);
       setUsageLoad(true);
-      setUsageError(false);
-      const [walletRes, usageRes] = await Promise.allSettled([
-        axios.post(
-          `${process.env.NEXT_PUBLIC_WEBSITE_URL}home/BillingAndUsage/api/voicebot/usage`,
-          { u_id: cookies.userId },
-          { timeout: 45000 }
-        ),
-        //get dailly and monthly usage
-        fetch(
-          `${process.env.NEXT_PUBLIC_WEBSITE_URL}voicebot/dashboard/api/costs-wallates/usages?userId=${cookies.userId}&todayDate=${moment().format('YYYY-MM-DD')}&monthDate=${moment().format('YYYY-MM')}`,
-          { method: "GET", signal: controller.signal }
-        ).then((r) => r.json()),
-      ]);
+      const response = await axios.post(
+        `${process.env.NEXT_PUBLIC_WEBSITE_URL}home/BillingAndUsage/api/voicebot/usage`,
+        {
+          u_id: cookies.userId,
+        }
+      );
 
-      if (usageRes.status === "fulfilled") {
-        const usage = usageRes.value?.data?.usage || {};
-        if (typeof usage.dayUsage === "number") setDailyUsage(usage.dayUsage);
-        if (typeof usage.monthUsage === "number") setMonthlyUsage(usage.monthUsage);
+      //get dailly and monthly usage
+      const usageResult = await fetch(
+        `${process.env.NEXT_PUBLIC_WEBSITE_URL}voicebot/dashboard/api/costs-wallates/usages?userId=${cookies.userId}&todayDate=${moment().format('YYYY-MM-DD')}&monthDate=${moment().format('YYYY-MM')}`,
+        {
+          method: "GET",
+        }
+      );
+
+      const parseUsageResult = await usageResult.json();
+      if("dayUsage" in parseUsageResult.data.usage){
+        setDailyUsage(parseUsageResult.data.usage.dayUsage);
       }
-      if (walletRes.status === "fulfilled") {
-        const credits = Number(walletRes.value?.data?.walletCredit?.credits);
-        setWalletCredits(Number.isFinite(credits) ? credits : 0);
+      if("monthUsage" in parseUsageResult.data.usage){
+        setMonthlyUsage(parseUsageResult.data.usage.monthUsage);
       }
-      if (walletRes.status === "rejected" && usageRes.status === "rejected") {
-        setUsageError(true);
-      }
+     
+
+      setWalletCredits(response.data.walletCredit.credits);
     } catch (error) {
       console.log("error", error);
-      setUsageError(true);
     } finally {
-      clearTimeout(timer);
       setLoading(false);
       setUsageLoad(false);
     }
@@ -114,14 +105,11 @@ function VoicebotUsage({ firstPurchase = false }) {
             {
               usageLoad ? (
                 <div className="usage-loader">
-                  <TrLoader label="Loading voicebot usage…" />
+                  <Flex align="center" gap="middle" className="loader">
+                    <Spin size="large" />
+                  </Flex>
                 </div>
                 
-              ) : usageError ? (
-                <div className="usage-error" role="alert">
-                  <p>Couldn&apos;t load voicebot usage right now.</p>
-                  <Button onClick={fetchVoicebotUsageDetail}>Retry</Button>
-                </div>
               ) : <>
                 <div className="usage-card">
                   <div className="usage-headline">

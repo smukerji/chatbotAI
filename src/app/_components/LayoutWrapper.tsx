@@ -6,29 +6,8 @@ import { UserDetailsDataProvider } from "../_helpers/client/Context/UserDetailsC
 import { useCookies } from "react-cookie";
 import dynamic from "next/dynamic";
 
-/** Reserves the header's 70px on logged-in routes while the header chunk
- * loads, so full-height pages (dashboard) don't jump or leave a gap. */
-function HeaderPlaceholder() {
-  const p = typeof window !== "undefined" ? window.location.pathname : "";
-  const isAppRoute =
-    /^\/(chatbot|voicebot|create-first-assistant)/.test(p) ||
-    (p.startsWith("/home/") && !/^\/home\/(chat|call)/.test(p));
-  if (!isAppRoute) return null;
-  return (
-    <div
-      aria-hidden
-      style={{
-        height: 70,
-        background: "var(--tr-color-bg)",
-        borderBottom: "1px solid var(--tr-color-border)",
-      }}
-    />
-  );
-}
-
 const AuthHeader = dynamic(() => import("./AuthHeader"), {
   ssr: false,
-  loading: HeaderPlaceholder,
 });
 
 const LayoutWrapper = ({ children }: { children: React.ReactNode }) => {

@@ -33,7 +33,7 @@
           color: #000;
           font-size: 30px;
           font-style: normal;
-          font-weight: var(--tr-font-semibold);
+          font-weight: 600;
           line-height: 40px; /* 133.333% */
         }
       }
@@ -43,7 +43,7 @@
         padding-left: 30px;
         list-style: none;
         display: flex;
-        gap: var(--tr-space-3);
+        gap: 12px;
         @media screen and (max-width: 1440px) {
           margin-top: 10px;
           gap: 10px;
@@ -56,29 +56,29 @@
         }
         li {
           display: flex;
-          padding: var(--tr-space-2) var(--tr-space-4);
+          padding: 8px 16px;
           align-items: center;
-          gap: var(--tr-space-3);
+          gap: 12px;
           @media screen and (max-width: 1440px) {
             gap: 10px;
-            padding: var(--tr-space-2) var(--tr-space-3);
+            padding: 8px 12px;
           }
           @media screen and (max-width: 1199px) {
             gap: 5px;
           }
           .option {
-            font-size: var(--tr-text-base);
+            font-size: 16px;
             font-style: normal;
-            font-weight: var(--tr-font-medium);
+            font-weight: 500;
             line-height: 24px; /* 150% */
             text-transform: capitalize;
-            color: var(--tr-color-muted);
+            color: #777e90;
           }
           cursor: pointer;
 
           &.active {
             .option {
-              color: var(--tr-color-primary);
+              color: #2e58ea;
               position: relative;
               &::before {
                 content: "";
@@ -87,7 +87,7 @@
                 top: 32px;
                 // bottom: -9px;
                 left: 0;
-                border: 1px solid var(--tr-color-primary);
+                border: 1px solid #2e58ea;
 
                 @media only screen and (max-width: 767px) {
                   bottom: -3px;
@@ -101,7 +101,7 @@
 
     hr {
       border-color: transparent;
-      background: var(--tr-color-border);
+      background: #e6e8ec;
       margin-left: 45px;
       margin-right: 45px;
       @media screen and (max-width: 1440px) {
@@ -123,27 +123,27 @@
     .mobile-options-container {
       list-style: none;
       display: flex;
-      gap: var(--tr-space-3);
+      gap: 12px;
 
       li {
         display: flex;
-        padding: var(--tr-space-2) var(--tr-space-4);
+        padding: 8px 16px;
         align-items: center;
-        gap: var(--tr-space-3);
+        gap: 12px;
 
         .option {
-          font-size: var(--tr-text-base);
+          font-size: 16px;
           font-style: normal;
-          font-weight: var(--tr-font-medium);
+          font-weight: 500;
           line-height: 24px; /* 150% */
           text-transform: capitalize;
-          color: var(--tr-color-muted);
+          color: #777e90;
         }
         cursor: pointer;
 
         &.active {
           .option {
-            color: var(--tr-color-primary);
+            color: #2e58ea;
             position: relative;
             &::before {
               content: "";
@@ -152,7 +152,7 @@
               top: 32px;
               // bottom: -9px;
               left: 0;
-              border: 1px solid var(--tr-color-primary);
+              border: 1px solid #2e58ea;
             }
           }
         }
@@ -213,18 +213,18 @@
           margin: 10px 0 5px 5px;
           width: calc(100% - 10px);
           display: flex;
-          padding: var(--2, var(--tr-space-2)) var(--3, var(--tr-space-3));
+          padding: var(--2, 8px) var(--3, 12px);
           justify-content: space-between;
           align-items: center;
           flex: 1 0 0;
-          border-radius: var(--tr-radius-pill);
-          border: 1px solid var(--Primary-7, var(--tr-color-primary));
-          background: var(--Neutral-2, var(--tr-color-surface-alt));
-          color: var(--Neutral-6, var(--tr-color-heading));
+          border-radius: 1000px;
+          border: 1px solid var(--Primary-7, #2e58ea);
+          background: var(--Neutral-2, #f4f5f6);
+          color: var(--Neutral-6, #353945);
           font-family: sans-serif;
-          font-size: var(--tr-text-base);
+          font-size: 16px;
           font-style: normal;
-          font-weight: var(--tr-font-medium);
+          font-weight: 500;
           line-height: 24px;
         }
         .options-container {

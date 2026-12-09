@@ -10,7 +10,6 @@ const stripee = new Stripe(String(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY));
 import '../../pricing/stripe.scss';
 import { useCookies } from 'react-cookie';
 import { message } from 'antd';
-import { stripeElementOptions } from "./stripeElementStyle";
 
 export default function CreatePaymentMethod({ plan, price, duration, name, firstVoicePurchase }: any) {
   const stripe = useStripe();
@@ -103,6 +102,7 @@ export default function CreatePaymentMethod({ plan, price, duration, name, first
           try {
             if (result.data) {
               if (result.data.status == 'active') {
+                debugger;
                 if(firstVoicePurchase){
                   router.push('/create-first-assistant');
                 }
@@ -211,15 +211,15 @@ export default function CreatePaymentMethod({ plan, price, duration, name, first
               <div className='card-element'>
                 <label className='card-label'>Card Number</label>
                 <div className='cardNumber'>
-                  <CardNumberElement options={stripeElementOptions} />
+                  <CardNumberElement />
                 </div>
                 <label className='card-label'>Card Expiry</label>
                 <div className='cardExpiry'>
-                  <CardExpiryElement options={stripeElementOptions} />
+                  <CardExpiryElement />
                 </div>
                 <label className='card-label'>Card CVC</label>
                 <div className='cardCvc'>
-                  <CardCvcElement options={stripeElementOptions} />
+                  <CardCvcElement />
                 </div>
               </div>
               {error && <div>{error}</div>}

@@ -82,41 +82,6 @@ function PlanCheckout() {
 
   // console.log(">>>>>>>", isActive);
 
-  if (!a) {
-    return (
-      <div
-        style={{
-          maxWidth: 460,
-          margin: "80px auto",
-          padding: 28,
-          textAlign: "center",
-          background: "var(--tr-color-surface)",
-          border: "1px solid var(--tr-color-border)",
-          borderRadius: 16,
-          color: "var(--tr-color-muted)",
-        }}
-      >
-        <h2 style={{ color: "var(--tr-color-heading)", fontSize: 20, margin: "0 0 8px" }}>
-          No plan selected
-        </h2>
-        <p style={{ margin: "0 0 20px" }}>Pick a plan on the pricing page to continue to checkout.</p>
-        <a
-          href="/home/pricing"
-          style={{
-            display: "inline-block",
-            padding: "10px 20px",
-            borderRadius: 10,
-            background: "var(--tr-color-primary)",
-            color: "#fff",
-            fontWeight: 600,
-          }}
-        >
-          View plans
-        </a>
-      </div>
-    );
-  }
-
   return (
     <>
       <div>

@@ -7,17 +7,17 @@
         padding-left: 46px;
         list-style: none;
         display: flex;
-        gap: var(--tr-space-3);
+        gap: 12px;
         li {
           display: flex;
-          padding: var(--tr-space-2) var(--tr-space-4);
+          padding: 8px 16px;
           align-items: center;
-          gap: var(--tr-space-3);
+          gap: 12px;
           h3 {
-            font-size: var(--tr-text-base);
+            font-size: 16px;
             font-style: normal;
-            color: var(--tr-color-muted);
-            font-weight: var(--tr-font-medium);
+            color: #777e90;
+            font-weight: 500;
             line-height: 24px; /* 150% */
           }
           cursor: pointer;
@@ -28,19 +28,19 @@
             svg {
               stroke-width: 0.1;
               path {
-                fill: var(--tr-color-muted);
+                fill: #777e90;
               }
             }
           }
 
           &.active {
             h3 {
-              color: var(--tr-color-primary);
+              color: #2e58ea;
             }
             .icon {
               svg {
                 path {
-                  fill: var(--tr-color-primary);
+                  fill: #2e58ea;
                 }
               }
             }

@@ -1,59 +1,49 @@
 .billing-main {
   width: 80%;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 40px 0 64px;
-  background: var(--tr-color-bg);
-  color: var(--tr-color-ink);
+  margin: 20px auto;
 
-  @media screen and (max-width: 767px) {
-    width: auto;
-    padding: 24px 16px 48px;
-  }
+
 
   .billing-head {
-    color: var(--tr-color-heading);
+    color: var(--Neutral-8, #141416);
     font-family: sans-serif;
-    font-size: 28px;
+    font-size: 30px;
     font-style: normal;
-    font-weight: 700;
-    line-height: 36px;
+    font-weight: 600;
+    line-height: 40px;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-    border-bottom: 1px solid var(--tr-color-border);
-    margin-bottom: 8px;
+    align-items: center;
+    position: relative;
 
-    p {
-      margin: 0;
+    @media screen and (max-width: 1080px) {
+      justify-content: space-between;
+    }
+    @media screen and (max-width: 767px) {
+      flex-direction: column;
     }
 
     .ant-tabs {
-      margin-bottom: -1px;
-      .ant-tabs-nav {
-        margin: 0;
-        &::before {
-          border-bottom: none;
-        }
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      @media screen and (max-width: 1080px) {
+        position: unset;
+        transform: unset;
       }
       .ant-tabs-tab {
-        font-size: 15px;
-        font-weight: 600;
-        color: var(--tr-color-muted);
         &:hover {
-          color: var(--tr-color-primary-hover, #5c8dff);
+          color: #2e58ea;
         }
       }
       .ant-tabs-tab.ant-tabs-tab-active {
         .ant-tabs-tab-btn {
-          color: var(--tr-color-primary-hover, #5c8dff);
+          color: #2e58ea;
           text-shadow: none;
         }
       }
 
       .ant-tabs-ink-bar {
-        background: var(--tr-color-primary);
+        background: #2e58ea;
       }
     }
   }
@@ -74,7 +64,7 @@
       align-self: stretch;
 
       .message-head-text {
-        color: var(--tr-color-heading);
+        color: var(--Neutral-8, #141416);
         font-family: sans-serif;
         font-size: 20px;
         font-style: normal;
@@ -84,7 +74,7 @@
 
       .message-head-count {
         .message-head-count-used {
-          color: var(--tr-color-heading);
+          color: var(--Neutral-8, #141416);
           font-family: sans-serif;
           font-size: 20px;
           font-style: normal;
@@ -93,7 +83,7 @@
         }
 
         .message-head-count-limit {
-          color: var(--tr-color-muted);
+          color: var(--Neutral-5, #777e90);
           font-family: sans-serif;
           font-size: 20px;
           font-style: normal;
@@ -105,7 +95,7 @@
   }
 
   .plan-head {
-    color: var(--tr-color-heading);
+    color: var(--Neutral-8, #141416);
     font-family: sans-serif;
     font-size: 24px;
     font-style: normal;
@@ -122,8 +112,8 @@
     justify-content: space-between;
     align-items: start;
     border-radius: 16px;
-    background: var(--tr-color-surface);
-    border: 1px solid var(--tr-color-border);
+    background: var(--Neutral-1, #fcfcfd);
+    border: 1px solid #e6e8ec;
 
     .name-features {
       display: flex;
@@ -137,7 +127,7 @@
 
         .plan-name {
           text-transform: capitalize;
-          color: var(--tr-color-heading);
+          color: var(--Neutral-8, #141416);
           font-family: sans-serif;
           font-size: 24px;
           font-style: normal;
@@ -152,10 +142,10 @@
           align-items: center;
           gap: 10px;
           border-radius: 12px;
-          background: rgba(255, 255, 255, 0.08);
+          background: var(--Neutral-3, #e6e8ec);
 
           .plan-duration-text {
-            color: var(--tr-color-muted);
+            color: var(--Neutral-6, #353945);
             font-family: sans-serif;
             font-size: 14px;
             font-style: normal;
@@ -178,7 +168,7 @@
 
           // margin-top: 24px;
           .next-renewal-date-text {
-            color: var(--tr-color-muted);
+            color: var(--Neutral-5, #777e90);
             font-family: sans-serif;
             font-size: 20px;
             font-style: normal;
@@ -187,7 +177,7 @@
           }
 
           .next-renewal-date-date {
-            color: var(--tr-color-heading);
+            color: var(--Neutral-8, #141416);
             font-family: sans-serif;
             font-size: 20px;
             font-style: normal;
@@ -198,7 +188,7 @@
 
         .more-details {
           .more-details-text {
-            color: var(--tr-color-muted);
+            color: var(--Neutral-5, #777e90);
             font-size: 16px;
             font-weight: 500;
             line-height: 24px; /* 150% */
@@ -213,7 +203,7 @@
         }
 
         .plan-message {
-          color: var(--tr-color-muted);
+          color: var(--Neutral-5, #777e90);
 
           /* Subtitle/Large */
           font-family: sans-serif;
@@ -231,7 +221,7 @@
         }
 
         .plan-chatbot {
-          color: var(--tr-color-muted);
+          color: var(--Neutral-5, #777e90);
           font-family: sans-serif;
           font-size: 20px;
           font-style: normal;
@@ -247,7 +237,7 @@
       align-items: center;
 
       .cancel-plan {
-        color: var(--tr-color-danger);
+        color: var(--Red, #f00000);
         font-size: 16px;
         font-weight: 500;
         line-height: 24px; /* 150% */
@@ -266,16 +256,12 @@
         align-items: center;
         gap: 10px;
         border-radius: 12px;
-        background: var(--tr-color-primary);
+        background: var(--Primary-7, #2e58ea);
         border: none;
         height: 48px;
 
-        &:hover {
-          background: var(--tr-color-primary-hover, #5c8dff);
-        }
-
         .btn-text {
-          color: #fff;
+          color: var(--Neutral-1, #fcfcfd);
           text-align: center;
           font-family: sans-serif;
           font-size: 16px;
@@ -290,7 +276,7 @@
 
   .add-ons-detail {
     .add-ons-head {
-      color: var(--tr-color-heading);
+      color: var(--Neutral-8, #141416);
       font-family: sans-serif;
       font-size: 30px;
       font-style: normal;
@@ -320,8 +306,8 @@
       display: flex;
       // flex-direction: column;
       justify-content: space-between;
-      background-color: var(--tr-color-surface);
-      border: 1px solid var(--tr-color-border);
+      background-color: #fcfcfd;
+      border: 1px solid #e6e8ec;
       align-items: center;
       margin-top: 20px;
 
@@ -356,7 +342,7 @@
           align-items: center;
 
           .pricing-title {
-            color: var(--tr-color-heading);
+            color: var(--Neutral-8, #141416);
             font-size: 18px;
             font-style: normal;
             font-weight: 500;
@@ -378,10 +364,10 @@
             align-items: center;
             gap: 10px;
             border-radius: 12px;
-            background: rgba(255, 255, 255, 0.08);
+            background: var(--Neutral-3, #e6e8ec);
 
             .plan-duration-text {
-              color: var(--tr-color-muted);
+              color: var(--Neutral-6, #353945);
               font-family: sans-serif;
               font-size: 14px;
               font-style: normal;
@@ -399,7 +385,7 @@
 
           // margin-top: 24px;
           .next-renewal-date-text {
-            color: var(--tr-color-muted);
+            color: var(--Neutral-5, #777e90);
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -407,7 +393,7 @@
           }
 
           .next-renewal-date-date {
-            color: var(--tr-color-heading);
+            color: var(--Neutral-8, #141416);
             font-size: 16px;
             font-weight: 500;
             line-height: 24px; /* 150% */
@@ -415,7 +401,7 @@
         }
 
         .pricing-amount {
-          color: var(--tr-color-heading);
+          color: var(--Neutral-8, #141416);
           font-size: 16px;
           font-style: normal;
           font-weight: 600;
@@ -423,7 +409,7 @@
         }
 
         .pricing-period {
-          color: var(--tr-color-muted);
+          color: var(--Neutral-5, #777e90);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -432,9 +418,9 @@
       }
 
       .pricing-button {
-        background: rgba(46, 88, 234, 0.15);
-        border: 1px solid transparent;
-        color: var(--tr-color-primary-hover, #5c8dff);
+        background: var(--Primary-2, #ecf0fe);
+        border: #ecf0fe;
+        color: var(--Primary-7, #2e58ea);
         text-align: center;
         font-size: 14px;
         font-style: normal;
@@ -442,13 +428,13 @@
         line-height: 24px;
 
         &:hover {
-          background: var(--tr-color-primary);
-          color: #fff;
+          background: var(--Primary-7, #ecf0fe);
+          color: var(--Primary-7, #2e58ea);
         }
       }
 
       .cancel-plan {
-        color: var(--tr-color-danger);
+        color: var(--Red, #f00000);
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -470,11 +456,11 @@
         align-items: center;
         gap: 10px;
         border-radius: 12px;
-        background: rgba(46, 88, 234, 0.15);
-        border: 1px solid transparent;
+        background: var(--Primary-2, #ecf0fe);
+        border: #ecf0fe;
 
         .app-integration-price-btn-text {
-          color: var(--tr-color-primary-hover, #5c8dff);
+          color: var(--Primary-7, #2e58ea);
           text-align: center;
 
           font-size: 14px;
@@ -519,7 +505,7 @@
           align-self: stretch;
 
           .left-head-text {
-            color: var(--tr-color-heading);
+            color: var(--Neutral-8, #141416);
             font-family: sans-serif;
             font-size: 48px;
             font-style: normal;
@@ -534,7 +520,7 @@
           }
         }
         .left-text {
-          color: var(--tr-color-muted);
+          color: var(--Neutral-5, #777e90);
           font-family: sans-serif;
           font-size: 20px;
           font-style: normal;
@@ -553,15 +539,14 @@
         .ant-collapse {
           width: 100%;
           border: none;
-          background-color: var(--tr-color-surface);
+          background-color: #ffffff;
           // z-index: -1;
 
           .ant-collapse-item {
             border: none;
-            border-bottom: 1px solid var(--tr-color-border);
 
             .ant-collapse-header {
-              color: var(--tr-color-heading);
+              color: var(--systemGrey-900, #212121);
               font-family: sans-serif;
               font-size: 22px;
               font-style: normal;
@@ -574,17 +559,12 @@
 
             .ant-collapse-content {
               border: none;
-              background-color: var(--tr-color-surface);
-              color: var(--tr-color-muted);
+              color: #606060;
               font-family: Inter;
               font-size: 20px;
               font-style: normal;
               font-weight: 500;
               line-height: normal;
-            }
-
-            .ant-collapse-content-box {
-              color: var(--tr-color-muted);
             }
           }
 
@@ -593,8 +573,7 @@
 
             .ant-collapse-content {
               border: none;
-              background-color: var(--tr-color-surface);
-              color: var(--tr-color-muted);
+              color: #606060;
               font-family: Inter;
               font-size: 20px;
               font-style: normal;
@@ -623,7 +602,7 @@
       border: none;
 
       .btn-text-cancel-plan {
-        color: var(--tr-color-danger);
+        color: var(--Red, #f00000);
         font-family: sans-serif;
         font-size: 20px;
         font-style: normal;
@@ -646,11 +625,11 @@
       align-items: center;
       gap: 10px;
       border-radius: 12px;
-      background: var(--tr-color-primary);
+      background: var(--Primary-7, #2e58ea);
       border: none;
 
       .btn-text {
-        color: #fff;
+        color: var(--Neutral-1, #fcfcfd);
         text-align: center;
         font-family: sans-serif;
         font-size: 16px;
@@ -663,7 +642,7 @@
   }
 
   .manage-plan {
-    color: var(--tr-color-heading);
+    color: var(--Neutral-8, #141416);
     margin-top: 40px;
     font-family: sans-serif;
     font-size: 24px;
@@ -677,7 +656,7 @@
   }
 
   .manage-plan-text {
-    color: var(--tr-color-muted);
+    color: var(--Neutral-5, #777e90);
     font-family: sans-serif;
     font-size: 16px;
     font-style: normal;
@@ -694,10 +673,10 @@
     gap: 10px;
     border: none;
     border-radius: 12px;
-    background: var(--tr-color-primary);
+    background: var(--Primary-7, #2e58ea);
 
     .btn-text {
-      color: #fff;
+      color: var(--Neutral-1, #fcfcfd);
       text-align: center;
       font-family: sans-serif;
       font-size: 16px;
@@ -770,79 +749,14 @@
   width: 100%;
   margin: 24px auto 0px auto;
 
-  .ant-table {
-    background: var(--tr-color-surface);
-    color: var(--tr-color-ink);
-  }
-
-  .ant-table-wrapper,
-  .ant-table-container {
-    background: var(--tr-color-surface);
-  }
-
-  .ant-table-thead > tr > th {
-    background: var(--tr-color-surface);
-    color: var(--tr-color-heading);
-    border-bottom: 1px solid var(--tr-color-border);
-  }
-
-  .ant-table-tbody > tr > td {
-    background: var(--tr-color-surface);
-    color: var(--tr-color-ink);
-    border-bottom: 1px solid var(--tr-color-border);
-  }
-
-  .ant-table-tbody > tr:hover > td,
-  .ant-table-tbody > tr.ant-table-row:hover > td {
-    background: rgba(255, 255, 255, 0.04) !important;
-  }
-
-  .ant-table-placeholder .ant-table-cell {
-    background: var(--tr-color-surface) !important;
-  }
-
-  .ant-pagination {
-    .ant-pagination-item {
-      background: var(--tr-color-surface);
-      border-color: var(--tr-color-border);
-
-      a {
-        color: var(--tr-color-ink);
-      }
-
-      &.ant-pagination-item-active {
-        border-color: var(--tr-color-primary);
-
-        a {
-          color: var(--tr-color-primary-hover, #5c8dff);
-        }
-      }
-    }
-
-    .ant-pagination-prev,
-    .ant-pagination-next {
-      .ant-pagination-item-link {
-        background: var(--tr-color-surface);
-        border-color: var(--tr-color-border);
-        color: var(--tr-color-ink);
-      }
-    }
-  }
-
-  .ant-empty {
-    .ant-empty-description {
-      color: var(--tr-color-muted);
-    }
-  }
-
   table {
     tbody {
       .ant-table-row-level-1 {
         .ant-table-cell {
-          color: var(--tr-color-muted) !important;
+          color: var(--Neutral-5, #777e90) !important;
 
           span {
-            color: var(--tr-color-muted) !important;
+            color: var(--Neutral-5, #777e90) !important;
           }
         }
       }
@@ -862,26 +776,9 @@
 }
 
 .model {
-  .ant-modal-content {
-    background: var(--tr-color-surface);
-    color: var(--tr-color-ink);
-  }
-
-  .ant-modal-header {
-    background: var(--tr-color-surface);
-  }
-
-  .ant-modal-close {
-    color: var(--tr-color-muted);
-
-    &:hover {
-      color: var(--tr-color-ink);
-    }
-  }
-
   .ant-modal-body {
     p {
-      color: var(--tr-color-muted);
+      color: var(--Neutral-5, #777e90);
 
       font-size: 16px;
       font-style: normal;
@@ -895,8 +792,8 @@
     // margin-top: 48px;
     .ant-btn-primary {
       border-radius: 12px;
-      background: var(--tr-color-danger);
-      color: #fff;
+      background: #db0000;
+      color: var(--Neutral-1, #fcfcfd);
       text-align: center;
       height: 52px;
       font-size: 16px;
@@ -908,14 +805,14 @@
       box-shadow: none;
 
       &:hover {
-        background: #e05252;
+        background: #db0000;
       }
     }
 
     .ant-btn-default {
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--tr-color-heading);
+      background: var(--Neutral-3, #e6e8ec);
+      color: var(--Neutral-8, #141416);
       text-align: center;
       font-size: 16px;
       font-style: normal;
@@ -923,22 +820,26 @@
       line-height: 28px;
       /* 175% */
       height: 52px;
-      border-color: var(--tr-color-border);
+      border-color: #e6e8ec;
       box-shadow: none;
 
       &:hover {
-        background: rgba(255, 255, 255, 0.14);
-        color: var(--tr-color-heading);
-        border-color: var(--tr-color-border-strong);
+        background: #e6e8ec;
+        color: #141416;
+        border-color: #e6e8ec;
       }
     }
+  }
+
+  .ant-modal-content {
+    color: rgb(105, 128, 0);
   }
 
   &.cancel-modal {
     .ant-modal-content {
       .ant-modal-header {
         .ant-modal-title {
-          color: var(--tr-color-heading);
+          color: var(--Neutral-7, #23262f);
           font-size: 24px;
           font-style: normal;
           font-weight: 600;
@@ -948,13 +849,13 @@
 
       .ant-modal-body {
         .description {
-          color: var(--tr-color-muted);
+          color: var(--Neutral-5, #777e90);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
           line-height: 24px; /* 150% */
           padding-bottom: 20px;
-          border-bottom: 1px solid var(--tr-color-border);
+          border-bottom: 1px solid #e6e8ec;
         }
 
         .features {
@@ -967,7 +868,7 @@
             display: flex;
             align-items: center;
             gap: 12px;
-            color: var(--tr-color-ink);
+            color: var(--Neutral-8, #141416);
             font-size: 14px;
             font-style: normal;
             font-weight: 500;
@@ -986,22 +887,10 @@
 .cancel-addon {
   .ant-modal-content {
     padding: 40px;
-    background: var(--tr-color-surface);
-    color: var(--tr-color-ink);
-
-    .ant-modal-close {
-      color: var(--tr-color-muted);
-
-      &:hover {
-        color: var(--tr-color-ink);
-      }
-    }
 
     .ant-modal-header {
-      background: var(--tr-color-surface);
-
       .ant-modal-title {
-        color: var(--tr-color-heading);
+        color: var(--Neutral-7, #23262f);
         font-size: 24px;
         font-style: normal;
         font-weight: 600;
@@ -1011,7 +900,7 @@
 
     .ant-modal-body {
       p {
-        color: var(--tr-color-muted);
+        color: var(--Neutral-5, #777e90);
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -1029,28 +918,19 @@
       .ant-btn-default {
         padding: 12px 16px;
         border-radius: var(--rounded-xl, 12px);
-        border: 1px solid var(--tr-color-primary);
-        background: transparent;
-        color: var(--tr-color-primary-hover, #5c8dff);
+        border: 1px solid var(--Primary-7, #2e58ea);
+        color: #2e58ea;
         height: 48px;
         font-size: 16px;
-
-        &:hover {
-          background: rgba(46, 88, 234, 0.12);
-        }
       }
 
       .ant-btn-primary {
         height: 48px;
         padding: 12px 16px;
         border-radius: var(--rounded-xl, 12px);
-        background: var(--tr-color-danger);
-        color: #fff;
+        background: var(--Red, #f00000);
+        color: var(--White, #ffffff);
         font-size: 16px;
-
-        &:hover {
-          background: #e05252;
-        }
       }
     }
   }
@@ -1085,10 +965,10 @@
     }
 
     .usage-card {
-      background: var(--tr-color-surface);
+      background: #fcfcfd;
       border-radius: 8px;
       padding: 1rem;
-      border: 1px solid var(--tr-color-border);
+      border: 1px solid #e6e8ec;
 
       .usage-headline {
         display: flex;
@@ -1098,19 +978,19 @@
 
       .usage-title {
         font-size: 20px;
-        color: var(--tr-color-muted);
+        color: #353945;
       }
 
       .usage-value {
         font-size: 22px;
         font-weight: bold;
         margin: 0.5rem 0;
-        color: var(--tr-color-heading);
+        color: #23262f;
       }
 
       .usage-subtitle {
         font-size: 16px;
-        color: var(--tr-color-muted);
+        color: #777e90;
       }
     }
   }
@@ -1128,7 +1008,7 @@
       font-size: 1rem;
 
       label {
-        color: var(--tr-color-muted);
+        color: var(--Neutral-6, #353945);
         font-size: 16px;
         line-height: 24px; /* 150% */
       }
@@ -1143,13 +1023,11 @@
         .ant-row {
           label {
             font-size: 16px;
-            color: var(--tr-color-muted);
+            color: #353945;
           }
 
           input {
-            background: var(--tr-color-surface);
-            color: var(--tr-color-ink);
-            border: 1px solid var(--tr-color-border);
+            border: 1px solid #e6e8ec;
             border-radius: 12px;
             font-size: 16px;
 
@@ -1165,14 +1043,14 @@
       height: 42px;
       width: 100%;
       font-weight: 600;
-      background: var(--tr-color-primary);
+      background: #2e58ea;
       color: white;
       border: none;
       border-radius: 16px;
       cursor: pointer;
 
       &:hover {
-        background: var(--tr-color-primary-hover, #5c8dff);
+        background: #2e58ea;
       }
     }
   }
