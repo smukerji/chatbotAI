@@ -143,6 +143,9 @@ export type EngineWhatsApp = {
   last_error?: string;
 };
 
+/** EngineRequestError.step when the bot has no agent on the engine yet. */
+export const NOT_LINKED = "not_linked";
+
 export class EngineRequestError extends Error {
   constructor(public status: number, message: string, public step?: string) {
     super(message);
@@ -176,7 +179,7 @@ export async function engineWhatsApp(
   if (!r.ok) {
     const detail = data?.detail;
     if (r.status === 404 && detail === "bot not linked") {
-      throw new EngineRequestError(409, "Turn on the AI agent for this assistant before connecting WhatsApp.");
+      throw new EngineRequestError(409, "This assistant isn't set up on the Torri agent engine yet.", NOT_LINKED);
     }
     const message =
       (typeof detail === "object" && detail?.message) ||
@@ -264,4 +267,43 @@ export async function engineTurn(
   const data = await r.json();
   const { trace, steps } = toTraceAndSteps(data.timeline ?? []);
   return { reply: String(data.reply ?? ""), pendingActions: data.pending_actions ?? [], trace, steps };
+}
+
+export interface EngineBotProfile {
+  businessName: string;
+  instructions: string;
+  bookingApproval: boolean;
+  commerce: boolean;
+}
+
+/**
+ * Create (or update) this bot's agent on the engine. Idempotent. Once it exists
+ * the engine also answers this bot's app conversations (engineTurn), so the
+ * not-linked cache is cleared here.
+ */
+export async function engineRegisterBot(chatbotId: string, profile: EngineBotProfile): Promise<void> {
+  if (!engineEnabled()) throw new EngineRequestError(503, "The Torri agent engine is not configured.");
+  let r: Response;
+  try {
+    r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/concierge`, {
+      method: "PUT",
+      headers: { "X-Engine-Key": ENGINE_KEY, "Content-Type": "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify({
+        business_name: profile.businessName.slice(0, 200) || "Our business",
+        instructions: profile.instructions.slice(0, 8000),
+        booking_approval: profile.bookingApproval,
+        commerce: profile.commerce,
+      }),
+    });
+  } catch {
+    throw new EngineRequestError(503, "The Torri agent engine is unreachable. Please try again.");
+  }
+  if (!r.ok) {
+    const data = await r.json().catch(() => ({}));
+    console.error(`[engine] registering ${chatbotId} failed: ${r.status} ${JSON.stringify(data?.detail ?? "").slice(0, 200)}`);
+    throw new EngineRequestError(r.status >= 500 ? 503 : r.status, "Couldn't set up the agent for WhatsApp. Please try again.");
+  }
+  notLinkedUntil.delete(chatbotId);
 }
