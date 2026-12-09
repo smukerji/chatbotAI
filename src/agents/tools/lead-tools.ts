@@ -20,9 +20,28 @@ function contactFilter(
 
 const FIELDS = ["email", "number", "name", "notes"] as const;
 
+/**
+ * One save at a time per conversation. The model sometimes issues several
+ * save_lead calls in parallel (or the lead agent runs twice in one turn); each
+ * found no record yet and inserted its own, leaving duplicate leads for one
+ * contact (seen live: two "created" 80ms apart on the same thread).
+ */
+const saveQueues = new Map<string, Promise<unknown>>();
+function serialized<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = saveQueues.get(key) ?? Promise.resolve();
+  const run = prev.catch(() => undefined).then(fn);
+  const tail = run.catch(() => undefined);
+  saveQueues.set(key, tail);
+  tail.then(() => {
+    if (saveQueues.get(key) === tail) saveQueues.delete(key);
+  });
+  return run;
+}
+
 export function buildLeadTools(ctx: SharedContext) {
   const saveLead = tool(
-    async (args: { email?: string; phone?: string; name?: string; notes?: string }) => {
+    async (args: { email?: string; phone?: string; name?: string; notes?: string }) =>
+      serialized(`${ctx.chatbotId}:${ctx.threadId}`, async () => {
       const db = (await clientPromise).db();
       const leads = db.collection("leads");
 
@@ -67,6 +86,13 @@ export function buildLeadTools(ctx: SharedContext) {
 
       if (Object.keys(leadDetails).length === 0) {
         return JSON.stringify({ success: false, message: "Nothing to save" });
+      }
+
+      // Same values already on the record (repeat call, or the safety net after
+      // the lead agent): nothing to change, nothing to log.
+      if (existing && Object.entries(leadDetails).every(([k, v]) => existing?.leadDetails?.[k] === v)) {
+        ctx.leadSavedThisTurn = true;
+        return JSON.stringify({ success: true, alreadySaved: true, returningCustomer: returning });
       }
 
       const now = new Date();
@@ -118,6 +144,7 @@ export function buildLeadTools(ctx: SharedContext) {
         undoneAt: null,
       });
       ctx.lastLeadChangeId = String(log.insertedId);
+      ctx.leadSavedThisTurn = true;
 
       // Returning customer: say so, but never echo stored details back unless
       // the channel verified who this is (see customer-memory.ts).
@@ -126,7 +153,7 @@ export function buildLeadTools(ctx: SharedContext) {
         returningCustomer: returning,
         identityVerified: !!ctx.verifiedPhone,
       });
-    },
+      }),
     {
       name: "save_lead",
       description:

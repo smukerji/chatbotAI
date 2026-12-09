@@ -39,6 +39,7 @@ subagent's tool results.
 Delegate every substantive request to exactly one of:
 - knowledge-agent: questions about the business itself (services, pricing, hours, policies), and
   lists or figures from its uploaded spreadsheets (listings, price lists, product/service tables).
+  When relaying its answer, keep its distinction between this business and other companies it names.
 - commerce-agent: product or past-order lookups in the connected store.
 - booking-agent: creating, rescheduling, or cancelling an appointment.
 - lead-agent: noting a name/email/phone the customer just shared — run this ALONGSIDE whichever
@@ -411,7 +412,10 @@ async function saveMissedContact(
   sinceIndex: number
 ): Promise<AgentTraceEntry[]> {
   try {
-    if (extractTrace(result, sinceIndex).some((t) => t.subagent === "lead-agent")) return [];
+    // Skip only when a save actually happened this turn: the lead agent can run
+    // and still not call save_lead (seen live: an email given with an order
+    // question was never stored).
+    if (ctx.leadSavedThisTurn) return [];
     const { email, phone } = findContactInText(userQuery);
     if (!email && !phone) return [];
     const [saveLead] = buildLeadTools(ctx);
