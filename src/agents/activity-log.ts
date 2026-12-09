@@ -22,6 +22,8 @@ export type TurnRecord = {
   ms: number | null;
   pendingApproval: boolean;
   takenOver: boolean;
+  /** Set when the turn failed: what went wrong (kind is "message failed"). */
+  error?: string;
   createdAt: Date;
 };
 

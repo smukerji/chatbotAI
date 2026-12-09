@@ -624,7 +624,30 @@ async function runOnEngine(
 }
 
 export async function callAgent(params: CallAgentParams): Promise<CallAgentResult> {
-  const r = await callAgentInner(params);
+  const started = Date.now();
+  let r: CallAgentResult;
+  try {
+    r = await callAgentInner(params);
+  } catch (err: any) {
+    // Failed turns used to leave no trace in Live agent activity, so the owner
+    // never saw that a customer got an error. Record it, then let the channel
+    // send its own apology.
+    await recordTurn({
+      chatbotId: params.chatbotId,
+      threadId: params.threadId,
+      channel: params.channel ?? "web",
+      kind: "message failed",
+      customerMessage: params.userQuery,
+      reply: "(no reply: the agent failed on this message)",
+      trace: [],
+      steps: [],
+      ms: Date.now() - started,
+      pendingApproval: false,
+      takenOver: false,
+      error: String(err?.message ?? err).slice(0, 500),
+    });
+    throw err;
+  }
   logTurn("message", params.chatbotId, params.threadId, r);
   // Engine turns are logged by the engine (and shown via /api/agents/activity).
   // Awaited: on serverless the function is frozen once the reply is sent, so an
