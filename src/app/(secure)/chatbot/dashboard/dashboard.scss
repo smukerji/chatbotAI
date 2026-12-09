@@ -303,3 +303,7 @@
   margin: 0 auto;
   padding: 16px 0 32px;
 }
+
+/* Keep the Live activity label on one line so the active underline sits under it */
+.option .tab-badge { white-space: nowrap; }
+li[value="activity"] .option { white-space: nowrap; }
