@@ -335,7 +335,7 @@ async function formatMessageForWhatsApp(text) {
         Authorization: `Bearer ${OPENAI_KEY}`,
       },
       body: JSON.stringify({
-        model: "gpt-3.5-turbo",
+        model: "gpt-4o-mini",
         temperature: 0.2,
         messages: [
           {
@@ -463,7 +463,8 @@ BUSINESS_TIMEZONE: ${businessTimezone}
  */
 async function getResponsesAPIReply(userMessage, chatbotDoc, chatbotSettings, previousResponseId) {
   const assistantType  = chatbotDoc.assistantType ?? "";
-  const model          = chatbotSettings?.model ?? "gpt-4o";
+  const configuredModel = chatbotSettings?.model ?? "gpt-4o";
+  const model          = RETIRED_MODEL_REPLACEMENTS[configuredModel] || configuredModel;
   const temperature    = chatbotSettings?.temperature !== undefined ? chatbotSettings.temperature : 1;
   const businessTimezone = chatbotSettings?.bookingTimezone ?? "UTC";
 
@@ -855,6 +856,13 @@ const MODEL_TOKEN_LIMITS = {
   "gpt-4": 8_000,
   "gpt-4-turbo": 128_000,
   "gpt-4o": 128_000,
+  "gpt-4o-mini": 128_000,
+};
+
+// OpenAI has retired these models (requests 404 with model_not_found). Old
+// chatbot settings may still store them, so map them to a live replacement.
+const RETIRED_MODEL_REPLACEMENTS = {
+  "gpt-3.5-turbo": "gpt-4o-mini",
 };
 
 // ─── Core AI dispatch ─────────────────────────────────────────────────────────
@@ -884,7 +892,8 @@ async function getAIReply(userMessage, chatbotId, userId, senderJid) {
   if (!chatbotDoc) throw new Error(`No chatbot found for chatbotId=${chatbotId}`);
 
   const botType        = chatbotDoc.botType;                         // "bot-v2" or legacy
-  const model          = chatbotSettings?.model          || "gpt-3.5-turbo";
+  const configuredModel = chatbotSettings?.model || "gpt-4o-mini";
+  const model          = RETIRED_MODEL_REPLACEMENTS[configuredModel] || configuredModel;
   const temperature    = chatbotSettings?.temperature    ?? 0;
   const instruction    = chatbotSettings?.instruction    || "";
   const useAssistantAPI = botType === "bot-v2";
@@ -1167,6 +1176,44 @@ async function handlePhoneSentMessage({ msg, chatbotId }) {
 
 // ─── Baileys session factory ───────────────────────────────────────────────────
 
+// ─── WhatsApp Web version resolution ──────────────────────────────────────────
+// fetchLatestBaileysVersion() silently falls back to the version bundled with
+// the installed Baileys build when its GitHub fetch fails. On the VM that fetch
+// was failing, so every connect used the stale bundled version — which WhatsApp
+// started rejecting with 405 on 2026-12-01, killing sessions and blocking QR.
+// Order: WA_VERSION env override → live fetch → known-good floor (never the
+// stale bundled default).
+const KNOWN_GOOD_WA_VERSION = [2, 3000, 1058029178]; // verified issuing QR 2026-12-10
+let cachedWaVersion = null;
+const handshakeFailures = new Map(); // chatbotId -> consecutive 405 count
+const HANDSHAKE_RETRY_DELAYS_MS = [5_000, 15_000, 30_000];
+
+function parseWaVersion(str) {
+  const parts = String(str || "").trim().split(".").map(Number);
+  return parts.length === 3 && parts.every((n) => Number.isInteger(n) && n >= 0) ? parts : null;
+}
+
+function isNewerWaVersion(a, b) {
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return false;
+}
+
+async function resolveWaVersion() {
+  const override = parseWaVersion(process.env.WA_VERSION);
+  if (override) return override;
+  if (cachedWaVersion) return cachedWaVersion;
+
+  const { version, isLatest, error } = await fetchLatestBaileysVersion();
+  if (isLatest && version) {
+    cachedWaVersion = isNewerWaVersion(KNOWN_GOOD_WA_VERSION, version) ? KNOWN_GOOD_WA_VERSION : version;
+    return cachedWaVersion;
+  }
+  console.warn(
+    `[WA-VERSION] Live version fetch failed (${error?.message || "unknown"}) — using known-good ${KNOWN_GOOD_WA_VERSION.join(".")} instead of bundled ${version?.join(".")}`
+  );
+  return KNOWN_GOOD_WA_VERSION; // not cached, so the next connect retries the live fetch
+}
+
 async function startSession(chatbotId, userId) {
   // Close any existing socket but keep auth — a reconnect (e.g. after the
   // post-pairing 515 restart) must preserve the freshly-saved credentials.
@@ -1228,7 +1275,7 @@ async function startSession(chatbotId, userId) {
 
   // Always use the current WhatsApp Web protocol version — a stale version
   // causes the server to reject the handshake with code 405 before any QR.
-  const { version } = await fetchLatestBaileysVersion();
+  const version = await resolveWaVersion();
   console.log(`[${chatbotId}] Using WA version ${version.join(".")}`);
 
   const sock = makeWASocket({
@@ -1320,6 +1367,7 @@ async function startSession(chatbotId, userId) {
         },
         { upsert: true }
       );
+      handshakeFailures.delete(chatbotId);
       console.log(`✅ [${chatbotId}] Connected as ${phoneNumber} (lid=${botLid})`);
     }
 
@@ -1350,6 +1398,24 @@ async function startSession(chatbotId, userId) {
       );
 
       sessions.delete(chatbotId);
+
+      // A 405 right after a transient drop (e.g. 503) is often WhatsApp being
+      // briefly unstable, not a truly rejected login. Retry a few times with
+      // backoff (re-resolving the WA version each time) before wiping auth.
+      if (fatalHandshake) {
+        const attempts = (handshakeFailures.get(chatbotId) || 0) + 1;
+        handshakeFailures.set(chatbotId, attempts);
+        if (attempts <= HANDSHAKE_RETRY_DELAYS_MS.length) {
+          cachedWaVersion = null; // force a fresh version lookup on retry
+          const delay = HANDSHAKE_RETRY_DELAYS_MS[attempts - 1];
+          console.log(
+            `⚠️ [${chatbotId}] Handshake rejected (405) — retry ${attempts}/${HANDSHAKE_RETRY_DELAYS_MS.length} in ${delay / 1000}s, auth kept`
+          );
+          setTimeout(() => startSession(chatbotId, userId), delay);
+          return;
+        }
+        handshakeFailures.delete(chatbotId);
+      }
 
       if (loggedOut || fatalHandshake || connectionReplaced) {
         // Clear stored auth so next start forces a fresh QR
