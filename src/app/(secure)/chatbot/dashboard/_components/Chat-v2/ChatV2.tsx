@@ -60,6 +60,7 @@ import {
 import Icon from "@/app/_components/Icon/Icon";
 import WebSearchIcon from "@/assets/svg/WebSearchIcon";
 import Sources from "../Sources/Sources";
+import MessageContent from "@/app/_components/MessageContent/MessageContent";
 
 function ChatV2({
   chatbot,
@@ -637,7 +638,20 @@ function ChatV2({
 
         if (parsedResult?.data && Array.isArray(parsedResult.data)) {
           return {
-            output: parsedResult.data.map((item: any) => item.content).join("\n"),
+            /// item.content is a string for retrieval (a chunk of text) but an
+            /// ARRAY of objects for the shopify tools - the product list, the
+            /// order list. join() stringified those as "[object Object]", so the
+            /// model was handed fourteen [object Object] in place of the
+            /// catalogue and answered with invented products, taking their shape
+            /// from whatever example its prompt demonstrated. Retrieval was
+            /// unaffected only because its content was already a string.
+            output: parsedResult.data
+              .map((item: any) =>
+                typeof item.content === "string"
+                  ? item.content
+                  : JSON.stringify(item.content)
+              )
+              .join("\n"),
             tool_call_id: toolCall.id,
           };
         }
@@ -772,6 +786,14 @@ function ChatV2({
         return;
       } else if (isPlanNotification) {
         message.error("Please contact administrator to renew the plan");
+        return;
+      } else if (!threadID) {
+        /// the session is created by POST /api/assistants/threads on mount.
+        /// Sending before it resolves produced a request to
+        /// /api/assistants/threads//messages, which 308s to
+        /// /api/assistants/threads/messages and 404s, leaving the UI stuck on
+        /// the typing indicator with no error shown.
+        message.error("Still connecting, please try again in a moment");
         return;
       }
       setLoading(true);
@@ -1455,7 +1477,7 @@ function ChatV2({
                             : "relative",
                       }}
                     >
-                      <div
+                      <MessageContent
                         className="assistant-message"
                         style={{
                           display: "flex",
@@ -1464,10 +1486,8 @@ function ChatV2({
                             botSettings?.theme === "dark" ? "#353945" : "",
                           color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
                         }}
-                        dangerouslySetInnerHTML={{
-                          __html: message.content,
-                        }}
-                      ></div>
+                        content={message.content}
+                      />
                       {messagesTime[index]?.messageType !== "initial" && (
                         <div className="time">
                           {messagesTime[index]?.messageTime}
@@ -1757,7 +1777,7 @@ function ChatV2({
             )}
             {response && (
               <div className="assistant-message-container">
-                <div
+                <MessageContent
                   className="assistant-message"
                   style={{
                     display: "flex",
@@ -1766,9 +1786,9 @@ function ChatV2({
                       botSettings?.theme === "dark" ? "#353945" : "",
                     color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
                   }}
-                  dangerouslySetInnerHTML={{
-                    __html: response.concat("<b> |</b>"),
-                  }}
+                  /// the typing cursor stays HTML - markdown-to-jsx parses inline
+                  /// HTML, so it renders the same as before
+                  content={response.concat("<b> |</b>")}
                 />
               </div>
             )}
@@ -1839,7 +1859,7 @@ function ChatV2({
                   : messagePlaceholder
               }
               value={userQuery}
-              disabled={loading ? true : false}
+              disabled={loading || !threadID}
             />
             <div className="action-btns">
               {/* <button className="web-search-button">
@@ -1899,7 +1919,7 @@ function ChatV2({
                       ? botSettings?.userMessageColor
                       : userMessageColor,
                   }}
-                  disabled={loading ? true : false}
+                  disabled={loading || !threadID}
                 >
                   <Image src={sendChatIcon} alt="send-chat-icon" />
                 </button>

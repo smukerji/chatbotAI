@@ -4,5 +4,13 @@
       "path": "/api/cron",
       "schedule": "1 0 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "src/pages/api/pinecone.js": {
+      "maxDuration": 300
+    },
+    "src/app/(secure)/home/fetch-links/api/route.ts": {
+      "maxDuration": 300
+    }
+  }
 }
