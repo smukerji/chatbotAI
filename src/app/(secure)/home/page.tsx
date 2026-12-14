@@ -91,6 +91,23 @@ function Home({
   /// check which source is active
   const activeSource = botDetails?.activeSource;
 
+  /// switch the data-source tab, but not while a crawl or upload is running:
+  /// leaving the Document tab unmounts the uploader, which aborts its requests
+  const switchSource = (source: string) => {
+    if (source === activeSource) return;
+    if (isLoading && activeSource === "website") {
+      messageApi.warning("Website crawling is in progress. Please wait for it to finish.");
+      return;
+    }
+    if (isLoading && activeSource === "document") {
+      messageApi.warning(
+        "File upload is in progress. Large files can take a few minutes, please wait for it to finish."
+      );
+      return;
+    }
+    botContext?.handleChange("activeSource")(source);
+  };
+
   /// get new file list
   const newFileList = botDetails?.newFileList;
   /// get delete file list
@@ -452,16 +469,7 @@ function Home({
               <li
                 className={`${activeSource === "document" ? "active" : ""}`}
                 value={"document"}
-                onClick={() => {
-                  if (
-                    botDetails?.activeSource === "website" &&
-                    botDetails?.isLoading
-                  ) {
-                    alert("Crawling in progress. Cannot interrupt");
-                    return;
-                  }
-                  botContext?.handleChange("activeSource")("document");
-                }}
+                onClick={() => switchSource("document")}
               >
                 <Icon Icon={DocumentIcon} />
                 <h3>Document</h3>
@@ -469,16 +477,7 @@ function Home({
               <li
                 className={`${activeSource === "text" ? "active" : ""}`}
                 value={"text"}
-                onClick={() => {
-                  if (
-                    botDetails?.activeSource === "website" &&
-                    botDetails?.isLoading
-                  ) {
-                    alert("Crawling in progress. Cannot interrupt");
-                    return;
-                  }
-                  botContext?.handleChange("activeSource")("text");
-                }}
+                onClick={() => switchSource("text")}
               >
                 <Icon Icon={TextIcon} />
                 <h3>Text</h3>
@@ -486,16 +485,7 @@ function Home({
               <li
                 className={`${activeSource === "qa" ? "active" : ""}`}
                 value={"qa"}
-                onClick={() => {
-                  if (
-                    botDetails?.activeSource === "website" &&
-                    botDetails?.isLoading
-                  ) {
-                    alert("Crawling in progress. Cannot interrupt");
-                    return;
-                  }
-                  botContext?.handleChange("activeSource")("qa");
-                }}
+                onClick={() => switchSource("qa")}
               >
                 <Icon Icon={QAIcon} />
                 <h3>Q&A</h3>
@@ -503,9 +493,7 @@ function Home({
               <li
                 className={`${activeSource === "website" ? "active" : ""}`}
                 value={"website"}
-                onClick={() =>
-                  botContext?.handleChange("activeSource")("website")
-                }
+                onClick={() => switchSource("website")}
               >
                 <Icon Icon={WebsiteIcon} />
                 <h3>Website</h3>

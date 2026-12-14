@@ -1,3 +1,4 @@
+import { resolveChatModel } from "@/app/_helpers/openaiModelContants";
 import { NextRequest, NextResponse } from "next/server";
 
 import clientPromise from "@/db";
@@ -1483,7 +1484,7 @@ async function whatsAppOperation(res: any) {
               Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
             },
             body: JSON.stringify({
-              model: userChatBotModel.model,
+              model: resolveChatModel(userChatBotModel.model),
               temperature: userChatBotModel?.temperature ?? 0,
               top_p: 1,
               messages: [
