@@ -1,3 +1,4 @@
+import { resolveChatModel } from "@/app/_helpers/openaiModelContants";
 import clientPromise from "@/db";
 import { encode } from "gpt-tokenizer";
 import moment from "moment";
@@ -324,7 +325,7 @@ async function writeInDataBase(data: any) {
                 Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
               },
               body: JSON.stringify({
-                model: userChatBotModel.model,
+                model: resolveChatModel(userChatBotModel.model),
                 temperature: userChatBotModel.temperature,
                 top_p: 1,
                 messages: [

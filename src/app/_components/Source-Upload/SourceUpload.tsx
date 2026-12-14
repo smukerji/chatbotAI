@@ -26,12 +26,35 @@ function SourceUpload({
   /// Use ref to track intervals for immediate access
   const intervalsRef = useRef<{ [key: string]: NodeJS.Timeout }>({});
 
-  // Clear any remaining intervals when the component unmounts to avoid leaking timers
+  /// Files whose request is still in flight. The shared isLoading flag stays on
+  /// while this is non-empty and goes off when the last one settles.
+  const inFlightRef = useRef<Set<string>>(new Set());
+
+  const settleUpload = (fileName: string) => {
+    if (intervalsRef.current[fileName]) {
+      clearInterval(intervalsRef.current[fileName]);
+      delete intervalsRef.current[fileName];
+    }
+    inFlightRef.current.delete(fileName);
+    if (inFlightRef.current.size === 0) {
+      botContext?.handleChange("isLoading")(false);
+    }
+  };
+
+  // Clear any remaining intervals when the component unmounts to avoid leaking timers.
+  // The upload library aborts in-flight requests on unmount without calling onChange,
+  // so release the loading flag here or it stays on until the page is reloaded.
   useEffect(() => {
+    const inFlight = inFlightRef.current;
     return () => {
       Object.values(intervalsRef.current).forEach((iv) => clearInterval(iv));
       intervalsRef.current = {};
+      if (inFlight.size > 0) {
+        inFlight.clear();
+        botContext?.handleChange("isLoading")(false);
+      }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /// Function to simulate progress for a file deterministically over 5 minutes
@@ -118,20 +141,25 @@ function SourceUpload({
       return true; // Allow upload
     },
     onChange(info) {
-      botContext?.handleChange("isLoading")(true);
       let { status, response } = info.file;
 
       // Start progress simulation when upload begins (only if not already started)
-      if (status === "uploading" && !intervalsRef.current[info.file.name]) {
-        simulateProgress(info.file.name);
+      if (status === "uploading") {
+        if (!inFlightRef.current.has(info.file.name)) {
+          inFlightRef.current.add(info.file.name);
+          botContext?.handleChange("isLoading")(true);
+        }
+        if (!intervalsRef.current[info.file.name]) {
+          simulateProgress(info.file.name);
+        }
+        return;
       }
 
-      if (response?.charLength) {
-        /// Clear the interval for this file
-        if (intervalsRef.current[info.file.name]) {
-          clearInterval(intervalsRef.current[info.file.name]);
-          delete intervalsRef.current[info.file.name];
-        }
+      /// Rejected in beforeUpload: never sent, nothing to settle
+      if (!status) return;
+
+      if (status === "done" && response?.charLength) {
+        settleUpload(info.file.name);
 
         /// Complete the progress for this file
         setUploadingFiles((prev) => ({
@@ -168,26 +196,29 @@ function SourceUpload({
           ]);
         }
 
-        message.success(`${info.file.name} uploaded successfully!`).then(() => {
-          botContext?.handleChange("isLoading")(false);
-        });
-      } else if (status === "error") {
-        /// Clear the interval for this file on error
-        if (intervalsRef.current[info.file.name]) {
-          clearInterval(intervalsRef.current[info.file.name]);
-          delete intervalsRef.current[info.file.name];
-        }
+        message.success(`${info.file.name} uploaded successfully!`);
+      } else {
+        /// done without text, error, or removed: settle so the flag cannot stick
+        settleUpload(info.file.name);
 
-        /// Remove from uploading files on error
+        /// Remove from uploading files
         setUploadingFiles((prev) => {
           const newState = { ...prev };
           delete newState[info.file.name];
           return newState;
         });
 
-        message.error(`${response}`).then(() => {
-          botContext?.handleChange("isLoading")(false);
-        });
+        if (status === "done") {
+          message.warning(
+            `No readable text was found in "${info.file.name}". If it is a scanned document, please upload a text-based version.`
+          );
+        } else if (status === "error") {
+          message.error(
+            typeof response === "string" && response
+              ? response
+              : `Upload of "${info.file.name}" failed. Please try again.`
+          );
+        }
       }
     },
     data: (file: any) => {

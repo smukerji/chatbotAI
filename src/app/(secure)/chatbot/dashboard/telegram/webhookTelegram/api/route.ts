@@ -1,3 +1,4 @@
+import { resolveChatModel } from "@/app/_helpers/openaiModelContants";
 import { headers } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { apiHandler } from "../../../../../../_helpers/server/api/api-handler";
@@ -216,7 +217,7 @@ export async function POST(request: NextRequest) {
               Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
             },
             body: JSON.stringify({
-              model: userChatBotModel.model,
+              model: resolveChatModel(userChatBotModel.model),
               temperature: userChatBotModel.temperature,
               top_p: 1,
               messages: [
@@ -399,7 +400,7 @@ export async function POST(request: NextRequest) {
               Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
             },
             body: JSON.stringify({
-              model: userChatBotModel.model,
+              model: resolveChatModel(userChatBotModel.model),
               temperature: userChatBotModel.temperature,
               top_p: 1,
               messages: [

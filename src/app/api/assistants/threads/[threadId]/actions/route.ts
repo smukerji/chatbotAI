@@ -1,3 +1,4 @@
+import { resolveChatModel } from "@/app/_helpers/openaiModelContants";
 import { openai } from "@/app/openai";
 import clientPromise from "@/db";
 import { getAssistantTools, getSystemInstruction } from "@/app/_helpers/assistant-creation-contants";
@@ -31,7 +32,7 @@ export async function POST(request: any, { params: { threadId } }: any) {
   ]);
 
   const assistantType = chatbotRecord?.assistantType ?? "";
-  const model: string = settings?.model ?? "gpt-4o";
+  const model: string = resolveChatModel(settings?.model);
   const temperature: number =
     settings?.temperature !== undefined ? settings.temperature : 1;
   const baseInstruction = settings?.instruction ?? getSystemInstruction(assistantType);

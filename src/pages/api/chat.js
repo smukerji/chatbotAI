@@ -1,7 +1,10 @@
 import OpenAI from "openai";
 import { OpenAIStream, StreamingTextResponse } from "ai";
 import { isWithinTokenLimit } from "gpt-tokenizer/model/gpt-3.5-turbo";
-import { models } from "../../app/_helpers/openaiModelContants";
+import {
+  contextWindow,
+  resolveChatModel,
+} from "../../app/_helpers/openaiModelContants";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import rateLimitMiddleware from "../../app/_helpers/middleware/ratelimiter";
 
@@ -62,17 +65,12 @@ async function handler(req, res) {
 
     // const filteredMesages = updateTokens(messages, tokenCount);
 
-    const model = chatbotSetting?.model ? chatbotSetting?.model : "gpt-4";
+    const model = resolveChatModel(chatbotSetting?.model);
+    const tokenBudget = contextWindow(model) - 2000;
 
     /// calculate the tokens for system and user prompts assuming it to be less that 8k tokens as top_k = 3
-    const systemContentTokens = isWithinTokenLimit(
-      systemContent,
-      models[model] - 2000
-    );
-    const userContentTokens = isWithinTokenLimit(
-      userContent,
-      models[model] - 2000
-    );
+    const systemContentTokens = isWithinTokenLimit(systemContent, tokenBudget);
+    const userContentTokens = isWithinTokenLimit(userContent, tokenBudget);
 
     let tempMessages = [
       {
@@ -90,7 +88,7 @@ async function handler(req, res) {
     while (
       !isWithinTokenLimit(
         messages,
-        models[model] - 2000 - systemContentTokens - userContentTokens
+        tokenBudget - systemContentTokens - userContentTokens
       )
     ) {
       messages.shift();
@@ -107,25 +105,26 @@ async function handler(req, res) {
       ];
     }
 
-    const response = await openai.chat.completions.create({
-      // model: "gpt-3.5-turbo-16k",
-      model: model,
-      temperature: chatbotSetting?.temperature
-        ? chatbotSetting?.temperature
-        : 0,
-      top_p: 1,
-      messages: tempMessages,
-      stream: true,
-    });
-
     try {
+      const response = await openai.chat.completions.create({
+        model: model,
+        temperature: chatbotSetting?.temperature
+          ? chatbotSetting?.temperature
+          : 0,
+        top_p: 1,
+        messages: tempMessages,
+        stream: true,
+      });
       // Convert the response into a friendly text-stream
       const stream = OpenAIStream(response);
       // Respond with the stream
       return new StreamingTextResponse(stream);
     } catch (error) {
-      console.log("errr", error);
-      return res.send(400).send(error);
+      console.error("chat completion failed", { chatbotId, model, error });
+      return new Response(
+        JSON.stringify({ error: "The assistant could not reply. Please try again." }),
+        { status: 502, headers: { "Content-Type": "application/json" } }
+      );
     }
   }
 }

@@ -129,7 +129,6 @@ function Model({ chatbotId }: any) {
                   { value: "o3-mini",     label: "o3-mini" },
                   { value: "o1",          label: "o1" },
                   // ── Legacy (backwards compatibility) ─────────────────────
-                  { value: "gpt-4",       label: "GPT-4 (Legacy)" },
                   { value: "gpt-3.5-turbo", label: "GPT-3.5 Turbo (Legacy)" },
                 ]}
                 onChange={(e) => {
