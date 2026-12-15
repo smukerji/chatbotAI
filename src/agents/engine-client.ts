@@ -205,6 +205,20 @@ function markEngineDown(reason: string) {
   console.warn(`[engine] unreachable (${reason}); using the in-app agent for ${ENGINE_DOWN_TTL_MS / 1000}s`);
 }
 
+/** Register a bot the engine doesn't know yet. Returns false (and logs) on failure. */
+async function autoRegister(chatbotId: string): Promise<boolean> {
+  try {
+    // Imported lazily: engine-link imports this module.
+    const { registerBotOnEngine } = await import("./engine-link");
+    await registerBotOnEngine(chatbotId);
+    console.log(`[engine] registered ${chatbotId} on first message`);
+    return true;
+  } catch (err) {
+    console.warn(`[engine] auto-register failed for ${chatbotId}: ${err instanceof Error ? err.message : err}`);
+    return false;
+  }
+}
+
 /**
  * Run one turn of an app conversation on the engine. Returns null when this bot
  * is not on the engine, the engine is off, or the engine can't be reached — the
@@ -220,7 +234,8 @@ export async function engineTurn(
     decision?: { type: "approve" } | { type: "reject"; message?: string };
     channel?: string;
     verifiedPhone?: string;
-  }
+  },
+  opts: { registered?: boolean } = {}
 ): Promise<EngineTurnResult | null> {
   if (!engineEnabled()) return null;
   if ((notLinkedUntil.get(chatbotId) ?? 0) > Date.now()) return null;
@@ -251,6 +266,12 @@ export async function engineTurn(
   if (r.status === 404) {
     const detail = await r.json().catch(() => ({}));
     if (detail?.detail === "bot not linked") {
+      // Any bot joins the engine on its first message: register it from its saved
+      // settings and retry this turn once. If that fails, the in-app agent answers
+      // and registration is tried again after the cool-down.
+      if (!opts.registered && (await autoRegister(chatbotId))) {
+        return engineTurn(chatbotId, turn, { registered: true });
+      }
       notLinkedUntil.set(chatbotId, Date.now() + NOT_LINKED_TTL_MS);
       return null;
     }
