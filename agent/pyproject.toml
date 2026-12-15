@@ -40,13 +40,6 @@ dependencies = [
     "pgvector>=0.3.0",
     "rapidfuzz>=3.10.0",
     "webrtcvad-wheels>=2.0.14",
-    "docling>=2.125.0",
-    "docling-core[chunking-openai]>=2.94.1",
-    # Direct (not just transitive via docling) so the pytorch-cpu source
-    # override below actually applies — uv.sources only overrides direct
-    # dependencies of the root project.
-    "torch>=2.2.2,<3.0.0",
-    "torchvision>=0,<1",
     "langgraph-checkpoint-postgres>=3.1.2",
     "psycopg[binary]>=3.3.5",
     "opencc>=1.1.9",
@@ -73,18 +66,6 @@ dev = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
-
-# docling pulls in torch transitively; PyPI's linux torch wheel bundles the
-# full CUDA stack (cudnn, cusparselt, nccl, ~2GB of nvidia-* packages) even
-# though nothing here uses a GPU. The CPU-only index has none of that.
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
-
-[tool.uv.sources]
-torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
-torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src"]
@@ -145,13 +126,6 @@ module = [
     "bcrypt.*",
 ]
 ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-# Docling re-exports (e.g. docling.chunking.HybridChunker) without listing
-# them in __all__, which strict mode's implicit-reexport check otherwise
-# flags on every import site in src.knowledge.ingest.
-module = ["docling.*", "docling_core.*"]
-implicit_reexport = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
