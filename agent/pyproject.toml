@@ -1,0 +1,175 @@
+[project]
+name = "torri-agent"
+version = "0.1.0"
+description = "Clinic Portal API — deepagents/LangGraph MAS, MCP connectors, channels, pgvector search helpers"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi[standard]>=0.115.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30.0",
+    "alembic>=1.14.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "structlog>=24.4.0",
+    # Only present transitively (via typer) before this — pinned explicitly
+    # because structlog.dev.ConsoleRenderer's default exception_formatter
+    # (RichTracebackFormatter: colored, syntax-highlighted tracebacks with
+    # local variables) silently degrades to a plain traceback if rich isn't
+    # importable, so this is a real runtime dependency, not incidental.
+    "rich>=13.9.0",
+    "httpx>=0.28.0",
+    "redis>=5.2.0",
+    "langgraph>=0.3.0",
+    "langchain-core>=0.3.0",
+    "langchain-anthropic>=0.3.0",
+    "langchain-openai>=0.3.0",
+    "deepagents>=0.1.0",
+    "langgraph-checkpoint-redis>=0.5.0",
+    "langsmith>=0.10.0",
+    "langfuse>=3.0.0,<4.0.0",
+    "pyyaml>=6.0.2",
+    "python-dotenv>=1.0.1",
+    "bcrypt>=4.2.0",
+    "argon2-cffi>=23.1.0",
+    "pyjwt>=2.10.0",
+    "celery[redis]>=5.4.0",
+    "google-cloud-storage>=2.14.0",
+    "boto3>=1.35.0",
+    "numpy>=2.0.0",
+    "openai>=1.50.0",
+    "pgvector>=0.3.0",
+    "rapidfuzz>=3.10.0",
+    "webrtcvad-wheels>=2.0.14",
+    "docling>=2.125.0",
+    "docling-core[chunking-openai]>=2.94.1",
+    # Direct (not just transitive via docling) so the pytorch-cpu source
+    # override below actually applies — uv.sources only overrides direct
+    # dependencies of the root project.
+    "torch>=2.2.2,<3.0.0",
+    "torchvision>=0,<1",
+    "langgraph-checkpoint-postgres>=3.1.2",
+    "psycopg[binary]>=3.3.5",
+    "opencc>=1.1.9",
+]
+
+[project.optional-dependencies]
+litellm = [
+    "langchain-litellm>=0.7.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "pytest-cov>=6.0.0",
+    "httpx>=0.28.0",
+    "mypy>=1.14.0",
+    "ruff>=0.9.0",
+    "types-pyyaml>=6.0.12",
+    "celery-types>=0.23.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# docling pulls in torch transitively; PyPI's linux torch wheel bundles the
+# full CUDA stack (cudnn, cusparselt, nccl, ~2GB of nvidia-* packages) even
+# though nothing here uses a GPU. The CPU-only index has none of that.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "C4", "UP", "ARG", "SIM", "TCH", "ANN", "RUF"]
+ignore = [
+    "E501",   # line length is ruff-format's job
+    "B008",   # FastAPI Depends() in defaults is the whole point
+    "ANN401", # Any is sometimes the honest type
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN", "ARG"]
+# Mapped[datetime] under from __future__ import annotations — import is for
+# typing only; runtime defaults use func.now() / server_default.
+"src/models/clinical/**" = ["TC003"]
+# The WhatsApp adapter implements the shared provider Protocol, which is shaped
+# around Telegram's richer surface. Where WhatsApp has no equivalent (message
+# editing, callback toasts, a command menu) the method must still accept the
+# full signature, so unused parameters here are the contract, not an oversight.
+"src/channels/whatsapp/adapter.py" = ["ARG002"]
+# Alembic's own generated boilerplate (env.py's settings-import-after-config
+# pattern, revision files' Union-style annotations) isn't hand-styled code —
+# same as apps/api's alembic/ being outside its own quality gate.
+"alembic/**" = ["E402", "I001", "UP007", "UP045"]
+
+[tool.ruff.lint.flake8-type-checking]
+# Pydantic and LangGraph resolve annotations at runtime — those imports must stay real.
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "pydantic_settings.BaseSettings",
+    "sqlalchemy.orm.DeclarativeBase",
+    "typing.TypedDict",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["tests/", "alembic/"]
+
+[[tool.mypy.overrides]]
+module = [
+    "asyncpg.*",
+    "langgraph.*",
+    "langgraph.prebuilt.*",
+    "deepagents.*",
+    "redis.*",
+    "bcrypt.*",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Docling re-exports (e.g. docling.chunking.HybridChunker) without listing
+# them in __all__, which strict mode's implicit-reexport check otherwise
+# flags on every import site in src.knowledge.ingest.
+module = ["docling.*", "docling_core.*"]
+implicit_reexport = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "--tb=short -q"
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["tests/*"]
+# SQLAlchemy's async layer runs sync DB code inside greenlets. Without this the
+# default tracer loses the trace as soon as a request touches the database, and
+# every DB-backed test under-reports — the availability engine measured 41%
+# while a single test was demonstrably executing most of it.
+concurrency = ["greenlet", "thread"]
+
+[tool.coverage.report]
+show_missing = true
+
+[tool.pyright]
+include = ["src"]
+venvPath = "."
+venv = ".venv"
