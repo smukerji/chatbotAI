@@ -10,6 +10,8 @@ so the model can never ask about some other customer.
 
 from __future__ import annotations
 
+import asyncio
+
 import structlog
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
@@ -24,6 +26,9 @@ from src.services.customer_memory import (
 )
 
 log = structlog.get_logger(__name__)
+
+_WAIT_FOR_CUSTOMER_S = 12.0
+_WAIT_STEP_S = 0.5
 
 NOT_VERIFIED = (
     "Not available: this chat hasn't proven who the customer is (e.g. a website chat). "
@@ -93,9 +98,24 @@ class RememberFactInput(BaseModel):
 async def _remember_customer_fact(fact: str) -> str:
     from src.core.db import get_sessionmaker
 
+    session_id = _current_session_id()
     try:
+        # The model often calls save_lead and this tool in the same step. The customer
+        # record is linked only once save_lead's round trip to the Torri app finishes, so
+        # wait briefly for it instead of dropping the fact.
+        found = None
+        waited = 0.0
+        while True:
+            async with get_sessionmaker()() as probe:
+                found = await customer_for_session(probe, session_id)
+            if found is not None or waited >= _WAIT_FOR_CUSTOMER_S:
+                break
+            await asyncio.sleep(_WAIT_STEP_S)
+            waited += _WAIT_STEP_S
+        if found is None:
+            return NO_CUSTOMER
         async with get_sessionmaker()() as session:
-            found = await customer_for_session(session, _current_session_id())
+            found = await customer_for_session(session, session_id)
             if found is None:
                 return NO_CUSTOMER
             await add_note(
