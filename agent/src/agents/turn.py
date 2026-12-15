@@ -88,6 +88,9 @@ class TurnContext:
     blocks and behavioral-pattern extraction must only look at messages past
     this index, or a fact from turn 1 (e.g. a completed booking) gets
     re-extracted and re-recorded on every subsequent, unrelated turn."""
+    customer_message: str | None = None
+    """The customer's new message this turn (None for resumes); customer memory reads
+    it for lasting facts once the turn is done."""
 
 
 class NoResumePendingError(ValueError):
@@ -282,6 +285,14 @@ async def build_turn_context(
                 turn_messages.append(SystemMessage(content=context))
         if superseded_actions and (note := superseded_action_note(superseded_actions)):
             turn_messages.append(SystemMessage(content=note))
+        if messages_before_count == 0:
+            # First turn of a conversation: tell the agent who this is, if the
+            # channel proves it and we know them from before (customer memory).
+            from src.services.customer_memory import brief_for_session
+
+            brief = await brief_for_session(session_id)
+            if brief:
+                turn_messages.append(SystemMessage(content=brief))
         if request.stale_context_gap_hours is not None:
             stale = stale_context_note(request.stale_context_gap_hours)
             turn_messages.append(SystemMessage(content=stale))
@@ -306,6 +317,7 @@ async def build_turn_context(
         invoke_config=invoke_config,
         turn_input=turn_input,
         messages_before_count=messages_before_count,
+        customer_message=request.message if request.resume is None and not request.resume_paused else None,
     )
 
 
@@ -367,6 +379,11 @@ async def finalize_turn(result: dict[str, Any], *, ctx: TurnContext, domain: str
     if reply_scan_check is not None:
         reply = await reply_scan_check(reply)
     content_blocks = extract_content_blocks(new_messages)
+    # Remember lasting facts the customer stated (background, proven channels only).
+    # After the turn, so facts the agent saved itself this turn count as known.
+    from src.services.customer_facts import schedule_fact_capture
+
+    schedule_fact_capture(ctx.session_id, ctx.customer_message)
     interrupt_requests = _extract_interrupt_action_requests(result)
     had_interrupt = bool(interrupt_requests)
 

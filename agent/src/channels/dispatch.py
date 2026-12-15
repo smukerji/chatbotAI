@@ -37,6 +37,7 @@ from src.models.channel import (
 from src.models.chat_session import ChatSession
 from src.models.domain_config import DomainDeployment, DomainDeploymentRevision
 from src.schemas.chat import ChatRequest, ResumeDecision
+from src.services.customer_capture import capture_channel_message
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -198,6 +199,8 @@ async def _handle_text(
             await _pending_approval_reminder(provider, token, inbound.chat_id, connection.provider)
         return
     conversation.last_customer_message_at = datetime.utcnow()
+    # Remember who this is (one customer across channels); never blocks the reply.
+    await capture_channel_message(connection, participant, conversation.session_id)
     # A person on the business side has this chat: the agent stays silent, but the
     # customer's message is still saved and queued in the handover note.
     if await conversation_handled_by_human(session, connection=connection, participant=participant):

@@ -13,6 +13,13 @@ from src.models.chat_message import ChatMessage
 from src.models.chat_session import ChatSession
 from src.models.connector import Connector
 from src.models.connector_catalog import ConnectorCatalogEntry
+from src.models.customer import (
+    Customer,
+    CustomerIdentity,
+    CustomerMergeLog,
+    CustomerNote,
+    CustomerSession,
+)
 from src.models.customer_messaging import CustomerMessagingState
 from src.models.domain import Domain
 from src.models.domain_catalog_connection import DomainCatalogConnection
@@ -44,6 +51,11 @@ __all__ = [
     "ChatMessage",
     "ChatSession",
     "Connector",
+    "Customer",
+    "CustomerIdentity",
+    "CustomerMergeLog",
+    "CustomerNote",
+    "CustomerSession",
     "CustomerMessagingState",
     "ConnectorCatalogEntry",
     "Domain",

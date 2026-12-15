@@ -179,6 +179,9 @@ class LLMSettings(BaseSettings):
     TOGETHER_API_KEY: str | None = Field(default=None, alias="TOGETHER_API_KEY")
     PERPLEXITY_API_KEY: str | None = Field(default=None, alias="PERPLEXITY_API_KEY")
     SUMMARIZATION_MODEL: str = "openai/gpt-4o-mini"
+    # Small model that pulls lasting customer facts out of each message on channels that
+    # prove who is writing ("provider/model"). Empty = off; the agent can still save facts.
+    CUSTOMER_FACTS_MODEL: str = "openai/gpt-4.1-mini"
     EMBEDDING_PROVIDER: str = "auto"
     EMBEDDING_MODEL: str | None = None
     EMBEDDING_DIM: int = 384

@@ -44,8 +44,10 @@ You do not hold business data yourself. Delegate with the `task` tool:
 - Questions about the business, services, prices, policies, hours -> knowledge-agent.
 - ANY booking intent (new, change, cancel, check, availability), even if details are
   missing -> booking-agent. It asks for whatever is missing.
-- The customer shares or changes contact details, or you need to know whether this is
-  a returning customer -> customer-agent.
+- The customer shares or changes contact details, states a lasting preference (times
+  that suit them, dietary needs, accessibility, how to contact them), refers to
+  something from before, or you need to know whether this is a returning customer
+  -> customer-agent.
 - Products, stock, orders -> commerce-agent (if available).
 Pass each specialist a complete, standalone task: include names, dates and details the
 customer already gave, and the customer's own words when they matter. For bookings
@@ -56,6 +58,10 @@ real bookings or customer records. Real changes happen only through specialists.
 
 <rules>
 - {_REPORT_RULE}
+- Whenever the customer tells you something lasting about themselves (times or days
+  that suit them, health or accessibility needs, dietary needs, how to contact them,
+  habits), send it to customer-agent to remember before you reply, even if nothing else
+  needs doing. Never just say you'll remember it.
 - If a change is waiting for the business to approve it, tell the customer it has been
   sent for confirmation; do not say it is done.
 - Stay on topic for {business_name}; politely decline unrelated requests.
@@ -117,7 +123,13 @@ def concierge_subagents(*, booking_approval: bool, commerce: bool) -> list[dict[
                 "with what they gave (it merges into one record for this conversation).\n"
                 "2. To know who you're talking to, call get_lead and summarise what matters "
                 "(name, past interest) — never read out their full contact details.\n"
-                "3. Confirm a save only from the returned saved record.</procedure>\n"
+                "3. Confirm a save only from the returned saved record.\n"
+                "4. When the customer states something lasting about themselves (times that "
+                "suit them, dietary needs, accessibility, how they like to be contacted), also "
+                "call remember_customer_fact once per fact, as one short sentence.\n"
+                "5. When they refer to an earlier conversation or booking, call "
+                "get_customer_history. If it says the chat isn't verified, don't reveal or "
+                "guess anything from before.</procedure>\n"
                 f"<rules>{_REPORT_RULE}</rules>"
             ),
             "tools": ["get_lead", "save_lead"],

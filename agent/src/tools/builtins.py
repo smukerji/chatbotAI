@@ -19,6 +19,7 @@ import structlog
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
+from src.tools.customer_tools import get_customer_history, remember_customer_fact
 from src.tools.http_tool import (
     CallHttpInput,
     build_call_http_tool,
@@ -154,6 +155,8 @@ summarize_text = StructuredTool.from_function(
 
 BUILTIN_TOOLS: dict[str, StructuredTool] = {
     "get_current_datetime": get_current_datetime,
+    "get_customer_history": get_customer_history,
+    "remember_customer_fact": remember_customer_fact,
     "search_web": search_web,
     "call_http": call_http,
     "summarize_text": summarize_text,
@@ -166,6 +169,14 @@ BUILTIN_TOOL_UI: dict[str, dict[str, str]] = {
     "get_current_datetime": {
         "label": "Current date & time",
         "summary": "Always available. Lets the agent answer questions about today, schedules, and deadlines.",
+    },
+    "get_customer_history": {
+        "label": "Customer history",
+        "summary": "Always available. Lets the agent look up a returning customer's earlier chats, bookings and saved facts (only on channels that prove who is writing).",
+    },
+    "remember_customer_fact": {
+        "label": "Remember customer facts",
+        "summary": "Always available. Lets the agent save lasting facts about a customer, like preferences, for next time.",
     },
     "search_web": {
         "label": "Web search",

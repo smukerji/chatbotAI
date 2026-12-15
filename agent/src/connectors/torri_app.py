@@ -119,7 +119,28 @@ class TorriAppClient:
         if response.status_code != 200:
             log.warning("torri_app_tool_failed", tool=name, status=response.status_code)
             raise RuntimeError(f"Torri app tool {name!r} failed (HTTP {response.status_code})")
-        return {"content": [{"type": "text", "text": str(payload.get("result", ""))}]}
+        result = str(payload.get("result", ""))
+        if not _looks_failed(result):
+            from src.core.observability import _trace_session_id
+            from src.services.customer_capture import capture_tool_contact
+
+            await capture_tool_contact(
+                bot_id=self._settings.BUSINESS_ID,
+                tool=name,
+                args=arguments,
+                session_id=_trace_session_id.get(),
+                relayed=_app_turn.get(),
+            )
+        return {"content": [{"type": "text", "text": result}]}
+
+
+def _looks_failed(result: str) -> bool:
+    """App tools answer HTTP 200 with a JSON body whose success flag may be false."""
+    try:
+        data = json.loads(result)
+    except ValueError:
+        return False
+    return isinstance(data, dict) and data.get("success") is False
 
 
 def _json(response: httpx.Response) -> dict[str, Any]:

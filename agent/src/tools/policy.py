@@ -19,7 +19,12 @@ if TYPE_CHECKING:
     from langchain_core.tools import BaseTool
 
 # Safe defaults — must stay zero-dependency / non-egress.
-ALWAYS_ON_TOOL_NAMES: tuple[str, ...] = ("get_current_datetime",)
+ALWAYS_ON_TOOL_NAMES: tuple[str, ...] = (
+    "get_current_datetime",
+    # Customer memory: read/write the engine's own DB for the customer in this chat.
+    "get_customer_history",
+    "remember_customer_fact",
+)
 
 
 @dataclass(frozen=True)

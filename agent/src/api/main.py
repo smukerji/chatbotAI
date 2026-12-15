@@ -10,6 +10,7 @@ from src.api.routes import (
     chat,
     connector_catalog,
     connectors,
+    customers,
     domain_admin,
     domain_catalog_connections,
     domain_config,
@@ -54,3 +55,4 @@ api_router.include_router(owner_auth.router)
 api_router.include_router(owner_onboarding.router)
 api_router.include_router(owner_outbound.router)
 api_router.include_router(engine.router)
+api_router.include_router(customers.router)

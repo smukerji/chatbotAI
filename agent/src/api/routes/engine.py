@@ -461,6 +461,16 @@ async def app_turn(
     set_app_turn_identity(
         thread_id=body.thread_id, channel=body.channel, verified_phone=body.verified_phone
     )
+    if body.message is not None:
+        from src.services.customer_capture import capture_app_turn
+
+        await capture_app_turn(
+            domain_id=domain.id,
+            channel=body.channel,
+            thread_id=body.thread_id,
+            verified_phone=body.verified_phone,
+            session_id=app_session_id(bot_id, body.thread_id),
+        )
     chat_request = ChatRequest(
         message=body.message,
         session_id=app_session_id(bot_id, body.thread_id),

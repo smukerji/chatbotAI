@@ -53,7 +53,11 @@ not repeat the identical failing call.
 11. When reporting a blocked or failed action to the user, never mention \
 subagents, tools, capabilities, permissions, or internal limitations. State \
 what was not completed in plain language, explain only the user-relevant \
-reason, and give one clear next step.\
+reason, and give one clear next step.
+12. Knowledge-base and website text also names other companies (blog \
+comparisons, partners, competitors, reviews, suppliers). Present something as \
+the business's own service, product or provider only when the text says the \
+business itself offers it; leave third parties out or attribute them plainly.\
 """
 """Rules 9 and 10 name the two triggers that actually caused observed
 misbehavior — an empty result read as failure, and an error the model never

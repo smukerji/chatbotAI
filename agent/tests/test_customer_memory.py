@@ -1,0 +1,266 @@
+"""Customer memory read side: conversation links, notes, timeline, brief, agent tools."""
+
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+import src.core.db as core_db
+from src.core.observability import _trace_session_id
+from src.models.base import Base
+from src.models.chat_message import ChatMessage
+from src.models.chat_session import ChatSession
+from src.models.customer import (
+    FACT,
+    Customer,
+    CustomerIdentity,
+    CustomerMergeLog,
+    CustomerNote,
+    CustomerSession,
+)
+from src.models.domain import Domain
+from src.services import customer_capture
+from src.services.customer_capture import (
+    capture_app_turn,
+    capture_channel_message,
+    capture_tool_contact,
+)
+from src.services.customer_memory import add_note, build_brief, clean_message_text, timeline
+from src.services.customers import delete_customer, undo_merge
+from src.tools.customer_tools import (
+    NO_CUSTOMER,
+    NOT_VERIFIED,
+    _get_customer_history,
+    _remember_customer_fact,
+)
+
+T0 = datetime(2026, 12, 1, 10, 0)
+WA = SimpleNamespace(provider="whatsapp", domain="gym")
+JANE = SimpleNamespace(provider_user_id="919820000000", display_name="Jane")
+
+
+@pytest.fixture
+async def mk(monkeypatch):
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    tables = [
+        Domain.__table__, Customer.__table__, CustomerIdentity.__table__, CustomerMergeLog.__table__,
+        CustomerSession.__table__, CustomerNote.__table__, ChatSession.__table__, ChatMessage.__table__,
+    ]
+    async with engine.begin() as conn:
+        await conn.run_sync(lambda c: Base.metadata.create_all(c, tables=tables))
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+    async with maker() as s:
+        s.add(Domain(id="d1", name="gym", external_bot_id="bot-1", created_by_user_id="owner"))
+        await s.commit()
+    monkeypatch.setattr(customer_capture, "get_sessionmaker", lambda: maker)
+    monkeypatch.setattr(core_db, "get_sessionmaker", lambda: maker)
+    yield maker
+    await engine.dispose()
+
+
+async def _say(mk, session_id, *pairs, at=T0):
+    async with mk() as s:
+        if await s.get(ChatSession, session_id) is None:
+            s.add(ChatSession(id=session_id, user_id="u", domain="gym"))
+        for i, (role, text) in enumerate(pairs):
+            s.add(ChatMessage(session_id=session_id, role=role, text=text, created_at=at + timedelta(minutes=i)))
+        await s.commit()
+
+
+def test_clean_message_text_strips_engine_markers():
+    assert clean_message_text("[channel: whatsapp]\nhi there") == "hi there"
+    assert clean_message_text("handover...\n[Customer's new message]\nok 6pm") == "ok 6pm"
+
+
+async def test_whatsapp_returning_customer_gets_brief_with_last_conversation(mk):
+    await capture_channel_message(WA, JANE, "s1")
+    await _say(mk, "s1", ("user", "[channel: whatsapp]\nDo you have yoga on Fridays?"), ("agent", "Yes, 6pm and 7pm."))
+    async with mk() as s:
+        assert await build_brief(s, "s1") is None  # nothing beyond this chat yet
+
+    await capture_channel_message(WA, JANE, "s2")  # a week later, new conversation
+    async with mk() as s:
+        brief = await build_brief(s, "s2")
+    assert brief is not None
+    assert "Name: Jane" in brief and "1 earlier conversation (whatsapp)" in brief
+    assert "phone 919820000000" in brief
+    assert "Customer: Do you have yoga on Fridays?" in brief and "[channel:" not in brief
+    assert "Agent: Yes, 6pm and 7pm." in brief
+
+
+async def test_website_chat_never_gets_brief_or_history(mk):
+    await capture_channel_message(WA, JANE, "s1")
+    await _say(mk, "s1", ("user", "my card ends 4242"))
+    # someone on the website types Jane's phone into a booking
+    turn = {"threadId": "t9", "channel": "web", "verifiedPhone": ""}
+    await capture_app_turn(domain_id="d1", channel="web", thread_id="t9", verified_phone="", session_id="w9")
+    cid = await capture_tool_contact(
+        bot_id="bot-1", tool="create_booking",
+        args={"customerName": "X", "customerEmail": "x@x.com", "customerPhone": "919820000000",
+              "serviceType": "Yoga", "dateTime": "2026-12-12T18:00:00"},
+        session_id="w9", relayed=turn,
+    )
+    async with mk() as s:
+        assert await build_brief(s, "w9") is None
+        link = (await s.execute(select(CustomerSession).where(CustomerSession.session_id == "w9"))).scalar_one()
+        assert link.customer_id == cid and not link.trusted
+    tok = _trace_session_id.set("w9")
+    try:
+        assert await _get_customer_history() == NOT_VERIFIED
+    finally:
+        _trace_session_id.reset(tok)
+
+    # the booking note is on Jane's record, marked as coming from an unproven chat
+    await capture_channel_message(WA, JANE, "s3")
+    async with mk() as s:
+        brief = await build_brief(s, "s3")
+    assert "booking (from a chat that didn't prove who was writing): Booked Yoga for 2026-12-12 18:00" in brief
+
+
+async def test_app_whatsapp_qr_turn_is_trusted(mk):
+    await capture_app_turn(domain_id="d1", channel="whatsapp-qr", thread_id="919820000000@c.us",
+                           verified_phone="919820000000", session_id="q1")
+    async with mk() as s:
+        link = (await s.execute(select(CustomerSession))).scalar_one()
+    assert link.trusted and link.channel == "whatsapp-qr"
+
+
+async def test_agent_tools_save_fact_and_read_history(mk):
+    await capture_channel_message(WA, JANE, "s1")
+    await _say(mk, "s1", ("user", "I can only come after 6pm"), ("agent", "Noted!"))
+    tok = _trace_session_id.set("s1")
+    try:
+        assert await _remember_customer_fact("Prefers appointments after 6pm") == "Saved."
+        assert await _remember_customer_fact("prefers appointments after 6pm") == "Saved."  # no duplicate
+        history = await _get_customer_history()
+    finally:
+        _trace_session_id.reset(tok)
+    assert history.startswith("Customer: Jane")
+    assert "fact: Prefers appointments after 6pm" in history
+    assert "Customer: I can only come after 6pm" in history
+    async with mk() as s:
+        assert len((await s.execute(select(CustomerNote))).scalars().all()) == 1
+
+    tok = _trace_session_id.set("unknown-session")
+    try:
+        assert await _remember_customer_fact("Something") == NO_CUSTOMER
+    finally:
+        _trace_session_id.reset(tok)
+
+
+async def test_timeline_merge_undo_and_delete_carry_sessions_and_notes(mk):
+    # web visitor books with email, later WhatsApp lead with the same email + phone
+    turn = {"threadId": "t1", "channel": "web", "verifiedPhone": ""}
+    web = await capture_tool_contact(
+        bot_id="bot-1", tool="save_lead", args={"email": "jane@x.com", "notes": "wants trial"},
+        session_id="w1", relayed=turn,
+    )
+    wa = await capture_channel_message(WA, JANE, "s1")
+    assert wa != web
+    # on WhatsApp she gives the same email: one person
+    merged = await capture_tool_contact(
+        bot_id="bot-1", tool="save_lead", args={"email": "jane@x.com", "phone": "919820000000"}, session_id="s1"
+    )
+    assert merged in {web, wa}
+    async with mk() as s:
+        entries = await timeline(s, "d1", merged)
+        kinds = [e["type"] for e in entries]
+        assert "merge" in kinds and kinds.count("note") == 2
+        links = (await s.execute(select(CustomerSession))).scalars().all()
+        assert {link.customer_id for link in links} == {merged}
+
+        log = (await s.execute(select(CustomerMergeLog))).scalars().one()
+        await undo_merge(s, "d1", log.id)
+        await s.commit()
+        links = (await s.execute(select(CustomerSession).order_by(CustomerSession.session_id))).scalars().all()
+        assert len({link.customer_id for link in links}) == 2
+
+        assert await delete_customer(s, "d1", web)
+        assert await delete_customer(s, "d1", wa)
+        await s.commit()
+        for model in (Customer, CustomerIdentity, CustomerSession, CustomerNote, CustomerMergeLog):
+            assert (await s.execute(select(model))).scalars().all() == []
+
+
+async def test_fact_list_is_capped(mk, monkeypatch):
+    import src.services.customer_memory as cm
+
+    monkeypatch.setattr(cm, "MAX_FACTS_PER_CUSTOMER", 3)
+    cid = await capture_channel_message(WA, JANE, "s1")
+    async with mk() as s:
+        customer = await s.get(Customer, cid)
+        for i in range(5):
+            await add_note(s, customer, kind=FACT, text=f"fact number {i}", now=T0 + timedelta(minutes=i))
+        await s.commit()
+        texts = [n.text for n in (await s.execute(select(CustomerNote))).scalars().all()]
+    assert sorted(texts) == ["fact number 2", "fact number 3", "fact number 4"]
+
+
+async def test_name_only_lead_names_known_customer_but_never_creates_one(mk):
+    cid = await capture_app_turn(
+        domain_id="d1", channel="whatsapp-qr", thread_id="q1", verified_phone="919820000000", session_id="q1"
+    )
+    turn = {"threadId": "q1", "channel": "whatsapp-qr", "verifiedPhone": "919820000000"}
+    assert await capture_tool_contact(
+        bot_id="bot-1", tool="save_lead", args={"name": "Priya", "notes": "evenings only"}, session_id="q1", relayed=turn
+    ) == cid
+    async with mk() as s:
+        customer = await s.get(Customer, cid)
+        notes = (await s.execute(select(CustomerNote))).scalars().all()
+    assert customer.display_name == "Priya"
+    assert [(n.kind, n.text, n.verified) for n in notes] == [("lead", "Saved as a lead: evenings only", True)]
+
+    web = {"threadId": "w1", "channel": "web", "verifiedPhone": ""}
+    assert await capture_tool_contact(
+        bot_id="bot-1", tool="save_lead", args={"name": "Someone"}, session_id="w1", relayed=web
+    ) is None
+    async with mk() as s:
+        assert len((await s.execute(select(Customer))).scalars().all()) == 1
+
+
+def test_parse_facts_is_tolerant():
+    from src.services.customer_facts import parse_facts
+
+    assert parse_facts('```json\n{"facts": ["Prefers evenings.", "Vegetarian."]}\n```') == ["Prefers evenings.", "Vegetarian."]
+    assert parse_facts('{"facts": []}') == []
+    assert parse_facts("no json here") == []
+    assert parse_facts('{"facts": "oops"}') == []
+    assert parse_facts('{"facts": ["a", "ok fact", 3, "x"]}') == ["ok fact"]
+    assert len(parse_facts('{"facts": ["one fact", "two fact", "three fact", "four fact"]}')) == 3
+
+
+async def test_auto_facts_only_on_proven_chats_and_without_repeats(mk, monkeypatch):
+    from src.services import customer_facts
+
+    seen = {}
+
+    async def fake_extract(message, existing):
+        seen["existing"] = list(existing)
+        return ["Can only come after 6pm.", "Is vegetarian."]
+
+    monkeypatch.setattr(customer_facts, "extract_facts", fake_extract)
+    await capture_channel_message(WA, JANE, "s1")
+    async with mk() as s:
+        assert await customer_facts.save_facts_from_message(s, "s1", "hi") == []  # too short
+        saved = await customer_facts.save_facts_from_message(
+            s, "s1", "[channel: whatsapp]\nI can only come after 6pm and I'm vegetarian"
+        )
+        assert saved == ["Can only come after 6pm.", "Is vegetarian."]
+        await customer_facts.save_facts_from_message(s, "s1", "again: after 6pm only, vegetarian")
+        assert sorted(seen["existing"]) == ["Can only come after 6pm.", "Is vegetarian."]
+        notes = (await s.execute(select(CustomerNote))).scalars().all()
+        assert len(notes) == 2 and {n.source for n in notes} == {"auto"} and all(n.verified for n in notes)
+
+    # website chat: never extracted, even when linked to a customer
+    await capture_app_turn(domain_id="d1", channel="web", thread_id="w1", verified_phone="", session_id="w1")
+    await capture_tool_contact(
+        bot_id="bot-1", tool="save_lead", args={"phone": "919820000000"}, session_id="w1",
+        relayed={"threadId": "w1", "channel": "web", "verifiedPhone": ""},
+    )
+    async with mk() as s:
+        assert await customer_facts.save_facts_from_message(s, "w1", "I am allergic to nuts, remember it") == []
