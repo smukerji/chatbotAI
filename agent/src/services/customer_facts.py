@@ -160,6 +160,34 @@ async def extract_profile(message: str, existing: list[str]) -> tuple[str, list[
     return parse_name(content), parse_facts(content)
 
 
+async def _save_app_lead(domain_name: str, contacts: list[Identity], name: str) -> bool:
+    """Save the lead in the Torri app, exactly as the agent's own save_lead call would, so
+    the owner sees this customer in Leads. Only for bots linked to the app; best effort."""
+    from src.connectors.registry import connector_registry
+    from src.connectors.torri_app import TorriAppClient, connector_name
+
+    try:
+        client = connector_registry.resolve(connector_name(domain_name))
+    except Exception:
+        return False
+    if not isinstance(client, TorriAppClient):
+        return False
+    args: dict[str, str] = {}
+    for c in contacts:
+        args.setdefault(c.kind, c.value)  # first email / first phone
+    if name:
+        args["name"] = name
+    if not ({"email", "phone"} & args.keys()):
+        return False
+    try:
+        await client.call_tool("save_lead", args)
+    except Exception as exc:
+        log.warning("customer_backstop_lead_failed", error=str(exc)[:200])
+        return False
+    log.info("customer_backstop_lead_saved", domain=domain_name)
+    return True
+
+
 async def _link_contact(session: AsyncSession, session_id: str, contacts: list[Identity], name: str) -> None:
     """The customer typed a phone/email but the agent didn't save them: create or find the
     customer from those details and link this conversation (unconfirmed: typed in chat)."""
@@ -169,8 +197,13 @@ async def _link_contact(session: AsyncSession, session_id: str, contacts: list[I
     chat = await session.get(ChatSession, session_id)
     if chat is None:
         return
+    domain_name = chat.domain
+    if await _save_app_lead(domain_name, contacts, name):
+        session.expire_all()
+        if await customer_for_session(session, session_id) is not None:
+            return  # the app's save_lead also linked the customer (capture_tool_contact)
     await _remember(
-        domain_name=chat.domain, identities=contacts, display_name=name,
+        domain_name=domain_name, identities=contacts, display_name=name,
         session_id=session_id, trusted=False,
     )
 

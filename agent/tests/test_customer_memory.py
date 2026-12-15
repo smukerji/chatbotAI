@@ -294,6 +294,34 @@ async def test_contact_in_message_is_saved_even_when_agent_skipped_it(mk, monkey
         assert not link.trusted
 
 
+async def test_backstop_also_saves_the_lead_in_the_torri_app(mk, monkeypatch):
+    from src.connectors.registry import connector_registry
+    from src.connectors.torri_app import TorriAppClient
+    from src.services import customer_facts
+
+    async def fake_profile(message, existing):
+        return "Ravi Shah", []
+
+    calls: list[tuple[str, dict]] = []
+    client = TorriAppClient("bot-1", base_url="http://app.test", api_key="k")
+
+    async def fake_call(name, arguments=None, **_):
+        calls.append((name, dict(arguments or {})))
+        return {"content": [{"type": "text", "text": "saved"}]}
+
+    monkeypatch.setattr(client, "call_tool", fake_call)
+    monkeypatch.setattr(connector_registry, "resolve", lambda name: client)
+    monkeypatch.setattr(customer_facts, "extract_profile", fake_profile)
+    msg = "Ravi Shah here, ravi.shah@example.com, 98200 77777"
+    await _say(mk, "w7", ("user", msg))
+    async with mk() as s:
+        await customer_facts.save_facts_from_message(s, "w7", msg)
+        assert (await s.execute(select(Customer))).scalar_one().display_name == "Ravi Shah"
+    assert calls == [
+        ("save_lead", {"email": "ravi.shah@example.com", "phone": "98200 77777", "name": "Ravi Shah"})
+    ]
+
+
 async def test_no_contact_and_no_customer_saves_nothing(mk, monkeypatch):
     from src.services import customer_facts
 
