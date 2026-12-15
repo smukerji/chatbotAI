@@ -4,6 +4,7 @@ import React from "react";
 import { HELPER_LABEL, TOOL_LABEL } from "./AgentTrace";
 import "./agentic.css";
 import "./activity-v3.scss";
+import { describeAction } from "@/app/_helpers/client/approvalText";
 
 type Turn = {
   id: string;
@@ -489,7 +490,14 @@ export default function AgenticActivityPanel({ chatbotId }: { chatbotId: string 
                           {e.by ? <span>by {e.by}</span> : null}
                         </div>
                         {e.quote ? <div className="al-quote">{e.quote}</div> : null}
-                        {action?.description ? <div className="al-quote">{action.description}</div> : null}
+                        {action ? (
+                          <div className="al-quote">
+                            {(() => {
+                              const { title, details } = describeAction(action.name, action.args);
+                              return details.length ? `${title} (${details.join(" · ")})` : title;
+                            })()}
+                          </div>
+                        ) : null}
                         {e.result ? (
                           <div className={`al-res${e.ok ? " is-ok" : " is-bad"}`}>
                             <b>Result:</b> {e.result}

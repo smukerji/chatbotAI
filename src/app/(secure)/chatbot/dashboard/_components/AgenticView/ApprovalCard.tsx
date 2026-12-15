@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { CalendarClock } from "lucide-react";
 import "./agentic.css";
+import { describeAction } from "@/app/_helpers/client/approvalText";
 
 export type PendingApproval = {
   _id: string;
@@ -52,17 +53,13 @@ export default function ApprovalCard({
   // The real interrupt payload holds one or more requested actions under
   // actionRequests — fall back to a flat shape only for safety.
   const actionRequest = approval.request?.actionRequests?.[0] ?? approval.request;
-  const toolName = actionRequest?.name ?? "booking-agent";
-  const args = actionRequest?.args ?? {};
-  const description =
-    actionRequest?.description ||
-    `${toolName}(${Object.entries(args).map(([k, v]) => `${k}: ${v}`).join(", ")})`;
+  const { title, details } = describeAction(actionRequest?.name, actionRequest?.args);
 
   if (resolved) {
     return (
       <div className="a-approval-card">
         <div className="a-approval-resolved">
-          {resolved === "approved" ? <b>Approved</b> : <b>Rejected</b>} &mdash; {description}
+          {resolved === "approved" ? <b>Approved</b> : <b>Rejected</b>} &mdash; {title}
         </div>
       </div>
     );
@@ -71,10 +68,11 @@ export default function ApprovalCard({
   return (
     <div className="a-approval-card">
       <div className="a-head">
-        <CalendarClock />
-        {toolName} wants to:{" "}
-        <b style={{ color: "var(--a-ink)", fontWeight: 600 }}>{description}</b>
+        <CalendarClock aria-hidden="true" />
+        Needs your approval
       </div>
+      <div className="a-approval-title">{title}</div>
+      {details.length ? <div className="a-approval-details">{details.join(" · ")}</div> : null}
       <div className="a-row">
         <button className="a-approve" disabled={loading !== null} onClick={() => decide("approve")}>
           {loading === "approve" ? "Doing it…" : "Do it"}

@@ -139,6 +139,8 @@ button.a-trace:focus-visible { outline: 2px solid var(--a-accent); outline-offse
 .a-approval-card .a-head svg { width: 14px; height: 14px; flex: 0 0 auto; }
 .a-approval-card .a-ask { font-size: var(--tr-text-sm); line-height: 1.5; color: var(--a-ink); }
 .a-approval-card .a-ask b { font-weight: var(--tr-font-semibold); }
+.a-approval-card .a-approval-title { margin-top: 6px; font-size: var(--tr-text-sm); font-weight: var(--tr-font-semibold); line-height: 1.45; color: var(--a-ink); overflow-wrap: anywhere; }
+.a-approval-card .a-approval-details { margin-top: 2px; font-size: var(--tr-text-sm); line-height: 1.5; color: var(--a-ink-soft); overflow-wrap: anywhere; }
 .a-approval-card .a-row { display: flex; gap: var(--tr-space-2); }
 .a-approval-card button {
   flex: 1;
