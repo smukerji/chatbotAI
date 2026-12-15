@@ -295,6 +295,7 @@ export interface EngineBotProfile {
   instructions: string;
   bookingApproval: boolean;
   commerce: boolean;
+  timezone?: string;
 }
 
 /**
@@ -316,6 +317,7 @@ export async function engineRegisterBot(chatbotId: string, profile: EngineBotPro
         instructions: profile.instructions.slice(0, 8000),
         booking_approval: profile.bookingApproval,
         commerce: profile.commerce,
+        timezone: profile.timezone || "",
       }),
     });
   } catch {

@@ -6,6 +6,7 @@ import { getDate } from "../../../../../_helpers/client/getTime";
 import joi from "joi";
 import { authOptions } from "../../../../../api/auth/[...nextauth]/route";
 import { getServerSession } from "next-auth";
+import { syncBotOnEngine } from "@/agents/engine-link";
 
 module.exports = apiHandler({
   POST: retriveChatbotSettings,
@@ -199,6 +200,12 @@ async function updateChatbotSettings(request: NextRequest) {
       },
       { $set: updateFields }
     );
+  }
+
+  // Keep the agent engine's copy of this bot in step with what the owner saved.
+  const engineFields = ["instruction", "chatbotDisplayName", "bookingApprovalRequired", "bookingTimezone"];
+  if ((chatbotRename !== "" && chatbotRename !== undefined) || engineFields.some((f) => body?.[f] !== undefined)) {
+    await syncBotOnEngine(chatbotId);
   }
 
   return { message: "Chatbot Updated successfully..." };

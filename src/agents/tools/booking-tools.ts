@@ -57,6 +57,21 @@ async function withVerification(
   }
 }
 
+/**
+ * A booking date in the past is almost always the model guessing the year. Checked
+ * loosely (36 h of slack) because dateTime is a local time without a timezone.
+ */
+export function pastDateError(dateTime: string | undefined): string | null {
+  if (!dateTime) return null;
+  const at = Date.parse(dateTime.length <= 19 ? `${dateTime}Z` : dateTime);
+  if (Number.isNaN(at) || at >= Date.now() - 36 * 3600_000) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  return JSON.stringify({
+    success: false,
+    error: `${dateTime.slice(0, 10)} is in the past (today is ${today}). Ask the customer for a future date; do not guess the year.`,
+  });
+}
+
 export function buildBookingTools(ctx: SharedContext) {
   const createBooking = tool(
     async (args: {
@@ -68,6 +83,8 @@ export function buildBookingTools(ctx: SharedContext) {
       timezone?: string;
       notes?: string;
     }) => {
+      const past = pastDateError(args.dateTime);
+      if (past) return past;
       const r = await fetch(`${BASE}api/integrations/google-calendar/bookings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -105,6 +122,8 @@ export function buildBookingTools(ctx: SharedContext) {
       newServiceType?: string;
       notes?: string;
     }) => {
+      const past = pastDateError(args.newDateTime);
+      if (past) return past;
       const r = await fetch(`${BASE}api/integrations/google-calendar/bookings`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

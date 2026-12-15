@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "@/db";
 import { ownerOf } from "@/app/api/agents/_lib/owner";
 import { normalizeShopDomain, verifyShopify } from "@/app/_helpers/server/shopify";
+import { syncBotOnEngine } from "@/agents/engine-link";
 
 export const runtime = "nodejs";
 
@@ -48,5 +49,6 @@ export async function POST(request: NextRequest) {
       },
     }
   );
+  await syncBotOnEngine(chatbotId);
   return NextResponse.json({ connected: true, store, shopName });
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "@/db";
 import { cleanProfile, profileInstruction } from "@/agents/voice-onboarding";
 import { ownerOf } from "@/app/api/agents/_lib/owner";
+import { syncBotOnEngine } from "@/agents/engine-link";
 
 export const runtime = "nodejs";
 
@@ -33,5 +34,6 @@ export async function POST(req: NextRequest) {
       },
     }
   );
+  await syncBotOnEngine(chatbotId);
   return NextResponse.json({ ok: true });
 }
