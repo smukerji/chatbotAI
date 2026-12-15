@@ -36,7 +36,7 @@
       }
 
       span {
-        color: #777e90;
+        color: #7a7168;
         text-align: center;
         font-size: 16px;
         font-style: normal;
@@ -72,8 +72,8 @@
       width: 40px;
       height: 40px;
       flex-shrink: 0;
-      background: #fe632f;
-      color: #fcfcfd;
+      background: #f26b38;
+      color: #fffdf9;
       font-size: 20px;
       font-style: normal;
       font-weight: 500;
@@ -89,8 +89,8 @@
         width: 40px;
         height: 40px;
         flex-shrink: 0;
-        background: #fe632f;
-        color: #fcfcfd;
+        background: #f26b38;
+        color: #fffdf9;
         font-size: 20px;
         font-style: normal;
         font-weight: 500;
@@ -109,7 +109,7 @@
       align-items: flex-start;
       gap: 20px;
       border-radius: 16px;
-      background: #fcfcfd;
+      background: #fffdf9;
       box-shadow: 0px 4px 26px 0px rgba(0, 0, 0, 0.16);
 
       position: absolute;
@@ -167,8 +167,8 @@
         gap: 8px;
         align-self: stretch;
         border-radius: 8px;
-        border: 1px solid #2e58ea;
-        background: #fcfcfd;
+        border: 1px solid #1f3fae;
+        background: #fffdf9;
         cursor: auto;
         .plan {
           span {
@@ -200,7 +200,7 @@
 
       hr {
         width: 100%;
-        background: #e6e8ec;
+        background: #ece5da;
         border-color: transparent;
       }
 
@@ -219,6 +219,185 @@
         line-height: 24px; /* 150% */
         cursor: pointer;
       }
+    }
+  }
+}
+
+/*------------------------------------------V2 side menu (desktop)----------------------------------------------*/
+.side-nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 99;
+  width: 232px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 26px 16px 20px;
+  background: #ffffff;
+  border-right: 1px solid #efe9e0;
+  overflow-y: auto;
+
+  a {
+    text-decoration: none;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px 22px;
+    font-family: Quicksand, "Nunito Sans", sans-serif;
+    font-weight: 700;
+    font-size: 19px;
+    color: #141416;
+  }
+
+  &__mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    background: #1f3fae;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &__links {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    color: #4a4540;
+    font-family: Quicksand, "Nunito Sans", sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    transition: background 0.15s ease, color 0.15s ease;
+
+    .anticon {
+      font-size: 18px;
+    }
+
+    &:hover {
+      background: #f6f1ea;
+      color: #1f3fae;
+    }
+
+    &.is-active {
+      background: #e8edfb;
+      color: #1f3fae;
+      font-weight: 700;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #1f3fae;
+      outline-offset: 2px;
+    }
+  }
+
+  &__plan {
+    margin-top: auto;
+    padding: 16px;
+    border-radius: 20px;
+    background: #ffeadd;
+  }
+
+  &__plan-name {
+    font-family: Quicksand, "Nunito Sans", sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: #141416;
+  }
+
+  &__plan-meta {
+    font-size: 12px;
+    color: #6b6259;
+    margin-top: 4px;
+
+    &.is-warn {
+      color: #b4471a;
+      font-weight: 600;
+    }
+  }
+
+  &__plan-bar {
+    height: 6px;
+    border-radius: 6px;
+    background: #ffffff;
+    margin-top: 10px;
+    overflow: hidden;
+
+    span {
+      display: block;
+      height: 6px;
+      border-radius: 6px;
+      background: #f26b38;
+    }
+  }
+
+  &__upgrade {
+    display: inline-flex;
+    margin-top: 12px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: #f26b38;
+    color: #ffffff;
+    font-family: Quicksand, "Nunito Sans", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  &__user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 4px 0;
+  }
+
+  &__avatar {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #f26b38;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Quicksand, "Nunito Sans", sans-serif;
+    font-weight: 700;
+  }
+
+  &__user-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    color: #141416;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__logout {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: #7a7168;
+    cursor: pointer;
+
+    &:hover {
+      background: #f6f1ea;
+      color: #b4471a;
     }
   }
 }

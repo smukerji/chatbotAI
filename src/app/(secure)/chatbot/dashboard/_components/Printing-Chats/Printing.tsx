@@ -35,8 +35,8 @@ const PrintingChats = React.forwardRef(
                       display: "flex",
                       flexDirection: "column",
                       backgroundColor:
-                        botSettings?.theme === "dark" ? "#353945" : "",
-                      color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                        botSettings?.theme === "dark" ? "#3d3833" : "",
+                      color: botSettings?.theme === "dark" ? "#fffdf9" : "",
                     }}
                     content={message.content}
                   />

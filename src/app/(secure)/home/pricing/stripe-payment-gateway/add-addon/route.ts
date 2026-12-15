@@ -1,4 +1,5 @@
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
+import { requireUserId } from "@/app/_helpers/server/currentUser";
 import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { NextApiRequest, NextApiResponse } from "next";
@@ -37,7 +38,9 @@ const attachPaymentMethodToCustomer = async (
 
 const addAddon = async (req: any, res: NextApiResponse) => {
   try {
-    const { customerId, priceId, u_id, paymentMethodId } = req.json();
+    const { priceId, paymentMethodId } = req.json();
+    // who is asking comes from the login, never from the request body
+    const u_id = await requireUserId();
 
     const db = (await clientPromise!).db();
     const collection = db.collection("users");
@@ -45,6 +48,12 @@ const addAddon = async (req: any, res: NextApiResponse) => {
     const collectionPlan = db.collection("plans");
 
     const userData = await collection.findOne({ _id: new ObjectId(u_id) });
+
+    // bill only this user's own Stripe customer, never one named in the request
+    const customerId = userData?.customerId;
+    if (!customerId) {
+      return { msg: "No billing account found. Please add a payment method first." };
+    }
 
     const subscriptionId = userData?.subId;
 

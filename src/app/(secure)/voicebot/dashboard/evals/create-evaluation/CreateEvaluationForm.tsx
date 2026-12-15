@@ -1618,7 +1618,7 @@ export default function CreateEvaluationForm({
                                                       maxHeight: "400px",
                                                       overflowY: "auto",
                                                       border:
-                                                        "1px solid #e6e8ec",
+                                                        "1px solid #ece5da",
                                                     }}
                                                   >
                                                     {preview}

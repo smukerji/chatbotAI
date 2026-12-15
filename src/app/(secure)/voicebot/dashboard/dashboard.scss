@@ -63,7 +63,7 @@
             position: absolute;
             z-index: 2;
             border-radius: 16px;
-            background: #FCFCFD;
+            background: #fffdf9;
             box-shadow: 0px 4px 26px 0px rgba(0, 0, 0, 0.16);
             top: 54px;
             left: 6px;
@@ -71,7 +71,7 @@
             .duplicate-assistant-button {
               border: none;
               padding: 0;
-              background: #FCFCFD;
+              background: #fffdf9;
               box-shadow: none;
 
               .duplicate-assistant-button-content {
@@ -96,7 +96,7 @@
             .delete-assistant-button {
               border: none;
               padding: 0;
-              background: #FCFCFD;
+              background: #fffdf9;
               box-shadow: none;
 
               .delete-assistant-button-content {
@@ -132,9 +132,9 @@
               gap: 10px;
 
               .button-text {
-                color: #FCFCFD;
+                color: #fffdf9;
                 text-align: center;
-                font-family: "General Sans";
+                font-family: "Nunito Sans";
                 font-size: 16px;
                 font-style: normal;
                 font-weight: 600;
@@ -168,10 +168,10 @@
           height: auto;
           width: 108px;
           border-radius: 12px;
-          background: var(--Primary-7, #2E58EA);
-          color: var(--Neutral-1, #FCFCFD);
+          background: var(--Primary-7, #1f3fae);
+          color: var(--Neutral-1, #fffdf9);
           text-align: center;
-          font-family: "General Sans";
+          font-family: "Nunito Sans";
           font-size: 16px;
           font-style: normal;
           font-weight: 600;
@@ -189,7 +189,7 @@
           font-style: normal;
           font-weight: 500;
           line-height: 24px;
-          color: #777E90;
+          color: #7a7168;
         }
       }
     }
@@ -214,7 +214,7 @@
           }
 
           .active {
-            color: #2e58ea;
+            color: #1f3fae;
             position: relative;
 
             &::before {
@@ -224,7 +224,7 @@
               top: 43.6px;
               // bottom: -9px;
               left: 0;
-              border: 1px solid #2e58ea;
+              border: 1px solid #1f3fae;
 
               // @media only screen and (max-width: 767px) {
               //   bottom: -3px;
@@ -236,7 +236,7 @@
 
         hr {
           border-color: transparent;
-          background: #e6e8ec;
+          background: #ece5da;
         }
       }
 
@@ -257,7 +257,6 @@
     top: 70px;
     left: 0;
     background: rgb(169 163 163 / 0%);
-    backdrop-filter: blur(1px);
   }
 
   .additional-circle-items-behinds-hide {
@@ -273,7 +272,7 @@
     .ant-spin {
       .ant-spin-dot {
         i {
-          background: #2E58EA;
+          background: #1f3fae;
         }
       }
     }
@@ -284,4 +283,42 @@
 .bottom {
   margin-top: 30px;
   padding-bottom: 2rem;
+}
+/* Same assistant header as chatbots: slim flat royal-blue band, no decoration. */
+.voice-bot-container > .top > .headers {
+  background: #1f3fae;
+  border-radius: 24px;
+  padding: 16px 24px;
+  margin-top: 16px;
+  gap: 14px;
+  flex-wrap: wrap;
+
+  .header-title {
+    gap: 14px;
+    .image {
+      position: static;
+      width: 24px;
+      height: 24px;
+      filter: brightness(0) invert(1);
+    }
+    .title {
+      color: #ffffff;
+      font-size: 22px;
+      line-height: 28px;
+      font-weight: 700;
+    }
+  }
+  .header-description .description {
+    color: #d6deff;
+    font-size: 13px;
+    line-height: 18px;
+    margin: 2px 0 0 38px;
+  }
+  .circle-button {
+    background: transparent;
+    box-shadow: none;
+    .cirle-button-inner-wrapper img {
+      filter: brightness(0) invert(1);
+    }
+  }
 }

@@ -1,4 +1,5 @@
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
+import { requireUserId } from "@/app/_helpers/server/currentUser";
 import clientPromise from "@/db";
 import { duration } from "moment";
 import { ObjectId } from "mongodb";
@@ -12,7 +13,8 @@ module.exports = apiHandler({
 });
 
 async function checkCurrentPlan(req: any, res: NextResponse) {
-  let { u_id } = await req.json();
+  // who is asking comes from the login, never from the request body
+      const u_id = await requireUserId();
   const db = (await clientPromise!).db();
   const collection = db.collection("users");
   const collectionUserDetails = db.collection("user-details");

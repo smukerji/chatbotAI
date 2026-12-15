@@ -22,7 +22,7 @@
       p {
         margin-top: 11px;
         padding-left: 45px;
-        color: #777e90;
+        color: #7a7168;
         text-align: left;
         font-size: 20px;
         font-style: normal;
@@ -44,7 +44,7 @@
           h3 {
             font-size: 16px;
             font-style: normal;
-            color: #777e90;
+            color: #7a7168;
             font-weight: 500;
             line-height: 24px; /* 150% */
           }
@@ -56,19 +56,19 @@
             svg {
               stroke-width: 0.1;
               path {
-                fill: #777e90;
+                fill: #7a7168;
               }
             }
           }
 
           &.active {
             h3 {
-              color: #2e58ea;
+              color: #1f3fae;
             }
             .icon {
               svg {
                 path {
-                  fill: #2e58ea;
+                  fill: #1f3fae;
                 }
               }
             }
@@ -80,7 +80,7 @@
 
   hr {
     border-color: transparent;
-    background: #e6e8ec;
+    background: #ece5da;
   }
   /*------------------------------------------bottom-section----------------------------------------------*/
   .bottom {
@@ -99,13 +99,13 @@
         align-items: flex-start;
         gap: 19px;
         border-radius: 16px;
-        background: #f4f5f6;
+        background: #f6f1ea;
 
         /*-----------------------------------------items-character-count----------------------------------------------*/
         .items-character-count-container {
           p {
             text-align: left;
-            color: #777e90;
+            color: #7a7168;
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -138,7 +138,7 @@
             display: flex;
             flex-direction: column;
             &:first-child {
-              color: #777e90;
+              color: #7a7168;
               font-size: 16px;
               font-weight: 500;
               line-height: 24px; /* 150% */
@@ -156,7 +156,7 @@
       //     align-items: flex-start;
       //     gap: 16px;
       //     border-radius: 16px;
-      //     background: #f4f5f6;
+      //     background: #f6f1ea;
 
       //     h2 {
       //         color: #141416;
@@ -175,7 +175,7 @@
       //         gap: 10px;
       //         align-self: stretch;
       //         border-radius: 12px;
-      //         border: 1px solid #e6e8ec;
+      //         border: 1px solid #ece5da;
       //         background: #fff;
 
       //         font-size: 16px;
@@ -198,9 +198,9 @@
         align-items: center;
         gap: 10px;
         border-radius: 12px;
-        background: #2e58ea;
+        background: #1f3fae;
 
-        color: #fcfcfd;
+        color: #fffdf9;
         text-align: center;
         font-size: 16px;
         font-style: normal;

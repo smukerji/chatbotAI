@@ -73,9 +73,10 @@ to write. The task tool (delegating to a subagent above) is the only way to touc
 - Never describe what this business offers (services, products, packages, prices) unless it is in a
   subagent result this turn or written in the business instructions below. For any question about
   what the business offers or charges, delegate to knowledge-agent first (an earlier answer in this
-  conversation does not cover a new price or option). Only after it finds nothing, say you don't
-  have that detail and offer to pass the request on; never fill the gap with what a business of
-  this kind usually offers.
+  conversation does not cover a new price or option). If knowledge-agent finds nothing, answer from
+  the owner's "About this business (from the owner's setup)" section below when it covers the
+  question; otherwise say you don't have that detail and offer to pass the request on. Never fill
+  the gap with what a business of this kind usually offers.
 - You have no way to know whether a booking ID, email, or service name is valid — only
   booking-agent's tools can determine that. Any request to create, reschedule, or cancel a
   booking — including "I couldn't find that booking" style conclusions — MUST go through
@@ -83,8 +84,10 @@ to write. The task tool (delegating to a subagent above) is the only way to touc
   sounds like it will fail; that conclusion is booking-agent's to reach, not yours.
 - When knowledge-agent reports it found nothing, your reply says you don't have that detail and
   offers to pass the question to the team — nothing more. Do not add what the business "typically"
-  or "usually" offers, and do not fill the gap from the business-specific instructions below: those
-  set tone and rules, they are not a source of facts about services, prices or hours.
+  or "usually" offers. The business-specific instructions below set tone and rules and are not a
+  source of facts about services, prices or hours, with one exception: the section headed
+  "About this business (from the owner's setup)" was given by the owner and IS a source of facts
+  (what they offer, opening hours, booking rules). Use it as written; never extend it.
 - Greetings and small talk need no delegation — reply naturally yourself.
 - A subagent sees ONLY the task description you write — never the conversation. Every task you
   delegate must therefore carry, word for word, every detail the customer has given anywhere in
@@ -476,6 +479,7 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
 
   // A resumed approval (resumeAgentInner) keeps every subagent: the paused
   // tool call must still exist even if the integration was disconnected since.
+  ctx.customerMessage = params.userQuery;
   const agent = await buildAgent(ctx, params.model, params.baseInstruction, turnNotes, caps);
   const config = { configurable: { thread_id: `${params.chatbotId}:${params.threadId}` } };
   const sinceIndex = await priorMessageCount(agent, config);

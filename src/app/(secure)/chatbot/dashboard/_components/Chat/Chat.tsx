@@ -1,4 +1,5 @@
 import MessageContent from "@/app/_components/MessageContent/MessageContent";
+import { SyncOutlined, CodeOutlined, EditOutlined, BgColorsOutlined } from "@ant-design/icons";
 import React, {
   Suspense,
   useContext,
@@ -862,7 +863,7 @@ function Chat({
   };
 
   return (
-    <div className={`chat-container ${innerWidth && "embed-chat-container"}`}>
+    <div className={`chat-container ${innerWidth && "embed-chat-container"} ${!isPopUp ? "tc-v2" : ""}`}>
       {!isPopUp && (
         <CustomModal
           open={isPlanNotification}
@@ -900,80 +901,91 @@ function Chat({
 
       {/*------------------------------------------left-section----------------------------------------------*/}
       {!isPopUp && (
-        <div className="chatbot-details">
-          <div className="detail">
-            <span>ID</span>
-            <div className="chatbot-id">
-              <span>{chatbot?.id}</span>{" "}
-              <Image
-                src={copyIcon}
-                alt="copy-icon"
-                style={{ cursor: "pointer" }}
-                onClick={handleCopy}
-              />
+        <aside className="chatbot-details tc-aside">
+          <section className="tc-card">
+            <h2 className="tc-h">Assistant details</h2>
+            <div className="tc-row">
+              <span>Status</span>
+              <span className="tc-ok">
+                <i aria-hidden="true" /> Trained
+              </span>
             </div>
-          </div>
-
-          <div className="detail">
-            <span>Status</span>
-            <div className="status">
-              <div className="dot"></div> <span>Trained</span>
+            <div className="tc-row">
+              <span>Assistant ID</span>
+              <button className="tc-id" onClick={handleCopy} title="Copy assistant ID">
+                {String(chatbot?.id ?? "").slice(0, 8)}…
+                <Image src={copyIcon} alt="" width={14} height={14} />
+              </button>
             </div>
-          </div>
-
-          <div className="detail">
-            <span>Model</span>
-            <div className="model">
-              <span>{botSettings?.model}</span>
+            <div className="tc-row">
+              <span>Model</span>
+              <span>{botSettings?.model || "—"}</span>
             </div>
-          </div>
-
-          <div className="detail">
-            <span>Number of characters</span>
-            <div className="characters">
-              <span>{botSettings?.numberOfCharacterTrained}</span>
+            <div className="tc-row">
+              <span>Knowledge</span>
+              <span>
+                {Number(botSettings?.numberOfCharacterTrained ?? 0).toLocaleString()} characters
+              </span>
             </div>
-          </div>
-
-          <div className="detail">
-            <span>Visibility</span>
-            <div className="visibility">
-              <span>{botSettings?.visibility}</span>
+            <div className="tc-row">
+              <span>Visibility</span>
+              <span>{botSettings?.botVisibility || botSettings?.visibility || "Public"}</span>
             </div>
-          </div>
-
-          <div className="detail">
-            <div className="temperature">
-              <span>Temperature</span>
-              <span>{botSettings?.temperature}</span>
+            <div className="tc-row">
+              <span>Last trained</span>
+              <span>{botSettings?.lastTrained ? formatTimestamp(botSettings?.lastTrained) : "—"}</span>
             </div>
-
-            <Slider
-              style={{ zIndex: isPlanNotification ? -1 : 0 }}
-              min={0}
-              max={1}
-              onChange={onChange}
-              value={
-                typeof botSettings?.temperature === "number"
-                  ? botSettings?.temperature
-                  : 0
-              }
-              disabled={true}
-              step={0.1}
-            />
-            <div className="slider-bottom">
-              <div>Reserved</div>
-              <div>Creative</div>
+            <div className="tc-creativity">
+              <div className="tc-creativity__top">
+                <span>Creativity</span>
+                <b>{typeof botSettings?.temperature === "number" ? botSettings.temperature.toFixed(1) : "0.0"}</b>
+              </div>
+              <div className="tc-bar" aria-hidden="true">
+                <span
+                  style={{
+                    width: `${Math.round((typeof botSettings?.temperature === "number" ? botSettings.temperature : 0) * 100)}%`,
+                  }}
+                />
+              </div>
+              <div className="tc-creativity__scale">
+                <span>Exact</span>
+                <span>Creative</span>
+              </div>
             </div>
-          </div>
-
-          <div className="detail">
-            <span>Last trained at</span>
-            <div className="trained">
-              <span>{formatTimestamp(botSettings?.lastTrained)}</span>
+          </section>
+          <section className="tc-card">
+            <h2 className="tc-h">Quick actions</h2>
+            <div className="tc-actions">
+              {[
+                { label: "Retrain", tone: "blue", glyph: <SyncOutlined />, go: () => botContext?.handleChange("editChatbot")("sources") },
+                { label: "Embed code", tone: "mint", glyph: <CodeOutlined />, go: () => botContext?.handleChange("editChatbot")("embedSite") },
+                {
+                  label: "Instructions",
+                  tone: "lav",
+                  glyph: <EditOutlined />,
+                  go: () => {
+                    botContext?.handleChange("chabotSettings")("model");
+                    botContext?.handleChange("editChatbot")("settings");
+                  },
+                },
+                {
+                  label: "Widget look",
+                  tone: "peach",
+                  glyph: <BgColorsOutlined />,
+                  go: () => {
+                    botContext?.handleChange("chabotSettings")("chatInterface");
+                    botContext?.handleChange("editChatbot")("settings");
+                  },
+                },
+              ].map((a) => (
+                <button key={a.label} className={`tc-action tc-action--${a.tone}`} onClick={a.go}>
+                  <span aria-hidden="true">{a.glyph}</span>
+                  {a.label}
+                </button>
+              ))}
             </div>
-          </div>
-        </div>
+          </section>
+        </aside>
       )}
       {/*------------------------------------------right-section----------------------------------------------*/}
       <div
@@ -1089,8 +1101,8 @@ function Chat({
                         display: "flex",
                         flexDirection: "column",
                         backgroundColor:
-                          botSettings?.theme === "dark" ? "#353945" : "",
-                        color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                          botSettings?.theme === "dark" ? "#3d3833" : "",
+                        color: botSettings?.theme === "dark" ? "#fffdf9" : "",
                       }}
                       content={message.content}
                     />
@@ -1347,8 +1359,8 @@ function Chat({
                 className="assistant-message"
                 style={{
                   backgroundColor:
-                    botSettings?.theme === "dark" ? "#353945" : "",
-                  color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                    botSettings?.theme === "dark" ? "#3d3833" : "",
+                  color: botSettings?.theme === "dark" ? "#fffdf9" : "",
                 }}
               >
                 <div className="typing-indicator">
@@ -1367,8 +1379,8 @@ function Chat({
                   display: "flex",
                   flexDirection: "column",
                   backgroundColor:
-                    botSettings?.theme === "dark" ? "#353945" : "",
-                  color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                    botSettings?.theme === "dark" ? "#3d3833" : "",
+                  color: botSettings?.theme === "dark" ? "#fffdf9" : "",
                 }}
                 content={response}
                 isStreaming
@@ -1417,13 +1429,13 @@ function Chat({
         <div
           className="chat-question"
           style={{
-            backgroundColor: botSettings?.theme === "dark" ? "#353945" : "",
+            backgroundColor: botSettings?.theme === "dark" ? "#3d3833" : "",
           }}
         >
           <input
             style={{
-              backgroundColor: botSettings?.theme === "dark" ? "#353945" : "",
-              color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+              backgroundColor: botSettings?.theme === "dark" ? "#3d3833" : "",
+              color: botSettings?.theme === "dark" ? "#fffdf9" : "",
             }}
             type="text"
             onKeyDown={getReply}
@@ -1469,7 +1481,7 @@ function Chat({
                 />
                 <span
                   style={{
-                    color: botSettings?.theme === "dark" ? "#FCFCFD" : "#fff",
+                    color: botSettings?.theme === "dark" ? "#fffdf9" : "#fff",
                   }}
                 >
                   {recordingDuration}

@@ -123,6 +123,9 @@ function History({ chatbotId }: any) {
 
   /// chathistory classifier
   const [chatHistoryClassifier, setChatHistoryClassifier] = useState("normal");
+  /// V2: search box over the conversation list + meta of the open chat
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [currentMeta, setCurrentMeta] = useState<{ when: string; count: number } | null>(null);
 
   /// whatsapp history states
   const [whatsappSearchQuery, setWhatsappSearchQuery] = useState("");
@@ -188,7 +191,7 @@ function History({ chatbotId }: any) {
 
   const relevanceLevels = React.useMemo(
     () => [
-      { label: "All", color: "#F4F5F6" },
+      { label: "All", color: "#f6f1ea" },
       { label: "Most relevant", color: "#E0EDFF" },
       { label: "Relevant", color: "#D3F8DE" },
       { label: "Good", color: "#FFF3B2" },
@@ -1130,7 +1133,7 @@ function History({ chatbotId }: any) {
     message.info(body?.message);
   };
   return (
-    <div className="history-chat-container">
+    <div className="history-chat-container hv2">
       <div className="action-container">
         <div className="date-picker-container">
           {/* custom date buttons */}
@@ -1141,11 +1144,11 @@ function History({ chatbotId }: any) {
                   chatHistoryClassifier === "normal" && "active"
                 }`}
                 onClick={() => {
-                  setChatHistoryClassifier("normal");
+                  setChatHistoryClassifier("normal"); setCurrentMeta(null);
                   // setCurrentChatHistory([])
                 }}
               >
-                Normal
+                Website chats
               </button>
 
               <button
@@ -1154,9 +1157,10 @@ function History({ chatbotId }: any) {
                 }`}
                 onClick={() => {
                   setChatHistoryClassifier("whatsapp");
+                  setCurrentChatHistory([]); setCurrentMeta(null);
                 }}
               >
-                Whatsapp
+                WhatsApp
               </button>
 
               <button
@@ -1165,9 +1169,10 @@ function History({ chatbotId }: any) {
                 }`}
                 onClick={() => {
                   setChatHistoryClassifier("whatsapp-qr");
+                  setCurrentChatHistory([]); setCurrentMeta(null);
                 }}
               >
-                Whatsapp QR
+                WhatsApp QR
               </button>
             </div>
 
@@ -1184,7 +1189,7 @@ function History({ chatbotId }: any) {
                     setLeadsFilter("today");
                     setOpenDatePicker(false);
                     setDisplayDate(null);
-                    setCurrentChatHistory([]);
+                    setCurrentChatHistory([]); setCurrentMeta(null);
                   }}
                 >
                   Today
@@ -1210,7 +1215,7 @@ function History({ chatbotId }: any) {
                     setLeadsFilter("last-7-day");
                     setOpenDatePicker(false);
                     setDisplayDate(null);
-                    setCurrentChatHistory([]);
+                    setCurrentChatHistory([]); setCurrentMeta(null);
                   }}
                 >
                   Last 7 Days
@@ -1241,7 +1246,7 @@ function History({ chatbotId }: any) {
                     setLeadsFilter("last-month");
                     setOpenDatePicker(false);
                     setDisplayDate(null);
-                    setCurrentChatHistory([]);
+                    setCurrentChatHistory([]); setCurrentMeta(null);
                   }}
                 >
                   Last Month
@@ -1250,8 +1255,8 @@ function History({ chatbotId }: any) {
                   theme={{
                     components: {
                       DatePicker: {
-                        cellActiveWithRangeBg: "#ECF0FE",
-                        cellHoverBg: "#ECF0FE",
+                        cellActiveWithRangeBg: "#e8edfb",
+                        cellHoverBg: "#e8edfb",
                         colorPrimary: "#4D72F5",
                       },
                     },
@@ -1313,7 +1318,7 @@ function History({ chatbotId }: any) {
                                 return;
                               }
 
-                              setCurrentChatHistory([]);
+                              setCurrentChatHistory([]); setCurrentMeta(null);
                               setCurrentPage(1);
                               fetchHistoryCount(
                                 true,
@@ -1376,10 +1381,36 @@ function History({ chatbotId }: any) {
                   </>
                 )}
 
+                {botDetails?.referedFrom != "leads" && (
+                  <label className="hv2-search">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7a7168" strokeWidth="2" aria-hidden="true">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
+                    <input
+                      placeholder="Search conversations"
+                      aria-label="Search conversations"
+                      value={historyQuery}
+                      onChange={(e) => {
+                        setHistoryQuery(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                    />
+                  </label>
+                )}
                 {chatHistoryList?.length > 0 && (
                   <>
                     {chatHistoryList
-                      // ?.reverse()
+                      ?.filter((data: any) => {
+                        const q = historyQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        const who = String(data[1]?.email || "anonymous").toLowerCase();
+                        const text = (data[1]?.messages || [])
+                          .map((m: any) => (typeof m?.content === "string" ? m.content : ""))
+                          .join(" ")
+                          .toLowerCase();
+                        return who.includes(q) || text.includes(q);
+                      })
                       ?.slice((currentPage - 1) * 25, currentPage * 25)
                       ?.map((data: any, index: any) => {
                         return (
@@ -1389,24 +1420,16 @@ function History({ chatbotId }: any) {
                                 ? "active"
                                 : ""
                             }`}
-                            style={{
-                              display:
-                                botDetails?.referedFrom == "leads"
-                                  ? "flex"
-                                  : "",
-                              justifyContent:
-                                botDetails?.referedFrom == "leads"
-                                  ? "space-between"
-                                  : "",
-                              flexDirection:
-                                botDetails?.referedFrom == "leads"
-                                  ? "row-reverse"
-                                  : "column",
-                            }}
+                            role="button"
+                            tabIndex={0}
                             key={index}
                             onClick={() => {
                               setIsChatClicked(true);
                               setCurrentChatHistory(data[1]?.messages);
+                              setCurrentMeta({
+                                when: data[1]?.sessionEndDate || data[1]?.sessionStartDate || "",
+                                count: (data[1]?.messages || []).filter((m: any) => m?.messageType !== "initial").length,
+                              });
                               setDisplayEmail(data[1]?.email);
                               setActiveCurrentChatHistory("today" + index);
                               setSelectedSources([]);
@@ -1414,71 +1437,28 @@ function History({ chatbotId }: any) {
                               setSourcesModal(false);
                             }}
                           >
-                            <div
-                              className="time"
-                              style={{
-                                padding: 0,
-                                fontSize: "14px",
-                                display: "flex",
-                                flexDirection: "row",
-                                justifyContent: "space-between",
-                              }}
-                            >
-                              <div
-                                style={{
-                                  display:
-                                    botDetails?.referedFrom == "leads"
-                                      ? "none"
-                                      : "block",
-                                }}
-                              >
-                                {data[1]?.email ? (
-                                  <span
-                                    style={{
-                                      textTransform:
-                                        data[1].email == "Anonymous"
-                                          ? "capitalize"
-                                          : "lowercase",
-                                    }}
-                                  >
-                                    {data[1]?.email}
+                            {(() => {
+                              const who = data[1]?.email || "Anonymous";
+                              const anon = who === "Anonymous";
+                              const preview =
+                                data[1]?.messages?.[data[1]?.initialMessageLength ? data[1]?.initialMessageLength : 1]?.content;
+                              const count = (data[1]?.messages || []).filter((m: any) => m?.messageType !== "initial").length;
+                              return (
+                                <>
+                                  <span className={`hv2-avatar hv2-avatar--${["blue", "mint", "peach", "lav"][index % 4]}`} aria-hidden="true">
+                                    {anon ? "V" : String(who)[0]?.toUpperCase()}
                                   </span>
-                                ) : (
-                                  "Anonymous"
-                                )}
-                              </div>
-
-                              <div
-                                style={{
-                                  flex:
-                                    botDetails?.referedFrom == "leads"
-                                      ? 1
-                                      : "none",
-                                  textAlign: "end",
-                                  textWrap: "nowrap",
-                                }}
-                              >
-                                {getTimeAgo(data[1].sessionEndDate)}
-                              </div>
-                            </div>
-
-                            <div
-                              style={{
-                                textOverflow: "ellipsis",
-                                overflow: "hidden",
-                                // width: "250px",
-                                textWrap: "nowrap",
-                                // flex: botDetails?.referedFrom == "leads" ? 1 : 0,
-                              }}
-                            >
-                              {
-                                data[1]?.messages[
-                                  data[1]?.initialMessageLength
-                                    ? data[1]?.initialMessageLength
-                                    : 1
-                                ]?.content
-                              }
-                            </div>
+                                  <span className="hv2-item">
+                                    <span className="hv2-item__top">
+                                      <span className="hv2-item__name">{anon ? "Visitor" : who}</span>
+                                      <span className="hv2-item__at">{getTimeAgo(data[1].sessionEndDate)}</span>
+                                    </span>
+                                    <span className="hv2-item__preview">{typeof preview === "string" ? preview : "Conversation"}</span>
+                                    <span className="hv2-item__tag">{count} message{count === 1 ? "" : "s"}</span>
+                                  </span>
+                                </>
+                              );
+                            })()}
                           </div>
                         );
                       })}
@@ -1716,7 +1696,16 @@ function History({ chatbotId }: any) {
                 : "none",
             }}
           >
-            <div className="messages-section">
+            {chatHistoryClassifier === "normal" && !currentMeta && !isMobileDevice ? (
+              <div className="hv2-pick">
+                <span className="hv2-pick__icon" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1f3fae" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                </span>
+                <b>Pick a conversation</b>
+                <span>Choose a chat on the left to read it here.</span>
+              </div>
+            ) : null}
+            <div className="messages-section" style={chatHistoryClassifier === "normal" && !currentMeta && !isMobileDevice ? { display: "none" } : undefined}>
               <div
                 className="header"
                 style={{
@@ -1726,17 +1715,49 @@ function History({ chatbotId }: any) {
                       : "hidden",
                 }}
               >
-                <p className="header-email">
-                  {chatHistoryClassifier === "whatsapp" && selectedWhatsappChat
-                    ? formatPhoneDisplay(selectedWhatsappChat.phoneNumber)
-                    : displayEmail}
-                </p>
+                <div className="hv2-head">
+                  <span className="hv2-head__avatar" aria-hidden="true">
+                    {chatHistoryClassifier === "whatsapp" && selectedWhatsappChat
+                      ? "W"
+                      : !displayEmail || displayEmail === "Anonymous"
+                      ? "V"
+                      : String(displayEmail)[0]?.toUpperCase()}
+                  </span>
+                  <div>
+                    <p className="header-email">
+                      {chatHistoryClassifier === "whatsapp" && selectedWhatsappChat
+                        ? formatPhoneDisplay(selectedWhatsappChat.phoneNumber)
+                        : !displayEmail || displayEmail === "Anonymous"
+                        ? "Visitor"
+                        : displayEmail}
+                    </p>
+                    <p className="hv2-head__meta">
+                      {chatHistoryClassifier === "whatsapp"
+                        ? "WhatsApp chat"
+                        : [
+                            "Website chat",
+                            currentMeta?.when && !Number.isNaN(new Date(currentMeta.when).getTime())
+                              ? new Date(currentMeta.when).toLocaleString(undefined, {
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })
+                              : null,
+                            currentMeta ? `${currentMeta.count} message${currentMeta.count === 1 ? "" : "s"}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                    </p>
+                  </div>
+                </div>
                 <div className="action-btns">
                   <ReactToPrint
                     trigger={() => {
                       return (
                         <button className="export-button">
-                          <Image src={exportBtn} alt="export-btn" />
+                          <Image src={exportBtn} alt="" />
+                          Export
                         </button>
                       );
                     }}

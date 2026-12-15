@@ -72,13 +72,13 @@
             font-weight: 500;
             line-height: 24px; /* 150% */
             text-transform: capitalize;
-            color: #777e90;
+            color: #7a7168;
           }
           cursor: pointer;
 
           &.active {
             .option {
-              color: #2e58ea;
+              color: #1f3fae;
               position: relative;
               &::before {
                 content: "";
@@ -87,7 +87,7 @@
                 top: 32px;
                 // bottom: -9px;
                 left: 0;
-                border: 1px solid #2e58ea;
+                border: 1px solid #1f3fae;
 
                 @media only screen and (max-width: 767px) {
                   bottom: -3px;
@@ -101,7 +101,7 @@
 
     hr {
       border-color: transparent;
-      background: #e6e8ec;
+      background: #ece5da;
       margin-left: 45px;
       margin-right: 45px;
       @media screen and (max-width: 1440px) {
@@ -137,13 +137,13 @@
           font-weight: 500;
           line-height: 24px; /* 150% */
           text-transform: capitalize;
-          color: #777e90;
+          color: #7a7168;
         }
         cursor: pointer;
 
         &.active {
           .option {
-            color: #2e58ea;
+            color: #1f3fae;
             position: relative;
             &::before {
               content: "";
@@ -152,7 +152,7 @@
               top: 32px;
               // bottom: -9px;
               left: 0;
-              border: 1px solid #2e58ea;
+              border: 1px solid #1f3fae;
             }
           }
         }
@@ -218,10 +218,10 @@
           align-items: center;
           flex: 1 0 0;
           border-radius: 1000px;
-          border: 1px solid var(--Primary-7, #2e58ea);
-          background: var(--Neutral-2, #f4f5f6);
-          color: var(--Neutral-6, #353945);
-          font-family: sans-serif;
+          border: 1px solid var(--Primary-7, #1f3fae);
+          background: var(--Neutral-2, #f6f1ea);
+          color: var(--Neutral-6, #3d3833);
+          font-family: "Nunito Sans", sans-serif;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -291,7 +291,7 @@
   margin-left: 6px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #fe632f;
+  background: #f26b38;
   color: #fff;
   font-size: 11px;
   font-weight: 600;
@@ -307,3 +307,191 @@
 /* Keep the Live activity label on one line so the active underline sits under it */
 .option .tab-badge { white-space: nowrap; }
 li[value="activity"] .option { white-space: nowrap; }
+
+/*------------------------------------------Bot header: slim royal-blue band + white tab bar (flat, no decoration)----------------------------------------------*/
+.edit-chatbot-container > .top > .sources-header {
+  .bot-back {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: #2e4dbf;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    img {
+      width: 18px;
+      height: 18px;
+      filter: brightness(0) invert(1);
+    }
+    &:hover {
+      background: #3a58c8;
+    }
+    &:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 2px;
+    }
+  }
+  .bot-id {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    h1 {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  .bot-kind {
+    font-size: 13px;
+    line-height: 18px;
+    color: #d6deff;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .edit-chatbot-container > .top > .sources-header {
+    border-radius: 20px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    .title {
+      background: #1f3fae;
+      padding: 12px 14px;
+      gap: 10px;
+      flex-wrap: wrap;
+      h1 {
+        color: #ffffff;
+        font-size: 20px;
+        line-height: 26px;
+      }
+    }
+  }
+}
+
+@media screen and (min-width: 768px) {
+  .edit-chatbot-container {
+    padding: 24px 28px;
+
+    > .top {
+      > .sources-header {
+        overflow: hidden;
+        border-radius: 24px;
+        background: #ffffff;
+        border: 1px solid #ece6de;
+
+        .title {
+          background: #1f3fae;
+          padding: 16px 24px;
+          flex-wrap: wrap;
+          row-gap: 12px;
+          column-gap: 14px;
+
+          > div:first-child {
+            flex: 1;
+            min-width: 0;
+            gap: 14px;
+          }
+
+          h1 {
+            color: #ffffff;
+            font-size: 22px;
+            font-weight: 700;
+            line-height: 28px;
+          }
+        }
+
+        .bot-actions {
+          display: flex;
+          gap: 10px;
+        }
+
+        .bot-action {
+          height: 44px;
+          padding: 0 20px;
+          border: none;
+          border-radius: 22px;
+          font-size: 14px;
+          cursor: pointer;
+          transition: filter 0.15s ease;
+
+          &:hover {
+            filter: brightness(1.08);
+          }
+          &:focus-visible {
+            outline: 2px solid #ffffff;
+            outline-offset: 2px;
+          }
+          &--ghost {
+            background: transparent;
+            border: 1px solid #6f86e0;
+            color: #ffffff;
+            font-weight: 700;
+          }
+          &--accent {
+            background: #f26b38;
+            color: #ffffff;
+            font-family: Quicksand, "Nunito Sans", sans-serif;
+            font-weight: 700;
+          }
+        }
+
+        .options-container {
+          width: 100%;
+          margin: 0;
+          padding: 6px 16px;
+          box-sizing: border-box;
+          flex-wrap: wrap;
+          gap: 2px;
+
+          li {
+            padding: 10px 14px;
+            border-radius: 12px;
+            transition: background 0.15s ease;
+
+            .option {
+              color: #5f5a55;
+              font-family: Quicksand, "Nunito Sans", sans-serif !important;
+              font-size: 14px;
+              font-weight: 600;
+              line-height: 20px;
+            }
+
+            &:hover {
+              background: #f4f1ec;
+            }
+
+            &.active {
+              background: #e9edfc;
+
+              .option {
+                color: #1f3fae;
+                font-weight: 700;
+
+                &::before {
+                  display: none;
+                }
+              }
+            }
+          }
+
+          .tab-badge {
+            background: #f26b38;
+            color: #ffffff;
+          }
+        }
+      }
+
+      > hr {
+        display: none;
+      }
+    }
+
+    > .bottom {
+      height: calc(100% - 200px);
+      margin-top: 20px;
+    }
+  }
+}

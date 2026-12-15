@@ -1,4 +1,5 @@
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
+import { currentUserId } from "@/app/_helpers/server/currentUser";
 import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
@@ -11,10 +12,11 @@ module.exports = apiHandler({
 
 async function getPlanPrices(req: any, res: NextResponse) {
   try {
-    let { u_id } = await req.json();
+    // public page: the user is optional, and never taken from the request body
+    const u_id = await currentUserId();
     const db = (await clientPromise!).db();
     const collection = db.collection("users");
-    const data = await collection.findOne({ _id: new ObjectId(u_id) });
+    const data = u_id && ObjectId.isValid(u_id) ? await collection.findOne({ _id: new ObjectId(u_id) }) : null;
     const stripeKey: any = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;
     const stripe = new Stripe(stripeKey);
 

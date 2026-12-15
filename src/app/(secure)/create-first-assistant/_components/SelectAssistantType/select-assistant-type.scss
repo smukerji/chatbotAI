@@ -27,13 +27,13 @@
 
       .assistant-type-item {
         padding: 24px;
-        background: #fcfcfd;
+        background: #fffdf9;
         cursor: pointer;
         border-radius: 16px;
 
         &.selected-assistant {
           background: #9fb5ff !important;
-          border: 2px solid #2e58ea;
+          border: 2px solid #1f3fae;
           border-radius: 12px;
         }
 
@@ -70,7 +70,7 @@
         }
         p {
           margin-top: 8px;
-          color: #777e90;
+          color: #7a7168;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;

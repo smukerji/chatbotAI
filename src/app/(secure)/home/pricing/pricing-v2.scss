@@ -1,0 +1,138 @@
+/* Pricing – V2 (only on /home/pricing) */
+.pv2-page .new-main {
+  background: transparent;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 40px 40px 72px !important;
+  box-sizing: content-box;
+  font-family: "Nunito Sans", Helvetica, Arial, sans-serif;
+
+  .img1,
+  .img2,
+  .img3,
+  .img4 {
+    display: none;
+  }
+  .choose-plan {
+    margin: 0;
+    font-family: Quicksand, Helvetica, Arial, sans-serif;
+    font-size: 38px;
+    font-weight: 700;
+    color: #141416;
+    &::before {
+      content: "Plans";
+      display: block;
+      width: fit-content;
+      margin: 0 auto 12px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: #ffeadd;
+      color: #f26b38;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.6;
+    }
+  }
+  .price-description {
+    margin: 10px 0 24px;
+    color: #7a7168;
+    font-size: 15.5px;
+  }
+  .plan-change-container {
+    display: flex;
+    justify-content: center;
+    .ant-badge {
+      background: #fff;
+      padding: 5px;
+      border-radius: 16px;
+      box-shadow: 0 2px 6px rgba(20, 27, 51, 0.06);
+    }
+    .plan-type {
+      height: 40px;
+      min-width: 110px;
+      border: 0 !important;
+      border-radius: 12px !important;
+      background: transparent !important;
+      color: #7a7168 !important;
+      font-family: Quicksand, Helvetica, Arial, sans-serif;
+      font-weight: 700;
+      box-shadow: none !important;
+      &.plan-active {
+        background: #1f3fae !important;
+        color: #fff !important;
+      }
+    }
+  }
+
+  .plan-container {
+    margin-top: 18px;
+    gap: 20px;
+    align-items: stretch;
+    .plan-box {
+      background: #fff !important;
+      border-radius: 29px;
+      padding: 28px 26px;
+      gap: 26px;
+      box-shadow: 0 2px 6px rgba(20, 27, 51, 0.05);
+      transition: transform 0.2s, box-shadow 0.2s;
+      &:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 18px 36px rgba(20, 27, 51, 0.08);
+      }
+      .plan-name {
+        font-family: Quicksand, Helvetica, Arial, sans-serif !important;
+        font-weight: 700 !important;
+        color: #141416;
+      }
+      .price-number,
+      .price-sign {
+        font-family: Quicksand, Helvetica, Arial, sans-serif !important;
+        color: #141416;
+      }
+      .plan-text {
+        color: #3d3833;
+      }
+      .pay-btn {
+        border-radius: 14px !important;
+        background: #e8edfb !important;
+        border: 0 !important;
+        .btn-text {
+          color: #1f3fae !important;
+          font-family: Quicksand, Helvetica, Arial, sans-serif !important;
+          font-weight: 700 !important;
+        }
+      }
+      &.plan-box-even {
+        background: #1f3fae !important;
+        box-shadow: none;
+        transform: translateY(-8px);
+        .plan-name,
+        .plan-placeholder,
+        .price-number,
+        .price-sign,
+        .plan-text {
+          color: #fff !important;
+        }
+        .pay-btn {
+          background: #fff !important;
+          .btn-text {
+            color: #1f3fae !important;
+          }
+        }
+      }
+    }
+  }
+
+  @media (max-width: 767px) {
+    padding: 24px 16px 48px !important;
+    .choose-plan {
+      font-size: 28px;
+    }
+    .plan-container .plan-box {
+      max-width: 100% !important;
+      &.plan-box-even {
+        transform: none;
+      }
+    }
+  }
+}

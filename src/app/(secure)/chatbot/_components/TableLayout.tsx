@@ -102,7 +102,7 @@ function TableLayout({
                   style={{
                     background: `${
                       data.id === chatbotId
-                        ? "#ecf0fe"
+                        ? "#e8edfb"
                         : openMenu?.[index]
                         ? "ecf0fe"
                         : ""
@@ -129,7 +129,7 @@ function TableLayout({
                         : 0}
                     </span>
 
-                    <span style={{ color: "#777E90" }}>
+                    <span style={{ color: "#7a7168" }}>
                       /{formatNumber(userDetails?.plan?.trainingDataLimit)}
                     </span>
                   </td>

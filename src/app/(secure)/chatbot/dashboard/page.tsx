@@ -40,6 +40,7 @@ import { functionCallHandler } from "@/app/_helpers/client/functionCallHandler";
 import { useRouter } from "next/navigation";
 import Sources from "./_components/Sources/Sources";
 import Bookings from "./_components/Bookings/Bookings";
+import Customers from "./_components/Customers/Customers";
 import AgenticActivityPanel from "./_components/AgenticView/AgenticActivityPanel";
 import { isFullChatbotParam, parseChatbotParam } from "@/app/_helpers/client/chatbotParam";
 
@@ -134,7 +135,7 @@ function Dashboard() {
         <div
           className="dropdown-item"
           style={{
-            color: selectedValue === "chatbot" ? "#2e58ea" : undefined,
+            color: selectedValue === "chatbot" ? "#1f3fae" : undefined,
             alignItems: "center",
             justifyContent: "space-between",
             display: "flex",
@@ -155,7 +156,7 @@ function Dashboard() {
         <div
           className="dropdown-item"
           style={{
-            color: selectedValue === "settings" ? "#2e58ea" : undefined,
+            color: selectedValue === "settings" ? "#1f3fae" : undefined,
             alignItems: "center",
             justifyContent: "space-between",
             display: "flex",
@@ -176,7 +177,7 @@ function Dashboard() {
         <div
           className="dropdown-item"
           style={{
-            color: selectedValue === "data sources" ? "#2e58ea" : undefined,
+            color: selectedValue === "data sources" ? "#1f3fae" : undefined,
             alignItems: "center",
             justifyContent: "space-between",
             display: "flex",
@@ -197,7 +198,7 @@ function Dashboard() {
         <div
           className="dropdown-item"
           style={{
-            color: selectedValue === "Integrations" ? "#2e58ea" : undefined,
+            color: selectedValue === "Integrations" ? "#1f3fae" : undefined,
             alignItems: "center",
             justifyContent: "space-between",
             display: "flex",
@@ -218,7 +219,7 @@ function Dashboard() {
         <div
           className="dropdown-item"
           style={{
-            color: selectedValue === "Embed on site" ? "#2e58ea" : undefined,
+            color: selectedValue === "Embed on site" ? "#1f3fae" : undefined,
             alignItems: "center",
             justifyContent: "space-between",
             display: "flex",
@@ -240,7 +241,7 @@ function Dashboard() {
           className="dropdown-item"
           style={{
             color:
-              selectedValue === "Conversation History" ? "#2e58ea" : undefined,
+              selectedValue === "Conversation History" ? "#1f3fae" : undefined,
             alignItems: "center",
             justifyContent: "space-between",
             display: "flex",
@@ -261,7 +262,7 @@ function Dashboard() {
         <div
           className="dropdown-item"
           style={{
-            color: selectedValue === "Leads" ? "#2e58ea" : undefined,
+            color: selectedValue === "Leads" ? "#1f3fae" : undefined,
             alignItems: "center",
             justifyContent: "space-between",
             display: "flex",
@@ -282,7 +283,7 @@ function Dashboard() {
         <div
           className="dropdown-item"
           style={{
-            color: selectedValue === "Bookings" ? "#2e58ea" : undefined,
+            color: selectedValue === "Bookings" ? "#1f3fae" : undefined,
             alignItems: "center",
             justifyContent: "space-between",
             display: "flex",
@@ -298,12 +299,33 @@ function Dashboard() {
       onClick: () => botContext?.handleChange("editChatbot")("bookings"),
     },
     {
+      key: "Customers",
+      label: (
+        <div
+          className="dropdown-item"
+          style={{
+            color: selectedValue === "Customers" ? "#1f3fae" : undefined,
+            alignItems: "center",
+            justifyContent: "space-between",
+            display: "flex",
+            fontSize: "16px",
+          }}
+        >
+          Customers
+          {selectedValue === "Customers" ? (
+            <Image src={tick} alt="tick-icon" />
+          ) : null}
+        </div>
+      ),
+      onClick: () => botContext?.handleChange("editChatbot")("customers"),
+    },
+    {
       key: "Live activity",
       label: (
         <div
           className="dropdown-item"
           style={{
-            color: selectedValue === "Live activity" ? "#2e58ea" : undefined,
+            color: selectedValue === "Live activity" ? "#1f3fae" : undefined,
             alignItems: "center",
             justifyContent: "space-between",
             display: "flex",
@@ -495,19 +517,22 @@ function Dashboard() {
           <div className="sources-header">
             <div className="title">
               <div>
-                <Image
-                  src={arrowIcon}
-                  alt="arrow-icon"
-                  style={{ transform: "rotate(180deg)", cursor: "pointer" }}
+                <button
+                  type="button"
+                  className="bot-back"
+                  aria-label="Back to My Assistants"
                   onClick={() => {
                     botContext?.resetCreateBotInfo();
                     chatbotSettingContext?.resetChatbotSettings();
-                    // window.history.back();
                     router.push(`/chatbot`);
                   }}
-                />
-                {/* <h1>{chatbot?.name}</h1> */}
-                <h1>{botDetails?.chatbotName}</h1>
+                >
+                  <Image src={arrowIcon} alt="" style={{ transform: "rotate(180deg)" }} />
+                </button>
+                <div className="bot-id">
+                  <h1>{botDetails?.chatbotName || chatbot?.name}</h1>
+                  <span className="bot-kind">Chatbot</span>
+                </div>
               </div>
 
               {/*------------------------------------------options-container----------------------------------------------*/}
@@ -525,6 +550,30 @@ function Dashboard() {
                 </Dropdown>
               ) : (
                 <>
+                  <div className="bot-actions">
+                    <button
+                      type="button"
+                      className="bot-action bot-action--ghost"
+                      onClick={() =>
+                        botContext?.handleChange("editChatbot")("embedSite")
+                      }
+                    >
+                      Embed on site
+                    </button>
+                    <button
+                      type="button"
+                      className="bot-action bot-action--accent"
+                      onClick={() =>
+                        botContext?.handleChange("editChatbot")("chatbot")
+                      }
+                    >
+                      Test assistant
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+            {window.innerWidth >= 767 && (
                   <ul className="options-container">
                     <li
                       className={`${editChatbot === "chatbot" ? "active" : ""}`}
@@ -608,6 +657,15 @@ function Dashboard() {
                       <h3 className="option">Bookings</h3>
                     </li>
                     <li
+                      className={`${editChatbot === "customers" ? "active" : ""}`}
+                      value={"customers"}
+                      onClick={() =>
+                        botContext?.handleChange("editChatbot")("customers")
+                      }
+                    >
+                      <h3 className="option">Customers</h3>
+                    </li>
+                    <li
                       className={`${editChatbot === "activity" ? "active" : ""}`}
                       value={"activity"}
                       onClick={() =>
@@ -624,9 +682,7 @@ function Dashboard() {
                       </h3>
                     </li>
                   </ul>
-                </>
-              )}
-            </div>
+            )}
           </div>
         </div>
 
@@ -691,6 +747,7 @@ function Dashboard() {
               setIsPlanNotification={setIsPlanNotification}
               botType={chatbot.botType}
               assistantType={chatbot.assistantType}
+              lastTrained={chatbot.lastTrained}
             />
           )}
 
@@ -706,6 +763,7 @@ function Dashboard() {
           {editChatbot == "embedSite" && !loading && (
             <EmbedSite
               chatbotId={chatbot.id}
+              chatbotName={chatbot.name}
               isPlanNotification={isPlanNotification}
               setIsPlanNotification={setIsPlanNotification}
             />
@@ -721,6 +779,9 @@ function Dashboard() {
           {editChatbot == "bookings" && (
             <Bookings chatbotId={chatbot.id} />
           )}
+
+          {/*------------------------------------------customers-component----------------------------------------------*/}
+          {editChatbot == "customers" && <Customers chatbotId={chatbot.id} />}
 
           {/*------------------------------------------live-agent-activity----------------------------------------------*/}
           {editChatbot == "activity" && (

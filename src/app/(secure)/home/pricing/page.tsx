@@ -2,6 +2,7 @@ import React from "react";
 import PricingWrapper from "./_components/pricingWrapper";
 import { generateMetadata } from "@/app/_helpers/pageSeo";
 import PricingWrapperNew from "./_components/PricingWrapperNew";
+import "./pricing-v2.scss";
 
 export const metadata = generateMetadata({
   title: "Torri.AI Pricing Plans | Build AI Chatbots with Ease",
@@ -11,5 +12,9 @@ export const metadata = generateMetadata({
 });
 
 export default function Home() {
-  return <PricingWrapperNew />;
+  return (
+    <div className="pv2-page">
+      <PricingWrapperNew />
+    </div>
+  );
 }

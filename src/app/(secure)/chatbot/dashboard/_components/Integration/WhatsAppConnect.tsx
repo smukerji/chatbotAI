@@ -221,24 +221,44 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
 
   const connected = !!status?.connected;
 
+  const steps = [
+    { t: "Log in with Facebook", d: "Meta opens a short sign-up window" },
+    { t: "Pick or add your number", d: "Verify it with a code" },
+    { t: "Done, your assistant is live", d: "About 2 minutes in total" },
+  ];
+
   return (
-    <div className={`wa-connect ${connected ? "is-connected" : ""}`} data-testid="wa-connect">
-      <div className="wa-connect__head">
-        <div className="wa-connect__icon">
-          <Image src={whatsAppIcon} alt="WhatsApp" width={26} height={26} />
-        </div>
-        <div className="wa-connect__title">
-          <div className="wa-connect__name">
-            WhatsApp Business
-            <span className="wa-connect__badge">{connected ? "Live" : "Official · Recommended"}</span>
-          </div>
-          <div className="wa-connect__sub">
-            {connected
-              ? "Your assistant answers customers on this number."
-              : "Connect your own business number in about 2 minutes — log in with Facebook, verify your number, done."}
+    <section className={`wa-connect wa-hero ${connected ? "is-connected" : ""}`} data-testid="wa-connect">
+      <div className="wa-hero__main">
+        <div className="wa-hero__head">
+          <span className="wa-hero__icon">
+            <Image src={whatsAppIcon} alt="WhatsApp" width={30} height={30} />
+          </span>
+          <div>
+            <div className="wa-hero__name">WhatsApp Business</div>
+            <span className="wa-hero__badge">{connected ? "Live" : "Official · Recommended"}</span>
           </div>
         </div>
-        <div className="wa-connect__cta">
+        <p className="wa-hero__text">
+          {connected
+            ? "Your assistant answers customers on this number. It saves leads and books visits, and you see every chat in Live activity."
+            : "Put your assistant on your own business number. Customers chat on WhatsApp; the assistant answers, saves leads and books visits, and you see every chat in Live activity."}
+        </p>
+
+        {connected && (
+          <div className="wa-connect__number wa-hero__number" data-testid="wa-connect-number">
+            <span className="wa-connect__dot" />
+            <strong>{status?.phone || "Connected number"}</strong>
+            {status?.verified_name && <span className="wa-connect__vname">{status.verified_name}</span>}
+            {status?.quality_rating && QUALITY[status.quality_rating] && (
+              <span className={`wa-connect__quality q-${status.quality_rating.toLowerCase()}`}>
+                {QUALITY[status.quality_rating]}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="wa-hero__cta">
           {status === null ? (
             <Spin size="small" />
           ) : connected ? (
@@ -249,13 +269,13 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
               okButtonProps={{ danger: true }}
               onConfirm={disconnect}
             >
-              <button className="wa-connect__btn wa-connect__btn--ghost" disabled={!!busy}>
+              <button className="wa-hero__btn wa-hero__btn--ghost" disabled={!!busy}>
                 {busy === "disconnecting" ? <Spin size="small" /> : "Disconnect"}
               </button>
             </Popconfirm>
           ) : (
             <button
-              className="wa-connect__btn"
+              className="wa-hero__btn"
               onClick={connect}
               disabled={!!busy || !configured}
               data-testid="wa-connect-btn"
@@ -265,32 +285,33 @@ export default function WhatsAppConnect({ chatbotId }: { chatbotId: string }) {
             </button>
           )}
         </div>
+
+        {!connected && !configured && (
+          <div className="wa-connect__note wa-hero__note">Coming soon. WhatsApp signup is being enabled for this workspace.</div>
+        )}
+        {!connected && configured && status?.unavailable && (
+          <div className="wa-connect__note wa-hero__note">{status.unavailable}</div>
+        )}
+        {error && (
+          <div className="wa-connect__error wa-hero__note" role="alert" data-testid="wa-connect-error">
+            {error}
+          </div>
+        )}
       </div>
 
-      {connected && (
-        <div className="wa-connect__number" data-testid="wa-connect-number">
-          <span className="wa-connect__dot" />
-          <strong>{status?.phone || "Connected number"}</strong>
-          {status?.verified_name && <span className="wa-connect__vname">{status.verified_name}</span>}
-          {status?.quality_rating && QUALITY[status.quality_rating] && (
-            <span className={`wa-connect__quality q-${status.quality_rating.toLowerCase()}`}>
-              {QUALITY[status.quality_rating]}
-            </span>
-          )}
-        </div>
+      {!connected && (
+        <ol className="wa-hero__steps">
+          {steps.map((s, i) => (
+            <li key={s.t}>
+              <span className="wa-hero__n">{i + 1}</span>
+              <span>
+                <span className="wa-hero__st">{s.t}</span>
+                <span className="wa-hero__sd">{s.d}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       )}
-
-      {!connected && !configured && (
-        <div className="wa-connect__note">Coming soon — WhatsApp signup is being enabled for this workspace.</div>
-      )}
-      {!connected && configured && status?.unavailable && (
-        <div className="wa-connect__note">{status.unavailable}</div>
-      )}
-      {error && (
-        <div className="wa-connect__error" role="alert" data-testid="wa-connect-error">
-          {error}
-        </div>
-      )}
-    </div>
+    </section>
   );
 }

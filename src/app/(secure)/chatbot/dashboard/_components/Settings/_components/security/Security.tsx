@@ -61,132 +61,101 @@ function Security({ chatbotId }: any) {
       message.error(error?.message);
     }
   };
+  const visibility = botSettings?.botVisibility ? botSettings?.botVisibility : defaultBotVisibility;
+  const limit = botSettings?.rateLimit ?? defaultRateLimit;
+  const per = botSettings?.rateLimitTime ?? defaultRateLimitTime;
+  const isPublic = visibility === "Public";
+
   return (
-    <div className="security-container">
-      <div className="security-top-section">
-        <div className="visibility-container">
-          <p className="visiblity-container-heading">Visibility</p>
-          <select
-            className="visibility-container-input-box"
-            value={
-              botSettings?.botVisibility
-                ? botSettings?.botVisibility
-                : defaultBotVisibility
-            }
-            onChange={(e) => {
-              botSettingContext?.handleChange("botVisibility")(e.target.value);
-            }}
-          >
-            <option value="Public">Public</option>
-            <option value="Private">Private</option>
-          </select>
-          <p className="visibility-container-para">
-            <span>
-              &apos;private&apos;: No one can access your chatbot except you
-              (your account)
-            </span>
-            <br />
-            <span>
-              &apos;public&apos;: Other people can chat with your chatbot if you
-              send them the link. You can also embed it on your website so your
-              website visitors are able to use it.
-            </span>
-          </p>
-        </div>
-        <div className="horizontal-line">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="747"
-            height="2"
-            viewBox="0 0 747 2"
-            fill="none"
-          >
-            <path d="M0 1H747" stroke="#E6E8EC" />
+    <div className="security-container st-page">
+      <section className={`st-card st-status${isPublic ? "" : " is-private"}`}>
+        <span className="st-status__icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+            <path d="m9 12 2 2 4-4" />
           </svg>
-        </div>
-        <div className="switch-container">
-          <p className="switch-text">
-            Only allow the iframe and widget on specific domains
-          </p>
-          <div className="switch">
-            <Switch
-              onChange={onChange}
-              value={
-                botSettings?.allowIframe ? botSettings?.allowIframe : false
-              }
-            />
+        </span>
+        <div>
+          <div className="st-status__title">{isPublic ? "Your assistant is live and protected" : "Your assistant is private"}</div>
+          <div className="st-help">
+            {isPublic ? "Public" : "Only you can chat"} · {limit} messages every {per} seconds per visitor
           </div>
         </div>
-        <div className="horizontal-line">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="747"
-            height="2"
-            viewBox="0 0 747 2"
-            fill="none"
-          >
-            <path d="M0 1H747" stroke="#E6E8EC" />
-          </svg>
+      </section>
+
+      <section className="st-card">
+        <h2 className="st-h">Who can chat</h2>
+        <div className="st-choice">
+          {[
+            { v: "Public", t: "Public", d: "Anyone with the link or on your website can chat." },
+            { v: "Private", t: "Private", d: "Only you, from this dashboard." },
+          ].map((o) => (
+            <button
+              key={o.v}
+              className={`st-choice__opt${visibility === o.v ? " is-on" : ""}`}
+              aria-pressed={visibility === o.v}
+              onClick={() => botSettingContext?.handleChange("botVisibility")(o.v)}
+            >
+              <span className="st-choice__top">
+                <span className="st-choice__title">{o.t}</span>
+                <span className="st-radio" aria-hidden="true" />
+              </span>
+              <span className="st-help">{o.d}</span>
+            </button>
+          ))}
         </div>
-        <div className="rating-container">
-          <p className="rating-title">Rate Limiting</p>
-          <p className="rating-desc">
-            Limit the number of messages sent from one device on the Torri and
-            chat bubble (this limit will not be applied to you on torri.ai, only
-            on your website for your users to prevent abuse).
-          </p>
-          <div className="rating-bottom">
-            <p className="rating-limit">Limit to only</p>
-            <input
-              type="number"
-              value={botSettings?.rateLimit}
-              onChange={(e) =>
-                botSettingContext?.handleChange("rateLimit")(e.target.value)
-              }
-              defaultValue={defaultRateLimit}
-            />
-            <p className="rating-msg">Message every</p>
-            <input
-              type="number"
-              value={botSettings?.rateLimitTime}
-              onChange={(e) =>
-                botSettingContext?.handleChange("rateLimitTime")(e.target.value)
-              }
-              defaultValue={defaultRateLimitTime}
-            />
-            <p className="rating-seconds">Seconds.</p>
+        <div className="st-toggle-row">
+          <div>
+            <div className="st-toggle-row__title">Only allow the widget on specific domains</div>
+            <div className="st-help">Stops other websites from embedding your assistant.</div>
           </div>
-        </div>
-        <div className="horizontal-line">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="747"
-            height="2"
-            viewBox="0 0 747 2"
-            fill="none"
-          >
-            <path d="M0 1H747" stroke="#E6E8EC" />
-          </svg>
-        </div>
-        <div className="limit-container">
-          <p className="limit-title">
-            Show this message to show when limit is hit
-          </p>
-          <input
-            type="text"
-            value={botSettings?.rateLimitMessage}
-            defaultValue={defaultRateLimitMessage}
-            onChange={(e) =>
-              botSettingContext?.handleChange("rateLimitMessage")(
-                e.target.value
-              )
-            }
+          <Switch
+            onChange={onChange}
+            checked={botSettings?.allowIframe ? botSettings?.allowIframe : false}
+            aria-label="Only allow the widget on specific domains"
           />
         </div>
-      </div>
-      <button className="btn" onClick={handleSave}>
-        <p>Save</p>
-      </button>
+      </section>
+
+      <section className="st-card">
+        <h2 className="st-h">Spam limits</h2>
+        <p className="st-sub">Stop one visitor from using up your messages. Doesn&apos;t apply to you on torri.ai.</p>
+        <div className="st-inline">
+          Allow
+          <input
+            className="st-input st-input--num"
+            type="number"
+            min={1}
+            aria-label="Messages allowed"
+            value={botSettings?.rateLimit ?? defaultRateLimit}
+            onChange={(e) => botSettingContext?.handleChange("rateLimit")(e.target.value)}
+          />
+          messages every
+          <input
+            className="st-input st-input--num"
+            type="number"
+            min={1}
+            aria-label="Seconds"
+            value={botSettings?.rateLimitTime ?? defaultRateLimitTime}
+            onChange={(e) => botSettingContext?.handleChange("rateLimitTime")(e.target.value)}
+          />
+          seconds
+        </div>
+        <label className="st-field">
+          <span className="st-label">Message shown when the limit is hit</span>
+          <input
+            className="st-input"
+            type="text"
+            value={botSettings?.rateLimitMessage ?? defaultRateLimitMessage}
+            onChange={(e) => botSettingContext?.handleChange("rateLimitMessage")(e.target.value)}
+          />
+        </label>
+        <div className="st-actions">
+          <button className="st-btn" onClick={handleSave}>
+            Save changes
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

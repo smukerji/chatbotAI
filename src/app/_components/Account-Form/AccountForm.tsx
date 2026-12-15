@@ -1,12 +1,12 @@
 "use client";
 import React, { useContext, useEffect, useState } from "react";
 import "./accForm.scss";
-import { Button, Form, Input, Modal, message } from "antd";
+import "./account-v2.scss";
+import { Modal, message } from "antd";
 import ChangePasswordForm from "@/app/(secure)/chatbot/dashboard/_components/Modal/ChangePasswordForm";
 import { useCookies } from "react-cookie";
 import { UserDetailsContext } from "@/app/_helpers/client/Context/UserDetailsContext";
 import axios from "axios";
-import { error } from "console";
 import {
   EMPTY_FIRST_LAST_NAME,
   EMPTY_NAME,
@@ -61,156 +61,106 @@ function AccountForm() {
       setIsGoogleLogin(true);
     }
   }, []);
+  const displayName =
+    (isGoogleLogin ? userDetails?.fullName : [userDetails?.firstName, userDetails?.lastName].filter(Boolean).join(" ")) ||
+    userDetails?.fullName ||
+    "Your account";
+  const planName = userDetails?.plan?.name;
+
   return (
-    <>
-      <div className="account-form">
-        <h2 className="account-form-heading">User profile</h2>
+    <div className="account-form av2-acc">
+      <section className="av2-hero">
+        <span className="av2-hero__avatar" aria-hidden="true">
+          {String(displayName)[0]?.toUpperCase()}
+        </span>
+        <div className="av2-hero__who">
+          <div className="av2-hero__name">{displayName}</div>
+          <div className="av2-hero__mail">{userDetails?.email}</div>
+        </div>
+        {planName ? <span className="av2-hero__plan">{planName} plan</span> : null}
+      </section>
 
-        <form className="main-form-container">
-          {isGoogleLogin ? (
-            <div className="form-item w-50">
-              <div className="form-items-direction">
-                <label className="item-label" htmlFor="fullName">
-                  Name
-                </label>
+      <div className="av2-cols">
+        <form className="av2-card av2-profile" onSubmit={onFinish}>
+          <h2 className="av2-h">Profile</h2>
+          <div className="av2-grid">
+            {isGoogleLogin ? (
+              <label className="av2-field av2-field--wide">
+                <span>Full name</span>
                 <input
-                  placeholder="Enter your Name"
-                  onChange={(e) => {
-                    userDetailContext?.handleChange("fullName")(e.target.value);
-                  }}
-                  value={userDetails?.fullName}
+                  id="fullName"
+                  value={userDetails?.fullName ?? ""}
+                  onChange={(e) => userDetailContext?.handleChange("fullName")(e.target.value)}
                 />
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="form-item w-45">
-                {/* <Form.Item label='First Name' name={'firstName'} className=''> */}
-                <div className="form-items-direction">
-                  <label className="item-label" htmlFor="firstName">
-                    First Name
-                  </label>
-                  <input
-                    placeholder="Enter your First Name"
-                    onChange={(e) => {
-                      userDetailContext?.handleChange("firstName")(
-                        e.target.value
-                      );
-                    }}
-                    value={userDetails?.firstName}
-                  />
-                </div>
-              </div>
-
-              <div className="form-item w-45">
-                {/* <Form.Item label='Last Name' name={'lastName'} className=''> */}
-                <div className="form-items-direction">
-                  <label className="item-label" htmlFor="lastName">
-                    Last Name
-                  </label>
-                  <input
-                    placeholder="Enter your Last Name"
-                    onChange={(e) => {
-                      userDetailContext?.handleChange("lastName")(
-                        e.target.value
-                      );
-                    }}
-                    value={userDetails?.lastName}
-                  />
-                </div>
-                {/* </Form.Item> */}
-              </div>
-            </>
-          )}
-
-          <div className="form-item w-50 email">
-            {/* <Form.Item label='Email' name={'email'} className='w-50 email'> */}
-            <div className="form-items-direction">
-              <label className="item-label email-label" htmlFor="">
-                Email
               </label>
-              <input
-                placeholder="tuan@gmail.com"
-                disabled={true}
-                value={userDetails?.email}
-              />
-            </div>
-            {/* </Form.Item> */}
-          </div>
-
-          <div className="form-item w-50 api-key">
-            {/* <Form.Item label='API Key' name={'apikey'} className='w-50 api-key'> */}
-            {/* <Input placeholder='tuan@gmail.com' /> */}
-            <div className="form-items-direction">
-              <label className="item-label" htmlFor="">
-                API Key
-              </label>
-              <p className="api-key-text">Coming soon</p>
-            </div>
-            {/* </Form.Item> */}
-          </div>
-
-          {!isGoogleLogin && (
-            <div className="form-item">
-              {/* <Form.Item label='Password' className=''> */}
-              {/* <Input placeholder='Password' /> */}
-              <div className="form-items-direction">
-                <label className="item-label" htmlFor="">
-                  Password
+            ) : (
+              <>
+                <label className="av2-field">
+                  <span>First name</span>
+                  <input
+                    id="firstName"
+                    value={userDetails?.firstName ?? ""}
+                    onChange={(e) => userDetailContext?.handleChange("firstName")(e.target.value)}
+                  />
                 </label>
-                <div
-                  className="change-password"
-                  onClick={() => setVisible(true)}
-                >
-                  Change Password
-                </div>
-              </div>
-              {/* </Form.Item> */}
-            </div>
-          )}
-
-          <div className="form-item">
-            <div className="form-items-direction">
-              <div className="audit-log">
-                <p className="audit-log-label">Audit Log</p>
-                <p className="audit-log-value">Coming soon</p>
-              </div>
-            </div>
+                <label className="av2-field">
+                  <span>Last name</span>
+                  <input
+                    id="lastName"
+                    value={userDetails?.lastName ?? ""}
+                    onChange={(e) => userDetailContext?.handleChange("lastName")(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+            <label className="av2-field av2-field--wide">
+              <span>Email</span>
+              <input disabled value={userDetails?.email ?? ""} />
+            </label>
           </div>
-
-          <div>
-            <div className="user-teams">
-              <p className="user-teams-label">Users & Teams</p>
-              <p className="user-teams-value">Coming soon</p>
-            </div>
-          </div>
-          <div className="form-item w-50">
-            {/* <Form.Item className='w-50'> */}
-            <Button type="primary" htmlType="submit" onClick={onFinish}>
-              Submit
-            </Button>
-            {/* </Form.Item> */}
+          <div className="av2-actions">
+            <button type="submit" className="av2-btn">
+              Save changes
+            </button>
           </div>
         </form>
 
-        <Modal
-          centered
-          title="Change Password"
-          open={visible}
-          // onOk={this.handleOk}
-          onCancel={() => setVisible(false)}
-          closeIcon={false}
-          className="change-password-modal"
-          width={585}
-          footer={false}
-        >
-          <ChangePasswordForm
-            setVisible={setVisible}
-            isGoogleLogin={isGoogleLogin}
-          />
-        </Modal>
+        <section className="av2-card av2-signin">
+          <h2 className="av2-h">Sign-in</h2>
+          {isGoogleLogin ? (
+            <div className="av2-row">
+              <span>Google account</span>
+              <span className="av2-ok">Linked</span>
+            </div>
+          ) : (
+            <div className="av2-row">
+              <span>Password</span>
+              <button type="button" className="av2-link" onClick={() => setVisible(true)}>
+                Change
+              </button>
+            </div>
+          )}
+          <div className="av2-row">
+            <span>Email</span>
+            <span className="av2-muted">{userDetails?.email}</span>
+          </div>
+          <p className="av2-note">Team members and API keys are coming soon.</p>
+        </section>
       </div>
-    </>
+
+      <Modal
+        centered
+        title="Change Password"
+        open={visible}
+        onCancel={() => setVisible(false)}
+        closeIcon={false}
+        className="change-password-modal"
+        width={585}
+        footer={false}
+      >
+        <ChangePasswordForm setVisible={setVisible} isGoogleLogin={isGoogleLogin} />
+      </Modal>
+    </div>
   );
 }
 

@@ -1,4 +1,5 @@
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
+import { requireUserId } from "@/app/_helpers/server/currentUser";
 import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
@@ -7,7 +8,8 @@ import { must } from "@/app/_helpers/server/must";
 async function getVoicebotUsageDetail(req: any, res: NextResponse) {
   try {
     const db = (await clientPromise!)?.db();
-    let { u_id } = await req.json();
+    // who is asking comes from the login, never from the request body
+    const u_id = await requireUserId();
     const collectionUser = db.collection("users");
     const collectionDetails = db.collection("user-details");
     const userData = must(await collectionUser.findOne({

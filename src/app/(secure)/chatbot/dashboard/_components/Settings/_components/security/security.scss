@@ -14,8 +14,8 @@
   gap: 32px;
   //style
   border-radius: 8px;
-  border: 1px solid #e6e8ec;
-  background: #fcfcfd;
+  border: 1px solid #ece5da;
+  background: #fffdf9;
   .security-top-section {
     display: flex;
     flex-direction: column;
@@ -28,11 +28,11 @@
       align-items: flex-start;
       gap: 8px;
       align-self: stretch;
-      border-bottom: 1px solid #e6e8ec;
+      border-bottom: 1px solid #ece5da;
       padding-bottom: 30px;
       .visiblity-container-heading {
         @include commanStyle();
-        color: #353945;
+        color: #3d3833;
         text-align: center;
       }
       .visibility-container-input-box {
@@ -43,7 +43,7 @@
         gap: 10px;
         align-self: stretch;
         border-radius: 12px;
-        border: 1px solid var(--Neutral-3, #e6e8ec);
+        border: 1px solid var(--Neutral-3, #ece5da);
         background: #fff;
         appearance: none;
       }
@@ -54,14 +54,14 @@
       .visibility-container-para {
         @include commanStyle();
         align-self: stretch;
-        color: #777e90;
+        color: #7a7168;
       }
     }
     hr {
       height: 0px;
       align-self: stretch;
       stroke-width: 1px;
-      stroke: #e6e8ec;
+      stroke: #ece5da;
     }
     .switch-container {
       display: flex;
@@ -71,7 +71,7 @@
       gap: 8px;
       .switch-text {
         @include commanStyle();
-        color: #353945;
+        color: #3d3833;
         text-align: left;
       }
       .switch {
@@ -81,11 +81,11 @@
         align-items: center;
 
         .ant-switch {
-          background: #e6e8ec;
+          background: #ece5da;
         }
 
         .ant-switch.ant-switch-checked {
-          background: #2e58ea;
+          background: #1f3fae;
         }
       }
     }
@@ -95,15 +95,15 @@
       align-items: flex-start;
       gap: 8px;
       align-self: stretch;
-      border-bottom: 1px solid #e6e8ec;
+      border-bottom: 1px solid #ece5da;
       padding-bottom: 30px;
       .rating-title {
         @include commanStyle();
-        color: #353945;
+        color: #3d3833;
         text-align: center;
       }
       .rating-desc {
-        color: #777e90;
+        color: #7a7168;
         align-self: stretch;
       }
       .rating-bottom {
@@ -124,7 +124,7 @@
           align-items: center;
           gap: 10px;
           border-radius: 12px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border: 1px solid var(--Neutral-3, #ece5da);
           background: var(--white, #fff);
           color: var(--Neutral-8, #141416);
         }
@@ -138,15 +138,15 @@
         }
         .rating-limit {
           @include commanStyle();
-          color: #777e90;
+          color: #7a7168;
         }
         .rating-msg {
           @include commanStyle();
-          color: #777e90;
+          color: #7a7168;
         }
         .rating-seconds {
           @include commanStyle();
-          color: #777e90;
+          color: #7a7168;
         }
       }
     }
@@ -158,7 +158,7 @@
       align-self: stretch;
       .limit-title {
         @include commanStyle();
-        color: #353945;
+        color: #3d3833;
         text-align: left;
       }
       input {
@@ -169,7 +169,7 @@
         gap: 10px;
         align-self: stretch;
         border-radius: 12px;
-        border: 1px solid #e6e8ec;
+        border: 1px solid #ece5da;
         background: #fff;
         color: #141416;
       }
@@ -186,10 +186,10 @@
     align-items: center;
     gap: 10px;
     border-radius: 12px;
-    background: #2e58ea;
+    background: #1f3fae;
     border: none;
     p {
-      color: #fcfcfd;
+      color: #fffdf9;
       text-align: center;
       font-size: 16px;
       font-style: normal;

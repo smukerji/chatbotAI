@@ -56,10 +56,19 @@ export function buildLeadTools(ctx: SharedContext) {
         userId: ctx.userId,
         threadId: ctx.threadId,
       });
+      // `trusted` = this conversation may read the record back (get_lead): it is the
+      // record's own thread, or WhatsApp vouched for the sender's number.
+      let trusted = !!existing;
 
       // Verified WhatsApp sender: their number identifies the lead outright.
       if (!existing && ctx.verifiedPhone) {
         existing = await findLeadByVerifiedPhone(ctx.chatbotId, ctx.userId, ctx.verifiedPhone);
+        trusted = !!existing;
+      }
+
+      // A record this conversation already updated through a typed email/phone.
+      if (!existing) {
+        existing = await leads.findOne({ chatbotId: ctx.chatbotId, userId: ctx.userId, threadIds: ctx.threadId });
       }
 
       // No same-thread record yet — fall back to cross-thread contact matching
@@ -103,8 +112,11 @@ export function buildLeadTools(ctx: SharedContext) {
         leadId = existing._id;
         // Record the prior value of every field this save touches (null =
         // field was absent) so the owner can undo exactly this change.
-        const before: Record<string, any> = { threadId: existing.threadId ?? null };
-        const after: Record<string, any> = { threadId: ctx.threadId };
+        // Matched only by a typed email/phone: update the record, but don't make
+        // this conversation its owner — get_lead reads by threadId, and anyone can
+        // type someone else's number (it would hand them that person's details).
+        const before: Record<string, any> = trusted ? { threadId: existing.threadId ?? null } : {};
+        const after: Record<string, any> = trusted ? { threadId: ctx.threadId } : {};
         for (const [k, v] of Object.entries(leadDetails)) {
           before[`leadDetails.${k}`] = existing.leadDetails?.[k] ?? null;
           after[`leadDetails.${k}`] = v;

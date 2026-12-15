@@ -1,7 +1,48 @@
 import React, { useContext, useState } from "react";
 import "./../model/model.scss";
-import { Select, Slider, message } from "antd";
-import DocumentIcon from "@/assets/svg/DocumentIcon";
+import { Popconfirm, Select, Slider, message } from "antd";
+
+const FEATURED = [
+  { value: "gpt-5.5", name: "GPT-5.5", desc: "Smartest. Best at following instructions and using tools.", tags: ["Most capable", "Slower"] },
+  { value: "gpt-4.1", name: "GPT-4.1", desc: "Great all-rounder with a very long memory for your files.", tags: ["Balanced", "Long context"] },
+  { value: "gpt-5-mini", name: "GPT-5 Mini", desc: "Quick answers for simple questions and FAQs.", tags: ["Fastest", "Lower cost"] },
+];
+
+const ALL_MODELS = [
+  { value: "gpt-5.5", label: "GPT-5.5 (Latest)" },
+  { value: "gpt-5", label: "GPT-5" },
+  { value: "gpt-5-mini", label: "GPT-5 Mini" },
+  { value: "gpt-4.1", label: "GPT-4.1" },
+  { value: "gpt-4.1-mini", label: "GPT-4.1 Mini" },
+  { value: "gpt-4.1-nano", label: "GPT-4.1 Nano" },
+  { value: "gpt-4o", label: "GPT-4o" },
+  { value: "gpt-4o-mini", label: "GPT-4o Mini" },
+  { value: "o3", label: "o3" },
+  { value: "o4-mini", label: "o4-mini" },
+  { value: "o3-mini", label: "o3-mini" },
+  { value: "o1", label: "o1" },
+  { value: "gpt-4", label: "GPT-4 (Legacy)" },
+  { value: "gpt-3.5-turbo", label: "GPT-3.5 Turbo (Legacy)" },
+];
+
+const PRESETS = [
+  {
+    label: "Support agent",
+    text: "You are the support assistant for this business. Answer questions using only the information you were given. Keep answers short, clear and friendly. If you don't know the answer, say so and offer to pass the question to the team. Never make up prices, policies or dates.",
+  },
+  {
+    label: "Friendly receptionist",
+    text: "You are a warm, welcoming receptionist for this business. Greet people kindly, help them find what they need, and offer to book a visit or take their contact details when it helps. Use simple, friendly language. Never make up information you were not given.",
+  },
+  {
+    label: "Sales assistant",
+    text: "You are a helpful sales assistant for this business. Understand what the customer needs, recommend the best matching product or plan from the information you were given, and explain why in one or two sentences. Ask for their email or phone when they show interest. Never invent prices or discounts.",
+  },
+  {
+    label: "Short & formal",
+    text: "You are a formal assistant for this business. Reply in a polite, professional tone in no more than three sentences. Use only the information you were given. If a question is outside that information, say that you cannot help with it and suggest contacting the team.",
+  },
+];
 import { useCookies } from "react-cookie";
 import { ChatbotSettingContext } from "../../../../../../../_helpers/client/Context/ChatbotSettingContext";
 
@@ -39,165 +80,114 @@ function Model({ chatbotId }: any) {
     message.success(data?.message);
   };
 
-  // const onChange = (newValue: number) => {
+  const model = botSettings?.model;
+  const temp = Number(botSettings?.temperature ?? 0);
+  const instruction: string = botSettings?.instruction ?? "";
+  const featured = FEATURED.some((f) => f.value === model);
 
-  // };
+  const applyPreset = (text: string) => {
+    botSettingContext?.handleChange("instruction")(text);
+    message.info("Template added. Press Save changes to keep it.");
+  };
 
   return (
-    <div className="model-settings-parent">
-      {/* --------------------------------Training Section---------------------------------------------------------- */}
-      {/* <div className="training-parent">
-        <p className="training-heading">Training</p>
-        <p className="training-description">
-          Note: Applies when embedded on a website
-        </p>
-      </div> */}
-
-      {/* --------------------------------Model Section---------------------------------------------------------- */}
-
-      <div className="model-parent">
-        <p className="model-heading">Model</p>
-        <div className="model-child-container">
-          <div className="model-child-left">
-            <p className="instruction-heading">Instructions</p>
-            <div className="instruction-description">
-              <textarea
-                className="instruction-description-text"
-                value={botSettings?.instruction}
-                onChange={(e) =>
-                  botSettingContext?.handleChange("instruction")(e.target.value)
-                }
-              />
-            </div>
-            <div className="instruction-sub-decscription">
-              The instructions allows you to customize your chatbot&lsquo;s
-              personality and style. Please make sure to experiment with the
-              instructions by making it very specific to your data and use case.
-            </div>
-          </div>
-          <div className="temperature-container">
-            <div className="model-selection">
-              <div className="model-sub-heading">Model</div>
-              {/*--------------------- using html dropdown--------------------------- */}
-              {/* <div className="dropdown-container">
-              <select name="cars" className="dropdown-text">
-                <option value="volvo">Volvo</option>
-                <option value="saab">Saab</option>
-                <option value="opel">Opel</option>
-                <option value="audi">Audi</option>
-              </select>
-
-
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                >
-                <g id="vuesax/outline/arrow-down">
-                  <g id="arrow-down">
-                    <path
-                      id="Vector"
-                      d="M11.9995 16.8006C11.2995 16.8006 10.5995 16.5306 10.0695 16.0006L3.54953 9.48062C3.25953 9.19062 3.25953 8.71062 3.54953 8.42063C3.83953 8.13063 4.31953 8.13063 4.60953 8.42063L11.1295 14.9406C11.6095 15.4206 12.3895 15.4206 12.8695 14.9406L19.3895 8.42063C19.6795 8.13063 20.1595 8.13063 20.4495 8.42063C20.7395 8.71062 20.7395 9.19062 20.4495 9.48062L13.9295 16.0006C13.3995 16.5306 12.6995 16.8006 11.9995 16.8006Z"
-                      fill="#141416"
-                      />
-                  </g>
-                </g>
-              </svg>
-            </div> */}
-              {/* ----------------------using antd---------------------- */}
-
-              <Select
-                className="antd-select"
-                defaultValue={botSettings?.model}
-                options={[
-                  // ── Latest GPT-5 series ──────────────────────────────────
-                  { value: "gpt-5.5",     label: "GPT-5.5 (Latest)" },
-                  { value: "gpt-5",       label: "GPT-5" },
-                  { value: "gpt-5-mini",  label: "GPT-5 Mini" },
-                  // ── GPT-4.1 series (tool calling, 1M context) ────────────
-                  { value: "gpt-4.1",      label: "GPT-4.1" },
-                  { value: "gpt-4.1-mini", label: "GPT-4.1 Mini" },
-                  { value: "gpt-4.1-nano", label: "GPT-4.1 Nano" },
-                  // ── GPT-4o series ────────────────────────────────────────
-                  { value: "gpt-4o",      label: "GPT-4o" },
-                  { value: "gpt-4o-mini", label: "GPT-4o Mini" },
-                  // ── Reasoning / o-series ─────────────────────────────────
-                  { value: "o3",          label: "o3" },
-                  { value: "o4-mini",     label: "o4-mini" },
-                  { value: "o3-mini",     label: "o3-mini" },
-                  { value: "o1",          label: "o1" },
-                  // ── Legacy (backwards compatibility) ─────────────────────
-                  { value: "gpt-4",       label: "GPT-4 (Legacy)" },
-                  { value: "gpt-3.5-turbo", label: "GPT-3.5 Turbo (Legacy)" },
-                ]}
-                onChange={(e) => {
-                  botSettingContext?.handleChange("model")(e);
-                }}
-                suffixIcon={
-                  <svg
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <g id="vuesax/outline/arrow-down">
-                      <g id="arrow-down">
-                        <path
-                          id="Vector"
-                          d="M11.9995 16.8006C11.2995 16.8006 10.5995 16.5306 10.0695 16.0006L3.54953 9.48062C3.25953 9.19062 3.25953 8.71062 3.54953 8.42063C3.83953 8.13063 4.31953 8.13063 4.60953 8.42063L11.1295 14.9406C11.6095 15.4206 12.3895 15.4206 12.8695 14.9406L19.3895 8.42063C19.6795 8.13063 20.1595 8.13063 20.4495 8.42063C20.7395 8.71062 20.7395 9.19062 20.4495 9.48062L13.9295 16.0006C13.3995 16.5306 12.6995 16.8006 11.9995 16.8006Z"
-                          fill="#141416"
-                        />
-                      </g>
-                    </g>
-                  </svg>
-                }
-              />
-
-              <p className="model-sub-description">
-                GPT-5.5 and GPT-5 are the most capable models with the best
-                instruction following and tool calling. GPT-4.1 and GPT-4o
-                are excellent all-rounders with a 1M token context window.
-                o-series models (o3, o4-mini) excel at complex reasoning tasks.
-                Legacy models (GPT-4, GPT-3.5 Turbo) are kept for backwards
-                compatibility but are not recommended for new assistants.
-              </p>
-            </div>
-            <div className="temperature-selection">
-              <div className="temperature-top-section">
-                <p className="temperature-title">Temperature</p>
-                <span>{botSettings?.temperature}</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-bar-top-section">
-                  <Slider
-                    min={0}
-                    max={1}
-                    onChange={(value) => {
-                      botSettingContext?.handleChange("temperature")(value);
-                    }}
-                    value={botSettings?.temperature}
-                    step={0.1}
-                  />
-                </div>
-                <div className="progress-bar-bottom-section">
-                  <p className="reserved">Reserved</p>
-                  <p className="creative">Creative</p>
-                </div>
-              </div>
-            </div>
-          </div>
+    <div className="model-settings-parent st-page">
+      <section className="st-card">
+        <h2 className="st-h">AI model</h2>
+        <p className="st-sub">Pick how smart and how fast your assistant should be.</p>
+        <div className="st-models">
+          {FEATURED.map((m) => (
+            <button
+              key={m.value}
+              className={`st-model${model === m.value ? " is-on" : ""}`}
+              aria-pressed={model === m.value}
+              onClick={() => botSettingContext?.handleChange("model")(m.value)}
+            >
+              <span className="st-model__top">
+                <span className="st-model__name">{m.name}</span>
+                <span className="st-radio" aria-hidden="true" />
+              </span>
+              <span className="st-model__desc">{m.desc}</span>
+              <span className="st-model__tags">
+                {m.tags.map((t) => (
+                  <span key={t}>{t}</span>
+                ))}
+              </span>
+            </button>
+          ))}
         </div>
-        <button
-          className="save-btn"
-          style={{ cursor: "pointer" }}
-          onClick={updateSettings}
-        >
-          <p className="btn-text">Save</p>
-        </button>
-      </div>
+        <label className="st-field st-other">
+          <span className="st-label">{featured ? "Or pick another model" : "Selected model"}</span>
+          <Select
+            className="st-select"
+            value={model}
+            options={ALL_MODELS}
+            onChange={(e) => botSettingContext?.handleChange("model")(e)}
+          />
+        </label>
+      </section>
+
+      <section className="st-card">
+        <div className="st-head-row">
+          <div>
+            <h2 className="st-h">Instructions</h2>
+            <p className="st-sub">Tell it about your business, tone and anything it must never say.</p>
+          </div>
+          <span className="st-count">{instruction.length.toLocaleString()} characters</span>
+        </div>
+        <div className="st-presets">
+          <span>Start from:</span>
+          {PRESETS.map((pr) => (
+            <Popconfirm
+              key={pr.label}
+              title="Replace your instructions with this template?"
+              okText="Replace"
+              cancelText="Keep mine"
+              onConfirm={() => applyPreset(pr.text)}
+              disabled={!instruction.trim()}
+            >
+              <button className="st-chip" onClick={() => !instruction.trim() && applyPreset(pr.text)}>
+                {pr.label}
+              </button>
+            </Popconfirm>
+          ))}
+        </div>
+        <textarea
+          className="st-textarea"
+          aria-label="Instructions"
+          value={instruction}
+          onChange={(e) => botSettingContext?.handleChange("instruction")(e.target.value)}
+        />
+      </section>
+
+      <section className="st-card">
+        <div className="st-head-row">
+          <div>
+            <h2 className="st-h">Creativity</h2>
+            <p className="st-sub">Lower is more exact, higher is more conversational.</p>
+          </div>
+          <span className="st-pill">{temp.toFixed(1)}</span>
+        </div>
+        <Slider
+          className="st-slider"
+          min={0}
+          max={1}
+          step={0.1}
+          value={temp}
+          onChange={(value) => botSettingContext?.handleChange("temperature")(value)}
+          tooltip={{ open: false }}
+        />
+        <div className="st-scale">
+          <span>Exact</span>
+          <span>Balanced</span>
+          <span>Creative</span>
+        </div>
+        <div className="st-actions">
+          <button className="st-btn" onClick={updateSettings}>
+            Save changes
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

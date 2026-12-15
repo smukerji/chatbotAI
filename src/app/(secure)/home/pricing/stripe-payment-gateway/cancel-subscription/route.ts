@@ -1,33 +1,13 @@
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
-import { NextApiRequest, NextApiResponse } from "next";
-import Stripe from "stripe";
 
-const cancelSubscription = async (
-  req: NextApiRequest,
-  res: NextApiResponse
-) => {
-  const stripeKey: any = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;
-  try {
-    const stripe = new Stripe(stripeKey);
-    const { subscriptionId } = req.body;
-
-    const deletedSubscription = await stripe.subscriptions.cancel(
-      subscriptionId
-    );
-
-    res.status(200).json({
-      code: "subscription_deleted",
-      deletedSubscription,
-    });
-  } catch (e) {
-    console.error(e);
-    res.status(400).json({
-      code: "subscription_deletion_failed",
-      error: e,
-    });
-  }
-};
+/// Not used by the app, and unsafe as written: it cancelled any Stripe
+/// subscription id sent by the browser. Plans are cancelled from
+/// Billing & usage (home/BillingAndUsage/api/cancel-plan), which only acts on
+/// the logged-in user's own plan.
+async function gone() {
+  return { status: 410, message: "This endpoint is no longer available." };
+}
 
 module.exports = apiHandler({
-  DELETE: cancelSubscription,
+  DELETE: gone,
 });

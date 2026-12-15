@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireUserId } from "@/app/_helpers/server/currentUser";
 import clientPromise from "@/db";
 import Stripe from "stripe";
 import { ObjectId } from "mongodb";
@@ -13,7 +14,9 @@ module.exports = apiHandler({
 async function updateUserPaymentMethod(req: any, res: NextResponse) {
   if (req.method === "POST") {
     try {
-      let { paymentId, u_id } = await req.json();
+      let { paymentId } = await req.json();
+      // who is asking comes from the login, never from the request body
+      const u_id = await requireUserId();
       const db = (await clientPromise!).db();
       const collection = db.collection("users");
 

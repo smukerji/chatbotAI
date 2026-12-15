@@ -823,3 +823,28 @@ Header a {
     cursor: pointer;
   }
 }
+
+/*------------------------------------------V2 app theme (Royal & warm)----------------------------------------------*/
+/* `tr-app` is set on <body> for every non-marketing page (LayoutWrapper). */
+body.tr-app {
+  background: #faf7f2;
+  color: #3d3833;
+}
+body.tr-app * {
+  font-family: "Nunito Sans", -apple-system, "Segoe UI", sans-serif;
+}
+body.tr-app :is(h1, h2, h3, h4) {
+  font-family: Quicksand, "Nunito Sans", sans-serif !important;
+}
+body.tr-app :is(code, pre, kbd, samp, code *, pre *) {
+  font-family: ui-monospace, "Courier New", monospace;
+}
+body.tr-app .anticon,
+body.tr-app .anticon * {
+  font-family: inherit;
+}
+/* Desktop side menu: shift the page right, no top-bar height to subtract */
+body.has-side-nav main {
+  margin-left: 232px;
+  height: 100%;
+}

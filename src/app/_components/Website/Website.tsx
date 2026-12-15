@@ -1,9 +1,7 @@
 import React, { useContext, useState } from "react";
 import { CreateBotContext } from "../../_helpers/client/Context/CreateBotContext";
 import { Progress, message } from "antd";
-import Image from "next/image";
-import "./website.scss";
-import deleteIcon from "../../../../public/create-chatbot-svgs/delete-icon.svg";
+import "../SourceForms/source-forms.scss";
 import { UserDetailsContext } from "../../_helpers/client/Context/UserDetailsContext";
 
 function Website({
@@ -220,77 +218,76 @@ function Website({
     botContext?.handleChange("crawledList")([]);
   };
 
+  const linkLimit = userDetails?.plan?.websiteCrawlingLimit;
   return (
-    <div className="website-source-container">
-      {/* <Search
-        placeholder="https://www.example.com"
-        enterButton="Fetch Links"
-        size="large"
-        onSearch={onFetch}
-        disabled={loading}
-      /> */}
-      <div className="input-container">
-        <input
-          type="text"
-          className={`${isLoading ? "disabled" : ""}`}
-          placeholder="https://example.com"
-          onChange={(event) =>
-            botContext?.handleChange("crawlLink")(event?.target.value)
-          }
-          disabled={isLoading}
-          value={botDetails?.crawlLink}
-        />
-        <button
-          type="button"
-          className={`${isLoading ? "disabled" : ""}`}
-          onClick={() => onFetch()}
-          disabled={isLoading}
-        >
-          Fetch links
-        </button>
-      </div>
-      <Progress
-        status="active"
-        percent={progress}
-        strokeColor={{ "0%": "#335df3", "100%": "#335df3" }}
-      />
-      <span className="text-note">
-        This will crawl all the links starting with the URL (not including files
-        on the website).
-        <span>
-          {crawledList?.length}
-          <span>/{userDetails?.plan?.websiteCrawlingLimit} links</span>
-        </span>
-      </span>
-      <hr />
-      {crawledList?.length > 0 && (
-        <div className="website-text-container">
-          <h2 className="website-text">Included links</h2>
-          <span onClick={deleteAllLinks}>Delete all</span>
+    <div className="website-source-container sx-stack">
+      <div className="sx-card sx-web">
+        <div className="sx-head">
+          <span className="sx-head__icon sx-head__icon--mint">WWW</span>
+          <div>
+            <h2 className="sx-title">Read your website</h2>
+            <p className="sx-sub">Paste your homepage. It follows the links and learns every page (not files).</p>
+          </div>
         </div>
-      )}
-      <div className="fetched-links-container">
-        {crawledList?.map((item: any, index: number) => {
-          return (
-            <React.Fragment key={index}>
-              <div className="fetched-links">
-                <div className="link">
-                  {/* <Input value={item.url} /> <span>{item.size}</span>{" "} */}
-                  <input value={item.crawlLink} disabled />
-                  <span>{item.charCount}</span>{" "}
-                </div>
-                <Image
-                  //   style={{ color: "red", marginLeft: "5px" }}
-                  //   value={index}
-                  src={deleteIcon}
-                  alt="delete-icon"
-                  onClick={() => deleteLink(index)}
-                />
-              </div>
-            </React.Fragment>
-          );
-        })}
+        <form
+          className="input-container sx-url"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!isLoading) onFetch();
+          }}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7a7168" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>
+          <input
+            type="text"
+            aria-label="Website address"
+            className={`${isLoading ? "disabled" : ""}`}
+            placeholder="https://yourbusiness.com"
+            onChange={(event) => botContext?.handleChange("crawlLink")(event?.target.value)}
+            disabled={isLoading}
+            value={botDetails?.crawlLink}
+          />
+          <button type="submit" className={`sx-btn ${isLoading ? "disabled" : ""}`} disabled={isLoading}>
+            {isLoading ? "Reading…" : "Fetch links"}
+          </button>
+        </form>
+        {isLoading || (progress > 0 && progress < 100) ? (
+          <Progress status="active" percent={progress} strokeColor="#1f3fae" trailColor="#e8edfb" />
+        ) : null}
+        <div className="sx-foot sx-foot--bare">
+          <span className="sx-muted">Tip: start with the page that links to everything, usually the homepage.</span>
+          <span className="sx-count">
+            {crawledList?.length || 0}
+            {linkLimit ? ` / ${linkLimit}` : ""} pages
+          </span>
+        </div>
       </div>
+
+      {crawledList?.length > 0 ? (
+        <section className="sx-card sx-list">
+          <div className="sx-list__head">
+            <h2 className="sx-title sx-title--sm">
+              Included pages <span>· {crawledList.length}</span>
+            </h2>
+            <button className="sx-link-danger" onClick={deleteAllLinks}>
+              Delete all
+            </button>
+          </div>
+          <div className="fetched-links-container">
+            {crawledList.map((item: any, index: number) => (
+              <div className="sx-row" key={index}>
+                <span className="sx-row__dot" aria-hidden="true" />
+                <span className="sx-row__url" title={item.crawlLink}>
+                  {String(item.crawlLink || "").replace(/^https?:\/\//, "")}
+                </span>
+                <span className="sx-row__meta">{Number(item.charCount || 0).toLocaleString()} chars</span>
+                <button className="sx-icon-btn" aria-label={`Remove ${item.crawlLink}`} onClick={() => deleteLink(index)}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

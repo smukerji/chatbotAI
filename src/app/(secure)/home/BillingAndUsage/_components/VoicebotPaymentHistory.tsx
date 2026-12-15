@@ -63,7 +63,7 @@ function VoicebotPaymentHistory() {
       key: "status",
       sorter: (a: any, b: any) => a.status.localeCompare(b.status),
       render: (status: string) => (
-        <span style={{ color: status === "succeeded" ? "#2e58ea" : "red" }}>
+        <span style={{ color: status === "succeeded" ? "#1f3fae" : "red" }}>
           {status.toUpperCase()}
         </span>
       ),

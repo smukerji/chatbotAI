@@ -6,7 +6,7 @@
 
   .billing-head {
     color: var(--Neutral-8, #141416);
-    font-family: sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 30px;
     font-style: normal;
     font-weight: 600;
@@ -32,18 +32,18 @@
       }
       .ant-tabs-tab {
         &:hover {
-          color: #2e58ea;
+          color: #1f3fae;
         }
       }
       .ant-tabs-tab.ant-tabs-tab-active {
         .ant-tabs-tab-btn {
-          color: #2e58ea;
+          color: #1f3fae;
           text-shadow: none;
         }
       }
 
       .ant-tabs-ink-bar {
-        background: #2e58ea;
+        background: #1f3fae;
       }
     }
   }
@@ -65,7 +65,7 @@
 
       .message-head-text {
         color: var(--Neutral-8, #141416);
-        font-family: sans-serif;
+        font-family: "Nunito Sans", sans-serif;
         font-size: 20px;
         font-style: normal;
         font-weight: 500;
@@ -75,7 +75,7 @@
       .message-head-count {
         .message-head-count-used {
           color: var(--Neutral-8, #141416);
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 20px;
           font-style: normal;
           font-weight: 500;
@@ -83,8 +83,8 @@
         }
 
         .message-head-count-limit {
-          color: var(--Neutral-5, #777e90);
-          font-family: sans-serif;
+          color: var(--Neutral-5, #7a7168);
+          font-family: "Nunito Sans", sans-serif;
           font-size: 20px;
           font-style: normal;
           font-weight: 500;
@@ -96,7 +96,7 @@
 
   .plan-head {
     color: var(--Neutral-8, #141416);
-    font-family: sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 24px;
     font-style: normal;
     font-weight: 600;
@@ -112,8 +112,8 @@
     justify-content: space-between;
     align-items: start;
     border-radius: 16px;
-    background: var(--Neutral-1, #fcfcfd);
-    border: 1px solid #e6e8ec;
+    background: var(--Neutral-1, #fffdf9);
+    border: 1px solid #ece5da;
 
     .name-features {
       display: flex;
@@ -128,7 +128,7 @@
         .plan-name {
           text-transform: capitalize;
           color: var(--Neutral-8, #141416);
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 24px;
           font-style: normal;
           font-weight: 600;
@@ -142,11 +142,11 @@
           align-items: center;
           gap: 10px;
           border-radius: 12px;
-          background: var(--Neutral-3, #e6e8ec);
+          background: var(--Neutral-3, #ece5da);
 
           .plan-duration-text {
-            color: var(--Neutral-6, #353945);
-            font-family: sans-serif;
+            color: var(--Neutral-6, #3d3833);
+            font-family: "Nunito Sans", sans-serif;
             font-size: 14px;
             font-style: normal;
             font-weight: 500;
@@ -168,8 +168,8 @@
 
           // margin-top: 24px;
           .next-renewal-date-text {
-            color: var(--Neutral-5, #777e90);
-            font-family: sans-serif;
+            color: var(--Neutral-5, #7a7168);
+            font-family: "Nunito Sans", sans-serif;
             font-size: 20px;
             font-style: normal;
             font-weight: 500;
@@ -178,7 +178,7 @@
 
           .next-renewal-date-date {
             color: var(--Neutral-8, #141416);
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 20px;
             font-style: normal;
             font-weight: 500;
@@ -188,7 +188,7 @@
 
         .more-details {
           .more-details-text {
-            color: var(--Neutral-5, #777e90);
+            color: var(--Neutral-5, #7a7168);
             font-size: 16px;
             font-weight: 500;
             line-height: 24px; /* 150% */
@@ -203,10 +203,10 @@
         }
 
         .plan-message {
-          color: var(--Neutral-5, #777e90);
+          color: var(--Neutral-5, #7a7168);
 
           /* Subtitle/Large */
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 20px;
           font-style: normal;
           font-weight: 500;
@@ -221,8 +221,8 @@
         }
 
         .plan-chatbot {
-          color: var(--Neutral-5, #777e90);
-          font-family: sans-serif;
+          color: var(--Neutral-5, #7a7168);
+          font-family: "Nunito Sans", sans-serif;
           font-size: 20px;
           font-style: normal;
           font-weight: 500;
@@ -256,14 +256,14 @@
         align-items: center;
         gap: 10px;
         border-radius: 12px;
-        background: var(--Primary-7, #2e58ea);
+        background: var(--Primary-7, #1f3fae);
         border: none;
         height: 48px;
 
         .btn-text {
-          color: var(--Neutral-1, #fcfcfd);
+          color: var(--Neutral-1, #fffdf9);
           text-align: center;
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 16px;
           font-style: normal;
           font-weight: 600;
@@ -277,7 +277,7 @@
   .add-ons-detail {
     .add-ons-head {
       color: var(--Neutral-8, #141416);
-      font-family: sans-serif;
+      font-family: "Nunito Sans", sans-serif;
       font-size: 30px;
       font-style: normal;
       font-weight: 600;
@@ -306,8 +306,8 @@
       display: flex;
       // flex-direction: column;
       justify-content: space-between;
-      background-color: #fcfcfd;
-      border: 1px solid #e6e8ec;
+      background-color: #fffdf9;
+      border: 1px solid #ece5da;
       align-items: center;
       margin-top: 20px;
 
@@ -325,7 +325,7 @@
           justify-content: space-between;
 
           .pricing-period {
-            color: #fe632f;
+            color: #f26b38;
           }
         }
       }
@@ -364,11 +364,11 @@
             align-items: center;
             gap: 10px;
             border-radius: 12px;
-            background: var(--Neutral-3, #e6e8ec);
+            background: var(--Neutral-3, #ece5da);
 
             .plan-duration-text {
-              color: var(--Neutral-6, #353945);
-              font-family: sans-serif;
+              color: var(--Neutral-6, #3d3833);
+              font-family: "Nunito Sans", sans-serif;
               font-size: 14px;
               font-style: normal;
               font-weight: 500;
@@ -385,7 +385,7 @@
 
           // margin-top: 24px;
           .next-renewal-date-text {
-            color: var(--Neutral-5, #777e90);
+            color: var(--Neutral-5, #7a7168);
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -409,7 +409,7 @@
         }
 
         .pricing-period {
-          color: var(--Neutral-5, #777e90);
+          color: var(--Neutral-5, #7a7168);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -418,9 +418,9 @@
       }
 
       .pricing-button {
-        background: var(--Primary-2, #ecf0fe);
-        border: #ecf0fe;
-        color: var(--Primary-7, #2e58ea);
+        background: var(--Primary-2, #e8edfb);
+        border: #e8edfb;
+        color: var(--Primary-7, #1f3fae);
         text-align: center;
         font-size: 14px;
         font-style: normal;
@@ -428,8 +428,8 @@
         line-height: 24px;
 
         &:hover {
-          background: var(--Primary-7, #ecf0fe);
-          color: var(--Primary-7, #2e58ea);
+          background: var(--Primary-7, #e8edfb);
+          color: var(--Primary-7, #1f3fae);
         }
       }
 
@@ -456,11 +456,11 @@
         align-items: center;
         gap: 10px;
         border-radius: 12px;
-        background: var(--Primary-2, #ecf0fe);
-        border: #ecf0fe;
+        background: var(--Primary-2, #e8edfb);
+        border: #e8edfb;
 
         .app-integration-price-btn-text {
-          color: var(--Primary-7, #2e58ea);
+          color: var(--Primary-7, #1f3fae);
           text-align: center;
 
           font-size: 14px;
@@ -506,7 +506,7 @@
 
           .left-head-text {
             color: var(--Neutral-8, #141416);
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 48px;
             font-style: normal;
             font-weight: 600;
@@ -520,8 +520,8 @@
           }
         }
         .left-text {
-          color: var(--Neutral-5, #777e90);
-          font-family: sans-serif;
+          color: var(--Neutral-5, #7a7168);
+          font-family: "Nunito Sans", sans-serif;
           font-size: 20px;
           font-style: normal;
           font-weight: 500;
@@ -547,7 +547,7 @@
 
             .ant-collapse-header {
               color: var(--systemGrey-900, #212121);
-              font-family: sans-serif;
+              font-family: "Nunito Sans", sans-serif;
               font-size: 22px;
               font-style: normal;
               font-weight: 600;
@@ -603,7 +603,7 @@
 
       .btn-text-cancel-plan {
         color: var(--Red, #f00000);
-        font-family: sans-serif;
+        font-family: "Nunito Sans", sans-serif;
         font-size: 20px;
         font-style: normal;
         font-weight: 500;
@@ -625,13 +625,13 @@
       align-items: center;
       gap: 10px;
       border-radius: 12px;
-      background: var(--Primary-7, #2e58ea);
+      background: var(--Primary-7, #1f3fae);
       border: none;
 
       .btn-text {
-        color: var(--Neutral-1, #fcfcfd);
+        color: var(--Neutral-1, #fffdf9);
         text-align: center;
-        font-family: sans-serif;
+        font-family: "Nunito Sans", sans-serif;
         font-size: 16px;
         font-style: normal;
         font-weight: 600;
@@ -644,7 +644,7 @@
   .manage-plan {
     color: var(--Neutral-8, #141416);
     margin-top: 40px;
-    font-family: sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 24px;
     font-style: normal;
     font-weight: 600;
@@ -656,8 +656,8 @@
   }
 
   .manage-plan-text {
-    color: var(--Neutral-5, #777e90);
-    font-family: sans-serif;
+    color: var(--Neutral-5, #7a7168);
+    font-family: "Nunito Sans", sans-serif;
     font-size: 16px;
     font-style: normal;
     font-weight: 500;
@@ -673,12 +673,12 @@
     gap: 10px;
     border: none;
     border-radius: 12px;
-    background: var(--Primary-7, #2e58ea);
+    background: var(--Primary-7, #1f3fae);
 
     .btn-text {
-      color: var(--Neutral-1, #fcfcfd);
+      color: var(--Neutral-1, #fffdf9);
       text-align: center;
-      font-family: sans-serif;
+      font-family: "Nunito Sans", sans-serif;
       font-size: 16px;
       font-style: normal;
       font-weight: 600;
@@ -753,10 +753,10 @@
     tbody {
       .ant-table-row-level-1 {
         .ant-table-cell {
-          color: var(--Neutral-5, #777e90) !important;
+          color: var(--Neutral-5, #7a7168) !important;
 
           span {
-            color: var(--Neutral-5, #777e90) !important;
+            color: var(--Neutral-5, #7a7168) !important;
           }
         }
       }
@@ -778,7 +778,7 @@
 .model {
   .ant-modal-body {
     p {
-      color: var(--Neutral-5, #777e90);
+      color: var(--Neutral-5, #7a7168);
 
       font-size: 16px;
       font-style: normal;
@@ -793,7 +793,7 @@
     .ant-btn-primary {
       border-radius: 12px;
       background: #db0000;
-      color: var(--Neutral-1, #fcfcfd);
+      color: var(--Neutral-1, #fffdf9);
       text-align: center;
       height: 52px;
       font-size: 16px;
@@ -811,7 +811,7 @@
 
     .ant-btn-default {
       border-radius: 12px;
-      background: var(--Neutral-3, #e6e8ec);
+      background: var(--Neutral-3, #ece5da);
       color: var(--Neutral-8, #141416);
       text-align: center;
       font-size: 16px;
@@ -820,13 +820,13 @@
       line-height: 28px;
       /* 175% */
       height: 52px;
-      border-color: #e6e8ec;
+      border-color: #ece5da;
       box-shadow: none;
 
       &:hover {
-        background: #e6e8ec;
+        background: #ece5da;
         color: #141416;
-        border-color: #e6e8ec;
+        border-color: #ece5da;
       }
     }
   }
@@ -849,13 +849,13 @@
 
       .ant-modal-body {
         .description {
-          color: var(--Neutral-5, #777e90);
+          color: var(--Neutral-5, #7a7168);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
           line-height: 24px; /* 150% */
           padding-bottom: 20px;
-          border-bottom: 1px solid #e6e8ec;
+          border-bottom: 1px solid #ece5da;
         }
 
         .features {
@@ -900,7 +900,7 @@
 
     .ant-modal-body {
       p {
-        color: var(--Neutral-5, #777e90);
+        color: var(--Neutral-5, #7a7168);
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -918,8 +918,8 @@
       .ant-btn-default {
         padding: 12px 16px;
         border-radius: var(--rounded-xl, 12px);
-        border: 1px solid var(--Primary-7, #2e58ea);
-        color: #2e58ea;
+        border: 1px solid var(--Primary-7, #1f3fae);
+        color: #1f3fae;
         height: 48px;
         font-size: 16px;
       }
@@ -965,10 +965,10 @@
     }
 
     .usage-card {
-      background: #fcfcfd;
+      background: #fffdf9;
       border-radius: 8px;
       padding: 1rem;
-      border: 1px solid #e6e8ec;
+      border: 1px solid #ece5da;
 
       .usage-headline {
         display: flex;
@@ -978,7 +978,7 @@
 
       .usage-title {
         font-size: 20px;
-        color: #353945;
+        color: #3d3833;
       }
 
       .usage-value {
@@ -990,7 +990,7 @@
 
       .usage-subtitle {
         font-size: 16px;
-        color: #777e90;
+        color: #7a7168;
       }
     }
   }
@@ -1008,7 +1008,7 @@
       font-size: 1rem;
 
       label {
-        color: var(--Neutral-6, #353945);
+        color: var(--Neutral-6, #3d3833);
         font-size: 16px;
         line-height: 24px; /* 150% */
       }
@@ -1023,11 +1023,11 @@
         .ant-row {
           label {
             font-size: 16px;
-            color: #353945;
+            color: #3d3833;
           }
 
           input {
-            border: 1px solid #e6e8ec;
+            border: 1px solid #ece5da;
             border-radius: 12px;
             font-size: 16px;
 
@@ -1043,14 +1043,14 @@
       height: 42px;
       width: 100%;
       font-weight: 600;
-      background: #2e58ea;
+      background: #1f3fae;
       color: white;
       border: none;
       border-radius: 16px;
       cursor: pointer;
 
       &:hover {
-        background: #2e58ea;
+        background: #1f3fae;
       }
     }
   }

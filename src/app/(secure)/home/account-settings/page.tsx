@@ -25,8 +25,9 @@ function AccountSettings() {
   } else if (status === 'authenticated' || cookies?.userId) {
     return (
       <>
-        <div className='account-setting-container'>
-          <p className='acc-setting-heading'>Account Settings</p>
+        <div className='account-setting-container av2-page'>
+          <h1 className='acc-setting-heading'>Account</h1>
+          <p className='av2-page-sub'>Your profile and how you sign in.</p>
 
           <AccountForm />
         </div>

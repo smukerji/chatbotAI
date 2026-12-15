@@ -79,8 +79,8 @@ function ShopifySecretModal({ imageUrl, isOpen, setIsOpen }: any) {
           AssistantFlowStep.CHOOSE_INDUSTRY_EXPERT
         );
       }}
-      cancelButtonProps={{ style: { backgroundColor: "#E6E8EC" } }}
-      okButtonProps={{ style: { backgroundColor: "#2e58ea", color: "white" } }}
+      cancelButtonProps={{ style: { backgroundColor: "#ece5da" } }}
+      okButtonProps={{ style: { backgroundColor: "#1f3fae", color: "white" } }}
     >
       <div className="modal-content-container">
         <div className="header">

@@ -307,3 +307,39 @@ export async function engineRegisterBot(chatbotId: string, profile: EngineBotPro
   }
   notLinkedUntil.delete(chatbotId);
 }
+
+/**
+ * Owner-facing customer memory (engine /engine/bots/{id}/customers...). `path`
+ * is relative to that prefix ("" lists; "<id>/notes" adds a note). Returns the
+ * engine's status and JSON body so the API route can pass both through.
+ */
+export async function engineCustomers(
+  chatbotId: string,
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  query?: URLSearchParams,
+  body?: unknown,
+): Promise<{ status: number; data: any }> {
+  if (!engineEnabled()) return { status: 503, data: { error: "engine_disabled" } };
+  const qs = query && query.toString() ? `?${query}` : "";
+  const url = `${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/customers${path ? `/${path}` : ""}${qs}`;
+  try {
+    const r = await fetch(url, {
+      method,
+      cache: "no-store",
+      headers: { "X-Engine-Key": ENGINE_KEY, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(15_000),
+    });
+    const text = await r.text();
+    let data: any = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = { error: text.slice(0, 200) };
+    }
+    return { status: r.status, data };
+  } catch {
+    return { status: 502, data: { error: "engine_unreachable" } };
+  }
+}

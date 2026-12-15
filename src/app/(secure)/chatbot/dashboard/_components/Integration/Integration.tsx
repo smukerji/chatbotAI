@@ -1,5 +1,5 @@
 import { parseChatbotParam } from "@/app/_helpers/client/chatbotParam";
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import "./integration.scss";
 import Image from "next/image";
 import whatsAppIcon from "../../../../../../../public/svgs/whatsapp-icon.svg";
@@ -13,10 +13,59 @@ import { Spin, message } from "antd";
 import { useRouter, useSearchParams } from "next/navigation";
 import SlackModal from "../Modal/SlackModal";
 import TelegramModal from "../Modal/TelegramModal";
-import { EditOutlined, InfoCircleOutlined } from "@ant-design/icons";
-import editIcon from "../../../../../../../public/sections-images/common/edit.svg";
-import viewIcon from "../../../../../../../public/eye-close-svgrepo-com.svg";
 import CustomModal from "../CustomModal/CustomModal";
+import { CreateBotContext } from "../../../../../_helpers/client/Context/CreateBotContext";
+
+type CardState = "on" | "off" | "plan" | "loading";
+const STATE_LABEL: Record<CardState, string> = {
+  on: "Connected",
+  off: "Not connected",
+  plan: "Needs a plan",
+  loading: "Checking…",
+};
+
+function IntegrationCard({
+  tile,
+  name,
+  desc,
+  state,
+  cta,
+  onCta,
+  onGuide,
+}: {
+  tile: React.ReactNode;
+  name: string;
+  desc: string;
+  state: CardState;
+  cta: string;
+  onCta: () => void;
+  onGuide?: () => void;
+}) {
+  return (
+    <div className={`iv2-card is-${state}`}>
+      <div className="iv2-card__top">
+        {tile}
+        <span className={`iv2-chip iv2-chip--${state}`}>
+          {state === "loading" ? <Spin size="small" /> : null} {STATE_LABEL[state]}
+        </span>
+      </div>
+      <div>
+        <div className="iv2-card__name">{name}</div>
+        <div className="iv2-card__desc">{desc}</div>
+      </div>
+      <div className="iv2-card__foot">
+        <button className={`iv2-btn iv2-btn--${state}`} onClick={onCta} disabled={state === "loading"}>
+          {cta}
+        </button>
+        {onGuide ? (
+          <button className="iv2-guide" onClick={onGuide}>
+            How it works
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 function Integration({ isPlanNotification, setIsPlanNotification }: any) {
   //This state if for telegram modal open close
@@ -45,6 +94,8 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
   //This state is for checking if telegram is connected
   const [isTelegramConnected, setIsTelegramConnected] =
     useState<boolean>(false);
+  const botContext: any = useContext(CreateBotContext);
+  const [calendarConnected, setCalendarConnected] = useState<boolean | null>(null);
   const params: any = useSearchParams();
 
   const chatbot = (parseChatbotParam(params.get("chatbot")) ?? { id: "" });
@@ -191,13 +242,22 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
   }, [isTelegramEdit]);
 
   useEffect(() => {
+    if (!chatbot.id) return;
+    fetch(`${process.env.NEXT_PUBLIC_WEBSITE_URL}api/integrations/google-calendar/status?chatbotId=${chatbot.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setCalendarConnected(!!d?.connected))
+      .catch(() => setCalendarConnected(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatbot.id]);
+
+  useEffect(() => {
     checkWhatsappAvailability();
     fetchWhatsappDetails();
     fetchWhatsAppQRStatus();
   }, []);
 
   return (
-    <div className="integration-container">
+    <div className="integration-container iv2">
       <CustomModal
         open={isPlanNotification}
         setOpen={setIsPlanNotification}
@@ -216,222 +276,84 @@ function Integration({ isPlanNotification, setIsPlanNotification }: any) {
       {/*------------------------------------------WhatsApp Business (official, Embedded Signup)----------------------*/}
       <WhatsAppConnect chatbotId={chatbot.id} />
 
-      {/*------------------------------------------Whatsapp-integration----------------------------------------------*/}
-      <div
-        className="integration i-btn"
-        style={{ zIndex: isPlanNotification ? -1 : 0 }}
-      >
-        <div className="name">
-          <Image src={whatsAppIcon} alt="whatsapp-icon" loading="eager" />
-          <span>Add to Whatsapp</span>
-          {whatsappConnectbtn && (
-            <Image
-              src={editIcon}
-              alt="edit"
-              onClick={onEditHandler}
-              className="whatsapp-edit-icon-s"
-            />
-          )}
-        </div>
-        <>
-          {loader ? (
-            <div className="integration-loading" style={{ opacity: isPlanNotification ? 0 : 1 }}>
-              <Spin size="small" /> <span>Checking…</span>
-            </div>
-          ) : (
-            <>
-              {isWhatappVerified ? (
-                <>
-                  {whatsappConnectbtn ? (
-                    <div className="action">Connected</div>
-                  ) : (
-                    <div className="action" onClick={openWhatsAppModal}>
-                      Connect
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div
-                  className="action"
-                  onClick={() => {
-                    router.push(
-                      `${process.env.NEXT_PUBLIC_WEBSITE_URL}home/pricing`
-                    );
-                  }}
-                >
-                  Subscription required
-                </div>
-              )}
-            </>
-          )}
-        </>
-        <div
-          // style={{ position: isPlanNotification ? "unset" : "relative" }}
-          className="telegram-i-btn"
-          // onClick={() => router.push(`dashboard/whatsapp-integration-guide`)}
-          onClick={() =>
-            router.push(`dashboard/integration-guide?guide=whatsapp`)
-          }
-        >
-          <InfoCircleOutlined />
-        </div>
+      <div className="iv2-head">
+        <h2>More channels and tools</h2>
+        <span>
+          {[true, calendarConnected, whatsappConnectbtn, isWhatsAppQRConnected, isTelegramEdit, isSlackConnected].filter(Boolean).length} connected
+        </span>
       </div>
 
-      {/*------------------------------------------WhatsApp QR / Personal integration----------------------------------------------*/}
-      <div
-        className="integration i-btn"
-        style={{ zIndex: isPlanNotification ? -1 : 0 }}
-      >
-        <div className="name">
-          <Image src={whatsAppIcon} alt="whatsapp-qr-icon" loading="eager" />
-          <span>WhatsApp (QR / Personal)</span>
-          {isWhatsAppQRConnected && (
-            <Image
-              src={editIcon}
-              alt="edit"
-              onClick={() => setIsWhatsAppQRModalOpen(true)}
-              className="whatsapp-edit-icon-s"
-            />
-          )}
-        </div>
-        <>
-          {whatsAppQRLoader ? (
-            <div className="integration-loading" style={{ opacity: isPlanNotification ? 0 : 1 }}>
-              <Spin size="small" /> <span>Checking…</span>
-            </div>
-          ) : (
-            <>
-              {isWhatsAppQRConnected ? (
-                <div className="action">Connected</div>
-              ) : (
-                <div
-                  className="action"
-                  onClick={() => setIsWhatsAppQRModalOpen(true)}
-                >
-                  Connect
-                </div>
-              )}
-            </>
-          )}
-        </>
-        <div className="telegram-i-btn">
-          <InfoCircleOutlined />
-        </div>
-      </div>
+      <section className="iv2-grid" style={{ zIndex: isPlanNotification ? -1 : 0 }}>
+        {/* website widget */}
+        <IntegrationCard
+          tile={<span className="iv2-tile iv2-tile--web">WEB</span>}
+          name="Website widget"
+          desc="Chat bubble or full-page chat on your own site."
+          state="on"
+          cta="Get the code"
+          onCta={() => botContext?.handleChange("editChatbot")("embedSite")}
+        />
 
-      {/*------------------------------------------Telegram-integration----------------------------------------------*/}
+        {/* google calendar */}
+        <IntegrationCard
+          tile={<span className="iv2-tile iv2-tile--gc">GC</span>}
+          name="Google Calendar"
+          desc="Let the booking agent check free times and add visits."
+          state={calendarConnected === null ? "loading" : calendarConnected ? "on" : "off"}
+          cta={calendarConnected ? "Manage" : "Connect"}
+          onCta={() => botContext?.handleChange("editChatbot")("bookings")}
+        />
 
-      <div
-        className="integration i-btn"
-        style={{ zIndex: isPlanNotification ? -1 : 0 }}
-      >
-        <div className="name">
-          <Image
-            className="telegram-img"
-            src={telegramIcon}
-            alt="telegram-icon"
-            loading="eager"
-          />
-          <span>Add to Telegram</span>
-          {isTelegramEdit && (
-            <Image
-              src={editIcon}
-              alt="edit"
-              className="telegram-edit-icon-s"
-              onClick={() => {
-                setIsTelegramModalOpen(true);
-              }}
-            />
-          )}
-        </div>
-        <div className="telegram-action">
-          {telegramLoader ? (
-            <div className="integration-loading" style={{ opacity: isPlanNotification ? 0 : 1 }}>
-              <Spin size="small" /> <span>Checking…</span>
-            </div>
-          ) : (
-            <>
-              {isTelegramVerified ? (
-                <>
-                  {isTelegramEdit ? (
-                    "Connected"
-                  ) : (
-                    <div
-                      onClick={() => {
-                        setIsTelegramModalOpen(true);
-                      }}
-                    >
-                      Connect
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div
-                  className="telegram-action"
-                  onClick={() => {
-                    router.push(
-                      `${process.env.NEXT_PUBLIC_WEBSITE_URL}home/pricing`
-                    );
-                  }}
-                >
-                  Subscription required
-                </div>
-              )}
-            </>
-          )}
-        </div>
-        <div
-          // style={{ position: isPlanNotification ? "unset" : "relative" }}
-          className="telegram-i-btn"
-          // onClick={() => router.push(`dashboard/telegram-guide`)}
-          onClick={() =>
-            router.push(`dashboard/integration-guide?guide=telegram`)
-          }
-        >
-          <InfoCircleOutlined />
-        </div>
-      </div>
-      {/* -----------------------------------------Slack-integration------------------------------------------------------------- */}
-      <div
-        className="integration i-btn"
-        style={{ zIndex: isPlanNotification ? -1 : 0 }}
-      >
-        <div className="name">
-          <Image src={slackIcon} alt="slack-icon" height={35} width={35} loading="eager" />
-          <span>Add to Slack</span>
-          {isSlackConnected && (
-            <Image
-              src={editIcon}
-              alt="edit"
-              className="slack-edit-icon"
-              onClick={() => setIsSlackModalOpen(true)}
-            />
-          )}
-        </div>
-        <>
-          {isSlackConnected ? (
-            <>
-              <div className="view">Connected</div>
-            </>
-          ) : (
-            <>
-              <div className="action" onClick={() => setIsSlackModalOpen(true)}>
-                Connect
-              </div>
-            </>
-          )}
-        </>
+        {/* whatsapp api (manual) */}
+        <IntegrationCard
+          tile={<span className="iv2-tile iv2-tile--wa"><Image src={whatsAppIcon} alt="" width={26} height={26} /></span>}
+          name="WhatsApp API (manual)"
+          desc="Connect a WhatsApp Cloud API number with your own keys."
+          state={loader ? "loading" : !isWhatappVerified ? "plan" : whatsappConnectbtn ? "on" : "off"}
+          cta={!isWhatappVerified ? "See plans" : whatsappConnectbtn ? "Edit" : "Connect"}
+          onCta={() => {
+            if (!isWhatappVerified) router.push(`${process.env.NEXT_PUBLIC_WEBSITE_URL}home/pricing`);
+            else if (whatsappConnectbtn) onEditHandler();
+            else openWhatsAppModal();
+          }}
+          onGuide={() => router.push(`dashboard/integration-guide?guide=whatsapp`)}
+        />
 
-        <div
-          // style={{ position: isPlanNotification ? "unset" : "relative" }}
-          className="telegram-i-btn"
-          // onClick={() => router.push(`dashboard/slack-integration-guide`)}
+        {/* whatsapp qr */}
+        <IntegrationCard
+          tile={<span className="iv2-tile iv2-tile--qr">QR</span>}
+          name="WhatsApp (QR)"
+          desc={isWhatsAppQRConnected && whatsAppQRPhone ? `Connected to ${whatsAppQRPhone}.` : "Use a personal WhatsApp by scanning a QR code."}
+          state={whatsAppQRLoader ? "loading" : isWhatsAppQRConnected ? "on" : "off"}
+          cta={isWhatsAppQRConnected ? "Manage" : "Scan QR"}
+          onCta={() => setIsWhatsAppQRModalOpen(true)}
+        />
 
-          onClick={() => router.push(`dashboard/integration-guide?guide=slack`)}
-        >
-          <InfoCircleOutlined />
-        </div>
-      </div>
+        {/* telegram */}
+        <IntegrationCard
+          tile={<span className="iv2-tile iv2-tile--tg"><Image src={telegramIcon} alt="" width={26} height={26} /></span>}
+          name="Telegram"
+          desc="Answer customers on Telegram with your own bot."
+          state={telegramLoader ? "loading" : !isTelegramVerified ? "plan" : isTelegramEdit ? "on" : "off"}
+          cta={!isTelegramVerified ? "See plans" : isTelegramEdit ? "Edit" : "Connect"}
+          onCta={() => {
+            if (!isTelegramVerified) router.push(`${process.env.NEXT_PUBLIC_WEBSITE_URL}home/pricing`);
+            else setIsTelegramModalOpen(true);
+          }}
+          onGuide={() => router.push(`dashboard/integration-guide?guide=telegram`)}
+        />
+
+        {/* slack */}
+        <IntegrationCard
+          tile={<span className="iv2-tile iv2-tile--sl"><Image src={slackIcon} alt="" width={26} height={26} /></span>}
+          name="Slack"
+          desc="Answer questions inside your team's Slack."
+          state={isSlackConnected ? "on" : "off"}
+          cta={isSlackConnected ? "Edit" : "Connect"}
+          onCta={() => setIsSlackModalOpen(true)}
+          onGuide={() => router.push(`dashboard/integration-guide?guide=slack`)}
+        />
+      </section>
 
       {/* </div> */}
 

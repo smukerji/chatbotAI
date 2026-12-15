@@ -9,7 +9,7 @@
     .voice-configuration-title {
       color: #23262F;
       /* Subtitle/Large */
-      // font-family: "General Sans";
+      // font-family: "Nunito Sans";
       font-size: 20px;
       font-style: normal;
       font-weight: 500;
@@ -17,9 +17,9 @@
     }
 
     .voice-configuration-description {
-      color: #777E90;
+      color: #7a7168;
       /* Body/Small */
-      // font-family: "General Sans";
+      // font-family: "Nunito Sans";
       font-size: 14px;
       font-style: normal;
       font-weight: 500;
@@ -31,12 +31,12 @@
       padding: 24px;
       flex-direction: column;
       border-radius: 16px;
-      border: 1px solid var(--Neutral-3, #E6E8EC);
-      background: var(--Neutral-1, #FCFCFD);
+      border: 1px solid var(--Neutral-3, #ece5da);
+      background: var(--Neutral-1, #fffdf9);
       margin-top: 1rem;
 
       .provider {
-        color: #353945;
+        color: #3d3833;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -123,7 +123,7 @@
     .title {
       color: #23262F;
       /* Subtitle/Large */
-      // font-family: "General Sans";
+      // font-family: "Nunito Sans";
       font-size: 20px;
       font-style: normal;
       font-weight: 500;
@@ -131,9 +131,9 @@
     }
 
     .description {
-      color: #777E90;
+      color: #7a7168;
       /* Body/Small */
-      // font-family: "General Sans";
+      // font-family: "Nunito Sans";
       font-size: 14px;
       font-style: normal;
       font-weight: 500;
@@ -146,8 +146,8 @@
       flex-direction: column;
       align-items: flex-start;
       border-radius: 16px;
-      border: 1px solid #E6E8EC;
-      background: #FCFCFD;
+      border: 1px solid #ece5da;
+      background: #fffdf9;
       margin-top: 1rem;
 
       .wrapper {
@@ -159,9 +159,9 @@
           width: 50%;
 
           h4 {
-            color: #353945;
+            color: #3d3833;
             /* Body/Medium */
-            // font-family: "General Sans";
+            // font-family: "Nunito Sans";
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -215,7 +215,7 @@
       }
 
       .provider {
-        color: #353945;
+        color: #3d3833;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -272,12 +272,12 @@
         margin-top: 0.5rem;
         font-size: 16px;
         font-style: normal;
-        font-family: "General Sans";
+        font-family: "Nunito Sans";
         font-weight: 500;
         line-height: 24px;
         padding: 12px 16px;
         border-radius: 12px;
-        border: 1px solid #E6E8EC;
+        border: 1px solid #ece5da;
         background: #FFF;
       }
 
@@ -308,7 +308,7 @@
 
           text-align: center;
           /* Body/Medium */
-          // font-family: "General Sans";
+          // font-family: "Nunito Sans";
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -317,9 +317,9 @@
       }
 
       .emotional-detect-description {
-        color: #777E90;
+        color: #7a7168;
         /* Body/Small */
-        // font-family: "General Sans";
+        // font-family: "Nunito Sans";
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -339,7 +339,7 @@
           .emotional-header{
             color:  #23262F;
               /* Body/Medium */
-              // font-family: "General Sans";
+              // font-family: "Nunito Sans";
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -362,7 +362,7 @@
             display: flex;
             justify-content: space-between;
             span{
-              color:  #777E90;
+              color:  #7a7168;
               font-size: 16px;
               font-style: normal;
               font-weight: 500;

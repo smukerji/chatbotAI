@@ -9,11 +9,11 @@
 
     button {
       border-radius: 1000px;
-      background: #F4F5F6;
+      background: #f6f1ea;
       height: 44px;
 
       span {
-        color: #353945;
+        color: #3d3833;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -23,12 +23,12 @@
 
     .filter-btn {
       border-radius: 1000px;
-      background: #F4F5F6;
+      background: #f6f1ea;
       height: 44px;
       border: none;
       box-shadow: none;
       span {
-        color: #353945;
+        color: #3d3833;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -37,15 +37,15 @@
     }
     .filter-btn.active,
     .filter-btn.ant-picker-active {
-      border: 1px solid #2E58EA;
+      border: 1px solid #1f3fae;
       background: #fff;
       span {
-        color: #2E58EA;
+        color: #1f3fae;
       }
     }
     .ant-picker {
       border-radius: 1000px;
-      background: #F4F5F6;
+      background: #f6f1ea;
       height: 44px;
       display: flex;
       align-items: center;
@@ -55,7 +55,7 @@
       }
     }
     .ant-picker-active {
-      border: 1px solid #2E58EA;
+      border: 1px solid #1f3fae;
       background: #fff;
     }
   }
@@ -73,9 +73,9 @@
       max-height: 890px;
       overflow: auto;
       width: 30%;
-      background: #FCFCFD;
+      background: #fffdf9;
       border-radius: 16px;
-      border: 1px solid  #E6E8EC;
+      border: 1px solid  #ece5da;
       padding: 16px;
       .list-items {
         display: flex;
@@ -97,7 +97,7 @@
 
           &:hover {
             border-radius: 8px;
-            background: #E6E8EC;
+            background: #ece5da;
             cursor: pointer;
           }
 
@@ -108,7 +108,7 @@
             justify-content: space-between;
 
             h2 {
-              color: #777E90;
+              color: #7a7168;
               font-size: 14px;
               font-style: normal;
               font-weight: 500;
@@ -116,7 +116,7 @@
             }
 
             p {
-              color: #777E90;
+              color: #7a7168;
               font-size: 14px;
               font-style: normal;
               font-weight: 500;
@@ -164,7 +164,7 @@
         .title{
           color:  #23262F;
           /* Subtitle/Large */
-          // font-family: "General Sans";
+          // font-family: "Nunito Sans";
           font-size: 20px;
           font-style: normal;
           font-weight: 500;
@@ -172,7 +172,7 @@
         }
 
         .description{
-          color:  #777E90;
+          color:  #7a7168;
           font-size: 14px;
           font-style: normal;
           font-weight: 500;
@@ -206,7 +206,7 @@
               }
             }
             .button-text{
-              color: #353945;
+              color: #3d3833;
                 /* Body/Medium */
               font-size: 16px;
               font-style: normal;
@@ -223,7 +223,7 @@
             justify-content: center;
             gap: 12px;
             .download-text{
-              color: #2E58EA;
+              color: #1f3fae;
               font-size: 16px;
               font-style: normal;
               font-weight: 600;
@@ -235,7 +235,7 @@
       }
         .logs-transcript {
           border-radius: 16px;
-          border: 1px solid #E6E8EC;
+          border: 1px solid #ece5da;
           display: flex;
           width: 795px;
           padding: 20px;
@@ -258,7 +258,7 @@
             }
 
             span:not(ant-tabs-tab-icon) {
-              color: #2E58EA;
+              color: #1f3fae;
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -285,7 +285,7 @@
     .ant-spin {
       .ant-spin-dot {
         i {
-          background: #2E58EA;
+          background: #1f3fae;
         }
       }
     }

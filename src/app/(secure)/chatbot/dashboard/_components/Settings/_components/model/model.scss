@@ -10,8 +10,8 @@
     margin-bottom: 56px;
     //styles
     border-radius: 8px;
-    border: 1px solid #e6e8ec;
-    background: #fcfcfd;
+    border: 1px solid #ece5da;
+    background: #fffdf9;
 
     .training-heading {
       color: #141416;
@@ -23,7 +23,7 @@
       line-height: 28px; /* 140% */
     }
     .training-description {
-      color: #777e90;
+      color: #7a7168;
       text-align: center;
 
       /* Body/Medium */
@@ -47,8 +47,8 @@
 
     //style
     border-radius: 8px;
-    border: 1px solid #e6e8ec;
-    background: #fcfcfd;
+    border: 1px solid #ece5da;
+    background: #fffdf9;
 
     .model-heading {
       color: #141416;
@@ -75,7 +75,7 @@
         width: 50%;
 
         .instruction-heading {
-          color: #353945;
+          color: #3d3833;
           text-align: center;
 
           /* Body/Medium */
@@ -93,7 +93,7 @@
           //style
           height: 100%;
           border-radius: 12px;
-          border: 1px solid #e6e8ec;
+          border: 1px solid #ece5da;
           background: #fff;
           .instruction-description-text {
             color: #23262f;
@@ -113,7 +113,7 @@
         .instruction-sub-description {
           align-self: stretch;
           //style
-          color: #777e90;
+          color: #7a7168;
 
           /* Body/Medium */
 
@@ -135,7 +135,7 @@
         //   align-self: stretch;
         //   //style
         //   border-radius: 12px;
-        //   border: 1px solid #e6e8ec;
+        //   border: 1px solid #ece5da;
         //   background: #fff;
         //   .dropdown-text {
         //     appearance: none;
@@ -181,7 +181,7 @@
 
         align-self: stretch;
         .model-sub-heading {
-          color: #353945;
+          color: #3d3833;
           text-align: center;
 
           /* Body/Medium */
@@ -192,7 +192,7 @@
         }
         .model-sub-description {
           align-self: stretch;
-          color: #777e90;
+          color: #7a7168;
 
           /* Body/Medium */
           font-size: 16px;
@@ -205,7 +205,7 @@
           width: 100%;
           height: 48px;
           border-radius: 12px;
-          border: 1px solid #e6e8ec;
+          border: 1px solid #ece5da;
           background: #fff;
 
           // test
@@ -227,7 +227,7 @@
           }
 
           .ant-select-selector {
-            // border-color: #e6e8ec;
+            // border-color: #ece5da;
             border-radius: 12px;
             border: none;
             box-shadow: none;
@@ -246,7 +246,7 @@
           align-items: center;
           align-self: stretch;
           .temperature-title {
-            color: #353945;
+            color: #3d3833;
             text-align: center;
 
             /* Body/Medium */
@@ -256,7 +256,7 @@
             line-height: 24px; /* 150% */
           }
           span {
-            color: #353945;
+            color: #3d3833;
             text-align: center;
 
             /* Body/Medium */
@@ -279,7 +279,7 @@
 
             //style
             stroke-width: 9px;
-            stroke: var(--Neutral-3, #e6e8ec);
+            stroke: var(--Neutral-3, #ece5da);
 
             // .ant-slider {
             //   margin: 0;
@@ -293,7 +293,7 @@
             // .ant-slider .ant-slider-handle {
             //   top: -6px;
             //   &::after {
-            //     background-color: #2e58ea;
+            //     background-color: #1f3fae;
             //     box-shadow: none;
             //     height: 24px;
             //     width: 24px;
@@ -314,7 +314,7 @@
             .ant-slider .ant-slider-handle {
               top: -6px;
               &::after {
-                background-color: #2e58ea;
+                background-color: #1f3fae;
                 box-shadow: none;
                 height: 24px;
                 width: 24px;
@@ -329,7 +329,7 @@
             align-self: stretch;
             margin-top: 17px;
             .reserved {
-              color: #777e90;
+              color: #7a7168;
               text-align: center;
 
               /* Body/Medium */
@@ -339,7 +339,7 @@
               line-height: 24px; /* 150% */
             }
             .creative {
-              color: #777e90;
+              color: #7a7168;
               text-align: center;
 
               /* Body/Medium */
@@ -364,10 +364,10 @@
 
       //style
       border-radius: 12px;
-      background: #2e58ea;
+      background: #1f3fae;
 
       .btn-text {
-        color: #fcfcfd;
+        color: #fffdf9;
         text-align: center;
         font-size: 16px;
         font-style: normal;
@@ -396,6 +396,6 @@
   }
 }
 .ant-select-item-option-selected {
-  background-color: #2e58ea !important;
+  background-color: #1f3fae !important;
   color: white !important;
 }

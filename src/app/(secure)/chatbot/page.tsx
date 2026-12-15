@@ -38,6 +38,7 @@ import voiceAssistantPreview from "../../../../public/voiceBot/voice-bot-preview
 
 import { CreateVoiceBotContext } from "../../_helpers/client/Context/VoiceBotContextApi";
 import VoicebotTableLayout from "./_components/VoicebotTableLayout";
+import AssistantsHome from "./_components/AssistantsHome";
 // import GridIcon from "../../as";
 
 const antIcon = (
@@ -414,6 +415,12 @@ function Chatbot() {
                     "/create-first-assistant?source=voicebot";
   };
 
+  /// Always open the create page: at the plan limit it explains why and links to
+  /// upgrading (the old limit popup is no longer rendered, so the button did nothing).
+  const startNewChatbot = () => {
+    window.location.href = "/create-first-assistant?source=chatbot";
+  };
+
   /// view chatbot
   function openChatbot(id: any) {
     /// send the user to dashboard page
@@ -433,9 +440,45 @@ function Chatbot() {
   if (status === "authenticated" || cookies?.userId) {
     return (
       <div
-        className="chatbot-list-container"
+        className={isVoiceBotActived ? "chatbot-list-container" : "chatbot-list-container is-v2"}
         onClick={() => openMenu && setOpenMenu(null)}
       >
+        {!isVoiceBotActived ? (
+          <>
+            <AssistantsHome
+              chatbotData={chatbotData}
+              loading={loading}
+              voiceCount={voiceAssistantList?.length || 0}
+              onVoice={() => voiceBotActiveDeactiveHandler(true)}
+              onOpen={openChatbot}
+              onNew={startNewChatbot}
+              newDisabled={!!(loading || (user && new Date(user?.endDate) < new Date()))}
+              listType={listType}
+              setListType={setListType}
+              menu={{
+                setChatbotId,
+                openShare: () => setOpenShareModal(true),
+                openRename: () => setOpenRenameModal(true),
+                openDelete: () => setOpenDeleteModal(true),
+                tableProps: {
+                  changeMenu,
+                  openMenu,
+                  openChatbot,
+                  setOpenShareModal,
+                  chatbotId,
+                  setChatbotId,
+                  setOpenDeleteModal,
+                  setOpenRenameModal,
+                },
+              }}
+            />
+            <DeleteModal open={openDeleteModal} setOpen={setOpenDeleteModal} chatbotId={chatbotId} setChangeFlag={setChangeFlag} changeFlag={changeFlag} />
+            <ShareModal open={openShareModal} setOpen={setOpenShareModal} chatbotId={chatbotId} />
+            <RenameModal open={openRenameModal} setOpen={setOpenRenameModal} chatbotId={chatbotId} setChangeFlag={setChangeFlag} changeFlag={changeFlag} />
+          </>
+        ) : null}
+        {isVoiceBotActived ? (
+        <>
         {/*------------------------------------------title----------------------------------------------*/}
         <div className="title-container">
           <div className="title-header-container">
@@ -501,17 +544,7 @@ function Chatbot() {
             ) : (
               <button
                 onClick={() => {
-                  // showModal()
-                  /// check if user has exceeded the number of creation of bots
-                  if (
-                    userDetails?.noOfChatbotsUserCreated + 1 >
-                    userDetails?.plan?.numberOfChatbot
-                  ) {
-                    setOpenLimitModel(true);
-                    return;
-                  }
-
-                  // setOpenNewChatbotNameModal(true);
+                  /// the create page explains the plan limit itself
                   window.location.href =
                     "/create-first-assistant?source=chatbot";
                 }}
@@ -667,6 +700,8 @@ function Chatbot() {
             )}
           </>
         )}
+        </>
+        ) : null}
       </div>
     );
   } else if (status === "unauthenticated") {

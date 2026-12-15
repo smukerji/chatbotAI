@@ -12,7 +12,7 @@
  * surface tone per layer) rather than flat single-color fills; (3) exactly
  * one accent color carries all interactive/brand meaning, reserved for that
  * purpose, not decoration. Applied here on the brand's OWN existing colors,
- * not a new invented palette: #2e58ea (primary, already dominant 64x across
+ * not a new invented palette: #1f3fae (primary, already dominant 64x across
  * the real .scss files) stays the brand blue; --tr-color-primary-dark is
  * that same blue darkened/desaturated into a navy-indigo (not generic
  * black) for dark-chrome surfaces like the bot-switcher rail; and the warm
@@ -34,40 +34,40 @@
   /* Radius scale — every one-off value (9px, 11px, 20px, 24px, 100px, 1000px)
      in the audited files collapses to the nearest of these four. */
   --tr-radius-sm: 8px;
-  --tr-radius-md: 12px;
-  --tr-radius-lg: 16px;
+  --tr-radius-md: 14px;
+  --tr-radius-lg: 20px;
   --tr-radius-pill: 999px;
 
   /* Color palette = the production Torri theme (main branch): white page,
-     #fcfcfd cards with #e6e8ec borders, #2e58ea blue, #141416 headings.
+     #fffdf9 cards with #ece5da borders, #1f3fae blue, #141416 headings.
      The client rejected the dark redesign; new features use these tokens so
      they match the production look. */
-  --tr-color-primary: #2e58ea;
-  --tr-color-primary-hover: #0035f0;
+  --tr-color-primary: #1f3fae;
+  --tr-color-primary-hover: #17318a;
   /* Brand blue darkened + desaturated toward navy-indigo — for dark-chrome
      surfaces (bot rail, dark panels) so they read as "this app's dark mode"
      instead of generic unstyled black. */
-  --tr-color-primary-dark: #ecf0fe;
-  --tr-color-primary-dark-soft: #f4f5f6;
+  --tr-color-primary-dark: #e8edfb;
+  --tr-color-primary-dark-soft: #f6f1ea;
   --tr-color-danger: #dc2626;
   --tr-color-success: #16a34a;
   --tr-color-warning: #d97706;
   /* The one secondary/accent color, reserved for interactive emphasis — the
      same warm orange already dominant across the real chat widget (send
      button, user bubbles, "Connect" links), now named and used on purpose. */
-  --tr-color-accent: #fe632f;
-  --tr-color-accent-hover: #e5521f;
-  --tr-color-accent-soft: rgba(254, 99, 47, 0.1);
+  --tr-color-accent: #f26b38;
+  --tr-color-accent-hover: #d9582a;
+  --tr-color-accent-soft: rgba(242, 107, 56, 0.1);
 
-  --tr-color-bg: #ffffff;          /* page-level background — same on every route */
-  --tr-color-ink: #353945;         /* primary text */
+  --tr-color-bg: #faf7f2;          /* page-level background — same on every route */
+  --tr-color-ink: #3d3833;         /* primary text */
   --tr-color-heading: #141416;     /* headings */
-  --tr-color-muted: #777e90;       /* captions, labels, helper text */
+  --tr-color-muted: #7a7168;       /* captions, labels, helper text */
   --tr-color-muted-soft: #b1b5c3;  /* tertiary / faintest text */
-  --tr-color-border: #e6e8ec;   /* standard card/input border */
+  --tr-color-border: #ece5da;   /* standard card/input border */
   --tr-color-border-strong: #d1d5db;
-  --tr-color-surface: #fcfcfd;     /* card / panel background */
-  --tr-color-surface-alt: #f4f5f6; /* secondary / nested surface */
+  --tr-color-surface: #fffdf9;     /* card / panel background */
+  --tr-color-surface-alt: #f6f1ea; /* secondary / nested surface */
   --tr-color-white: #fff;
 
   /* Type scale */

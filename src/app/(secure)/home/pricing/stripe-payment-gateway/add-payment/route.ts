@@ -4,9 +4,16 @@ import { ObjectId } from "mongodb";
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
 import { must } from "@/app/_helpers/server/must";
 
+/// Not used by the app any more, and unsafe as written (it trusted the browser
+/// for who paid / which subscription to cancel). Stripe's webhook handles
+/// payments; plans are cancelled from Billing & usage.
+async function gone() {
+  return { status: 410, message: "This endpoint is no longer available." };
+}
+
 module.exports = apiHandler({
-  POST: addPaymentDetails,
-  PUT: addPaymentDetailsFail,
+  POST: gone,
+  PUT: gone,
 });
 
 async function addPaymentDetailsFail(req: any, res: NextResponse) {

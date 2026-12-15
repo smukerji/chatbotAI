@@ -87,7 +87,7 @@
   }
 
   .eval-title {
-    font-family: "General Sans", -apple-system, sans-serif;
+    font-family: "Nunito Sans", -apple-system, sans-serif;
     font-size: 32px;
     font-weight: 700;
     line-height: 40px;
@@ -117,7 +117,7 @@
 
 .form-content {
   padding: 32px;
-  background: #fcfcfd;
+  background: #fffdf9;
   border-radius: 10px;
 }
 
@@ -129,8 +129,8 @@
   }
 
   .ant-form-item-label > label {
-    color: #353945;
-    font-family: "General Sans", -apple-system, sans-serif;
+    color: #3d3833;
+    font-family: "Nunito Sans", -apple-system, sans-serif;
     font-size: 14px;
     font-style: normal;
     font-weight: 500;
@@ -143,7 +143,7 @@
     padding: 12px 16px;
     font-size: 14px;
     border-radius: 8px;
-    border: 1px solid #e6e8ec;
+    border: 1px solid #ece5da;
     background: #ffffff;
     color: #1a1a1a;
 
@@ -166,12 +166,12 @@
 
 .section-title {
   margin: 32px 0 16px;
-  font-family: "General Sans", -apple-system, sans-serif;
+  font-family: "Nunito Sans", -apple-system, sans-serif;
   font-size: 14px;
   font-style: normal;
   font-weight: 500;
   line-height: 20px;
-  color: #777e90;
+  color: #7a7168;
 }
 
 .row {
@@ -193,7 +193,7 @@
   align-items: center;
   line-height: 1.2 !important;
   border-radius: 8px !important;
-  border: 1px solid #e6e8ec !important;
+  border: 1px solid #ece5da !important;
 }
 
 .conversation-section {
@@ -208,7 +208,7 @@
     gap: 0;
     background: #ffffff;
     border-radius: 40px;
-    border: 1px solid #e6e8ec;
+    border: 1px solid #ece5da;
     overflow: hidden;
     padding: 3px;
 
@@ -255,7 +255,7 @@
 }
 
 .message-block {
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
   border-radius: 12px;
   // padding: 16px;
   margin-bottom: 16px;
@@ -271,22 +271,22 @@
 
   &.system {
     background: #ffffff;
-    border-color: #e6e8ec;
+    border-color: #ece5da;
   }
 
   &.user {
     background: #ffffff;
-    border-color: #e6e8ec;
+    border-color: #ece5da;
   }
 
   &.assistant {
     background: #ffffff;
-    border-color: #e6e8ec;
+    border-color: #ece5da;
   }
 
   &.tool-response {
     background: #ffffff;
-    border-color: #e6e8ec;
+    border-color: #ece5da;
   }
 }
 
@@ -387,7 +387,7 @@
 
 .system-prompt-label {
   font-size: 12px;
-  color: #777e90;
+  color: #7a7168;
   font-weight: 400;
 }
 
@@ -399,7 +399,7 @@
 
 .turn-label {
   font-size: 12px;
-  color: #777e90;
+  color: #7a7168;
   font-weight: 500;
 }
 
@@ -421,7 +421,7 @@
   padding: 12px;
   font-size: 14px;
   border-radius: 8px;
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
   background: #ffffff;
   color: #1a1a1a;
   font-family: "Courier New", monospace;
@@ -449,7 +449,7 @@
 .turn-mode-toggle {
   display: inline-flex;
   margin-left: 12px;
-  background: #f4f5f6;
+  background: #f6f1ea;
   border-radius: 1000px;
   padding: 2px;
 
@@ -459,7 +459,7 @@
     font-size: 13px;
     font-weight: 500;
     line-height: 20px;
-    color: #353945;
+    color: #3d3833;
     border-radius: 1000px;
     padding: 4px 16px;
     cursor: pointer;
@@ -487,7 +487,7 @@
 .expected-toolcalls {
   background: #f9fafb;
   border-radius: 12px;
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
   padding: 20px;
   margin-top: 16px;
   margin-bottom: 0;
@@ -503,7 +503,7 @@
   .tool-call-arg {
     width: 100%;
     border-radius: 8px;
-    border: 1px solid #e6e8ec;
+    border: 1px solid #ece5da;
     background: #fff;
     padding: 10px 14px;
     font-size: 14px;
@@ -524,7 +524,7 @@
   .arguments-label {
     font-size: 13px;
     font-weight: 600;
-    color: #353945;
+    color: #3d3833;
     margin-bottom: 12px;
     margin-top: 4px;
   }
@@ -596,8 +596,8 @@
 
       &.secondary {
         background: transparent;
-        color: #353945;
-        border: 1px solid #e6e8ec;
+        color: #3d3833;
+        border: 1px solid #ece5da;
 
         &:hover {
           background: #f5f5f5;
@@ -649,21 +649,21 @@
 .toolcall-pill {
   display: inline-flex;
   align-items: center;
-  background: #f4f5f6;
+  background: #f6f1ea;
   color: #222b45;
   border-radius: 8px;
   padding: 6px 12px;
   font-size: 13px;
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
   font-weight: 500;
   gap: 8px;
 }
 
 .toolcall-args-pill {
-  color: #777e90;
+  color: #7a7168;
   font-size: 12px;
   border-radius: 6px;
-  background: #e6e8ec;
+  background: #ece5da;
   padding: 2px 8px;
 }
 
@@ -689,7 +689,7 @@
 
 .action-btn.ant-btn {
   background: #ffffff;
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
   border-radius: 8px;
   padding: 10px 16px;
   height: auto;
@@ -705,7 +705,7 @@
   &:hover {
     background: #f9fafb;
     border-color: #d1d5db;
-    color: #353945;
+    color: #3d3833;
   }
 }
 
@@ -727,7 +727,7 @@
         padding: 0 0 20px 0;
         border-bottom: 1px solid #e8e8e8;
         margin-bottom: 20px;
-        background: #fcfcfd;
+        background: #fffdf9;
 
         .ant-card-head-title {
           padding: 0;
@@ -736,13 +736,13 @@
           font-size: 16px;
           line-height: 24px;
           color: #1a1a1a;
-          font-family: "General Sans", -apple-system, sans-serif;
+          font-family: "Nunito Sans", -apple-system, sans-serif;
         }
       }
 
       .ant-card-body {
         padding: 0 !important;
-        background: #fcfcfd;
+        background: #fffdf9;
       }
     }
   }
@@ -762,13 +762,13 @@
   justify-content: space-between;
   min-height: 40px;
   font-size: 14px;
-  color: #353945;
+  color: #3d3833;
   padding: 0;
   gap: 12px;
 
   span {
-    font-family: "General Sans", -apple-system, sans-serif;
-    color: #353945;
+    font-family: "Nunito Sans", -apple-system, sans-serif;
+    color: #3d3833;
     font-size: 14px;
     font-weight: 400;
     line-height: 20px;
@@ -776,8 +776,8 @@
 
   .add-btn.ant-btn {
     background: #fff;
-    border: 1px solid #e6e8ec;
-    color: #353945;
+    border: 1px solid #ece5da;
+    color: #3d3833;
     border-radius: 8px;
     padding: 0;
     width: 32px;
@@ -943,7 +943,7 @@
   padding: 12px;
   background: #f9fafb;
   border-radius: 8px;
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
 
   &-label {
     font-size: 12px;
@@ -963,7 +963,7 @@
 
     .ant-select-selector {
       background: #ffffff !important;
-      border: 1px solid #e6e8ec !important;
+      border: 1px solid #ece5da !important;
       border-radius: 6px !important;
       height: 32px !important;
       padding: 0 12px !important;
@@ -1024,14 +1024,14 @@
   margin-top: 16px;
   background: #f9fafb;
   border-radius: 12px;
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
   padding: 16px;
 
   .tool-call-input {
     margin-bottom: 12px;
     background: #ffffff;
     border-radius: 6px;
-    border: 1px solid #e6e8ec;
+    border: 1px solid #ece5da;
     height: 36px;
 
     &:focus {
@@ -1063,7 +1063,7 @@
       flex: 1;
       height: 36px;
       border-radius: 6px;
-      border: 1px solid #e6e8ec;
+      border: 1px solid #ece5da;
 
       &:focus {
         border-color: #4361ee;
@@ -1078,7 +1078,7 @@
       width: 32px;
       height: 32px;
       border-radius: 6px;
-      border: 1px solid #e6e8ec;
+      border: 1px solid #ece5da;
       background: #ffffff;
       cursor: pointer;
       color: #ef4444;
@@ -1112,7 +1112,7 @@
     gap: 8px;
     margin-top: 16px;
     padding-top: 12px;
-    border-top: 1px solid #e6e8ec;
+    border-top: 1px solid #ece5da;
 
     .action-btn {
       height: 32px;
@@ -1127,7 +1127,7 @@
 
       &.secondary {
         background: #ffffff;
-        border: 1px solid #e6e8ec;
+        border: 1px solid #ece5da;
         color: #4b5563;
 
         &:hover {
@@ -1186,7 +1186,7 @@
     color: #b1b5c3;
   }
   .add-toolcall-row-second {
-    color: #777e90;
+    color: #7a7168;
     font-size: 16px;
   }
 }
@@ -1276,8 +1276,8 @@
   width: 100%;
   max-width: 336px;
   border-radius: 8px;
-  border: 1px solid #e6e8ec;
-  background: #fcfcfd;
+  border: 1px solid #ece5da;
+  background: #fffdf9;
   box-shadow: none;
 
   .ant-card-head {
@@ -1287,7 +1287,7 @@
 
     .ant-card-head-title {
       padding: 0;
-      font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      font-family: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
         Roboto, sans-serif;
       font-size: 24px;
       font-style: normal;
@@ -1304,7 +1304,7 @@
   .sidebar-section {
     &:not(:last-child) {
       padding-bottom: 24px;
-      border-bottom: 1px solid #e6e8ec;
+      border-bottom: 1px solid #ece5da;
       margin-bottom: 24px;
     }
 
@@ -1315,7 +1315,7 @@
       margin-bottom: 0;
 
       span {
-        font-family: "General Sans", -apple-system, BlinkMacSystemFont,
+        font-family: "Nunito Sans", -apple-system, BlinkMacSystemFont,
           "Segoe UI", Roboto, sans-serif;
         font-size: 16px;
         font-style: normal;
@@ -1354,7 +1354,7 @@
         padding: 0;
         height: auto;
         color: #2a85ff;
-        font-family: "General Sans", -apple-system, BlinkMacSystemFont,
+        font-family: "Nunito Sans", -apple-system, BlinkMacSystemFont,
           "Segoe UI", Roboto, sans-serif;
         font-size: 16px;
         font-style: normal;
@@ -1391,7 +1391,7 @@
     flex-direction: column;
     gap: 24px;
     margin-top: 24px;
-    font-family: "General Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    font-family: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
       Roboto, sans-serif;
 
     .message-bubble {
@@ -1404,18 +1404,18 @@
       }
 
       .message-role {
-        font-family: "General Sans", -apple-system, BlinkMacSystemFont,
+        font-family: "Nunito Sans", -apple-system, BlinkMacSystemFont,
           "Segoe UI", Roboto, sans-serif;
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
         line-height: 20px;
-        color: #777e90;
+        color: #7a7168;
         margin-bottom: 10px;
       }
 
       .message-content {
-        font-family: "General Sans", -apple-system, BlinkMacSystemFont,
+        font-family: "Nunito Sans", -apple-system, BlinkMacSystemFont,
           "Segoe UI", Roboto, sans-serif;
         font-size: 16px;
         font-style: normal;
@@ -1434,7 +1434,7 @@
 
         .message-content {
           background: #f4f4f6;
-          border: 1px solid #e6e8ec;
+          border: 1px solid #ece5da;
           text-align: left;
           padding: 16px 20px;
           max-width: fit-content;
@@ -1450,7 +1450,7 @@
 
         .message-content {
           background: #f4f5fd;
-          border: 1px solid #e6e8ec;
+          border: 1px solid #ece5da;
           text-align: left;
           width: 100%;
           padding: 12px 16px;
@@ -1471,7 +1471,7 @@
   justify-content: space-between;
   align-items: center;
   background: #fff;
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
   border-radius: 20px;
   padding: 6px 14px;
   font-family: "Inter", sans-serif;
@@ -1509,7 +1509,7 @@
         }
 
         .ant-select-selection-item {
-          color: #353945;
+          color: #3d3833;
           font-size: 14px;
           font-weight: 500;
           padding: 0 !important;
@@ -1591,13 +1591,13 @@
   margin-bottom: 16px;
   padding: 8px 12px;
   background: #ffffff;
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
   border-radius: 8px;
 
   .approach-label {
     font-size: 14px;
     font-weight: 500;
-    color: #777e90;
+    color: #7a7168;
     white-space: nowrap;
   }
 
@@ -1616,7 +1616,7 @@
       .ant-select-selection-item {
         font-size: 14px;
         font-weight: 500;
-        color: #353945;
+        color: #3d3833;
         line-height: 32px;
       }
     }
@@ -1636,7 +1636,7 @@
   .field-label {
     font-size: 14px;
     font-weight: 500;
-    color: #353945;
+    color: #3d3833;
     margin-bottom: 8px;
   }
 }
@@ -1662,7 +1662,7 @@
         padding: 10px 14px;
         font-size: 14px;
         border-radius: 8px;
-        border: 1px solid #e6e8ec;
+        border: 1px solid #ece5da;
         background: #ffffff;
         
         &::placeholder {
@@ -1679,14 +1679,14 @@
     .field-hint {
       margin-top: 6px;
       font-size: 12px;
-      color: #777e90;
+      color: #7a7168;
       font-style: italic;
     }
   }
 
   .context-toggle {
     background: #f9fafb;
-    border: 1px solid #e6e8ec;
+    border: 1px solid #ece5da;
     border-radius: 8px;
     padding: 16px;
 
@@ -1705,7 +1705,7 @@
 
       .toggle-description {
         font-size: 12px;
-        color: #777e90;
+        color: #7a7168;
       }
     }
 
@@ -1776,8 +1776,8 @@
       .optional-badge {
         font-size: 11px;
         font-weight: 500;
-        color: #777e90;
-        background: #f4f5f6;
+        color: #7a7168;
+        background: #f6f1ea;
         padding: 2px 8px;
         border-radius: 4px;
       }
@@ -1794,7 +1794,7 @@
     .field-hint {
       margin-top: 6px;
       font-size: 12px;
-      color: #777e90;
+      color: #7a7168;
       font-style: italic;
     }
   }
@@ -1805,7 +1805,7 @@
   .field-label {
     font-size: 14px;
     font-weight: 500;
-    color: #353945;
+    color: #3d3833;
     margin-bottom: 8px;
   }
 }
@@ -1814,13 +1814,13 @@
 .add-toolcall-row {
   margin-top: 20px;
   padding-top: 20px;
-  border-top: 1px solid #e6e8ec;
+  border-top: 1px solid #ece5da;
   display: flex;
   justify-content: space-between;
   align-items: center;
 
   .add-toolcall-row-second {
-    color: #353945;
+    color: #3d3833;
     font-size: 14px;
     font-weight: 500;
   }
@@ -1841,7 +1841,7 @@
 .add-toolcall-row {
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid #e6e8ec;
+  border-top: 1px solid #ece5da;
 
   .add-toolcall-row-first {
     color: #b1b5c3;
@@ -1850,7 +1850,7 @@
   }
 
   .add-toolcall-row-second {
-    color: #777e90;
+    color: #7a7168;
     font-size: 14px;
     font-weight: 500;
     margin-bottom: 12px;
@@ -1858,7 +1858,7 @@
 
   .toolcall-btn {
     background: transparent;
-    border: 1px solid #e6e8ec;
+    border: 1px solid #ece5da;
     color: #4361ee;
     padding: 8px 16px;
     border-radius: 8px;
@@ -1900,7 +1900,7 @@
   padding: 16px;
   background: #f9fafb;
   border-radius: 8px;
-  border: 1px solid #e6e8ec;
+  border: 1px solid #ece5da;
 
   .mode-options {
     display: flex;
@@ -1931,7 +1931,7 @@
     span {
       font-size: 14px;
       font-weight: 500;
-      color: #353945;
+      color: #3d3833;
     }
   }
 }
@@ -1940,7 +1940,7 @@
 .preview-prompt-section {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid #e6e8ec;
+  border-top: 1px solid #ece5da;
 
   .ant-btn-link {
     color: #4361ee;
@@ -1978,7 +1978,7 @@
   .field-hint {
     margin-top: 6px;
     font-size: 12px;
-    color: #777e90;
+    color: #7a7168;
     font-style: italic;
   }
 }

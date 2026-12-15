@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireUserId } from "@/app/_helpers/server/currentUser";
 import clientPromise from "@/db";
 import { ObjectId } from "mongodb";
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
@@ -26,7 +27,8 @@ async function getPlanDetails(req: NextRequest, res: NextResponse) {
 }
 //ANCHOR - checking that user has payment-methodId or not
 async function checkUserPaymentMethod(req: any, res: NextResponse) {
-  let { u_id } = await req.json();
+  // who is asking comes from the login, never from the request body
+      const u_id = await requireUserId();
   const db = (await clientPromise!).db();
   const collection = db.collection("users");
   const user = must(await collection.findOne({ _id: new ObjectId(u_id) }), "User");

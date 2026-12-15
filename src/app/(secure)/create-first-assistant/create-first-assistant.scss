@@ -5,14 +5,14 @@
 .create-assistant-container {
   padding: 20px 15px;
   // border: 2px solid black;
-  background: #f4f5f6;
+  background: #f6f1ea;
   display: flex;
   height: 100%;
   overflow-y: auto;
 
   .title-container {
     .sub-title {
-      color: var(--Neutral-5, #777e90);
+      color: var(--Neutral-5, #7a7168);
       font-size: 16px;
       font-style: normal;
       font-weight: 500;
@@ -37,7 +37,7 @@
     gap: 27px;
     align-self: stretch;
     border-radius: 12px;
-    background: #f4f5f6;
+    background: #f6f1ea;
 
     @media screen and (max-width: 768px) {
       flex-direction: row;
@@ -67,7 +67,7 @@
       align-items: center;
       gap: 10px;
       border-radius: 1000px;
-      background: #e6e8ec;
+      background: #ece5da;
       @media screen and (max-width: 768px) {
         height: 56px;
         width: 56px;
@@ -176,7 +176,7 @@
         align-items: flex-start;
         gap: 12px;
         align-self: stretch;
-        background: #fcfcfd;
+        background: #fffdf9;
         border-radius: 16px;
         cursor: pointer;
         border: 2px solid transparent;
@@ -209,7 +209,7 @@
 
             .card_header {
               color: #000;
-              // font-family: "General Sans";
+              // font-family: "Nunito Sans";
               font-size: 16px;
               font-style: normal;
               font-weight: 600;
@@ -228,8 +228,8 @@
           }
 
           .card_sub-header {
-            color: #777e90;
-            // font-family: "General Sans";
+            color: #7a7168;
+            // font-family: "Nunito Sans";
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -300,7 +300,7 @@
         .heading_title {
           // width: 135px;
           color: #23262f;
-          // font-family: "General Sans";
+          // font-family: "Nunito Sans";
           font-size: 16px;
           font-style: normal;
           font-weight: 600;
@@ -311,7 +311,7 @@
         .heading_description {
           color: #23262f;
           /* Body/Small */
-          // font-family: "General Sans";
+          // font-family: "Nunito Sans";
           font-size: 14px;
           font-style: normal;
           font-weight: 500;
@@ -321,7 +321,7 @@
       }
     }
     .steps-assistant-heading {
-      color: #2e58ea;
+      color: #1f3fae;
       font-size: 16px;
       font-style: normal;
       font-weight: 500;
@@ -365,7 +365,7 @@
     }
 
     .continue-button {
-      color: #fcfcfd;
+      color: #fffdf9;
       font-style: normal;
       font-weight: 500;
       line-height: 24px;
@@ -375,7 +375,7 @@
       justify-content: center;
       align-items: center;
       gap: 10px;
-      background: #2e58ea;
+      background: #1f3fae;
       outline: none;
       border: none;
       cursor: pointer;
@@ -397,7 +397,7 @@
     gap: 40px;
     flex-shrink: 0;
     border-radius: 16px;
-    background: #fcfcfd;
+    background: #fffdf9;
     height: fit-content;
 
     @media screen and (max-width: 1400px) {
@@ -420,7 +420,7 @@
     // max-width: 1080px !important;
     // margin: 0 auto;
     // width: 100%;
-    // background-color: #f4f5f6;
+    // background-color: #f6f1ea;
     // position: relative;
     // padding-top: 50px;
     // padding-bottom: 30px;
@@ -689,7 +689,7 @@
     }
 
     span {
-      color: #777e90;
+      color: #7a7168;
       font-size: 16px;
       font-style: normal;
       font-weight: 500;
@@ -708,7 +708,7 @@
   }
 
   .main-voiceboot__title {
-    // font-family: "General Sans";
+    // font-family: "Nunito Sans";
     font-size: 36px;
     font-style: normal;
     font-weight: 600;
@@ -716,8 +716,8 @@
   }
 
   .main-voiceboot__subtitle {
-    color: #777e90;
-    // font-family: "General Sans";
+    color: #7a7168;
+    // font-family: "Nunito Sans";
     font-size: 16px;
     font-style: normal;
     font-weight: 500;
@@ -739,7 +739,7 @@
       align-items: flex-start;
       gap: 12px;
       align-self: stretch;
-      background: #fcfcfd;
+      background: #fffdf9;
       border-radius: 16px;
       outline: none;
       border: none;
@@ -774,7 +774,7 @@
 
           .card_header {
             color: #000;
-            // font-family: "General Sans";
+            // font-family: "Nunito Sans";
             font-size: 16px;
             font-style: normal;
             font-weight: 600;
@@ -793,8 +793,8 @@
         }
 
         .card_sub-header {
-          color: #777e90;
-          // font-family: "General Sans";
+          color: #7a7168;
+          // font-family: "Nunito Sans";
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -805,7 +805,7 @@
       }
       &.selected-assistant {
         background: #9fb5ff !important;
-        border: 2px solid #2e58ea;
+        border: 2px solid #1f3fae;
 
         h3 {
           color: #000 !important;
@@ -827,7 +827,7 @@
       align-items: center;
       gap: 20px;
       border-radius: 12px;
-      background: #fcfcfd;
+      background: #fffdf9;
       border: 2px solid transparent;
       // margin-top: 35px;
 
@@ -840,7 +840,7 @@
         align-items: center;
         gap: 20px;
         border-radius: 12px;
-        background: #fcfcfd;
+        background: #fffdf9;
         cursor: pointer;
 
         .image-card {
@@ -849,17 +849,17 @@
           padding: 32px;
           align-items: center;
           border-radius: 1000px;
-          background: var(--Primary-2, #ecf0fe);
+          background: var(--Primary-2, #e8edfb);
           margin-bottom: 20px;
         }
 
         .card_sub-header {
-          // font-family: "General Sans";
+          // font-family: "Nunito Sans";
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
           line-height: 24px;
-          color: #2e58ea;
+          color: #1f3fae;
           text-align: center;
         }
 
@@ -870,7 +870,7 @@
 
       &.selected-assistant {
         background: #9fb5ff !important;
-        border: 2px solid #2e58ea;
+        border: 2px solid #1f3fae;
 
         .blank-template {
           background: #9fb5ff !important;

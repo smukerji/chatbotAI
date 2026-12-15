@@ -20,10 +20,10 @@
     }
 
     .intro {
-      color: var(--Neutral-1, #fcfcfd);
+      color: var(--Neutral-1, #fffdf9);
 
       /* Heading/H2 */
-      font-family: "General Sans";
+      font-family: "Nunito Sans";
       font-size: 48px;
       font-style: normal;
       font-weight: 600;
@@ -38,11 +38,11 @@
         align-items: center;
         gap: 12px;
         padding: 12px 20px 12px 12px;
-        background-color: #2e58ea;
+        background-color: #1f3fae;
         border: none;
         border-radius: 1000px;
         margin-right: 20px;
-        color: var(--Neutral-1, #fcfcfd);
+        color: var(--Neutral-1, #fffdf9);
         font-size: 24px;
         font-style: normal;
         font-weight: 600;
@@ -55,7 +55,7 @@
         }
 
         &.active {
-          background-color: #fcfcfd;
+          background-color: #fffdf9;
           color: #141416;
         }
       }

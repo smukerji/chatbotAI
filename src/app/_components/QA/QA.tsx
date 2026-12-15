@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
 import { CreateBotContext } from "../../_helpers/client/Context/CreateBotContext";
 import QAAdd from "./QAAdd";
-import "./qa.scss";
+import "../SourceForms/source-forms.scss";
 
 function QA({ totalCharCount, qaCharCount, isUpdateChatbot }: any) {
   const botContext: any = useContext(CreateBotContext);
@@ -122,78 +122,61 @@ function QA({ totalCharCount, qaCharCount, isUpdateChatbot }: any) {
   }
 
   return (
-    <>
-      <div className="qa-container">
-        <div className="qa-lists">
-          {qaList &&
-            qaList.map((qa: any, index: number) => {
-              return (
-                <div className="add-qa-container" key={index}>
-                  <QAAdd
-                    onQuestionChange={(newQuestion: any) => {
-                      updateQA(index, newQuestion, qa.answer, qa.image);
-                    }}
-                    onAnswerChange={(newAnswer: any) =>
-                      updateQA(index, qa.question, newAnswer, qa.image)
-                    }
-                    onImageChange={(newImage: any) => {
-                      updateQA(index, qa.question, qa.answer, newImage);
-                    }}
-                    onDelete={() => removeQA(index)}
-                    question={qa.question}
-                    answer={qa.answer}
-                    fileName={qa.image != "" ? qa.image : "No file uploaded"}
-                    index={index}
-                  />
-                </div>
-              );
-            })}
-        </div>
-        <div className="qa-action-container">
-          <span>{qaCharCount} characters</span>
-          <div className="action-btns">
-            <button onClick={addQA}>Add</button>
-            <button onClick={removeAllQA} disabled={qaCount > 0 ? false : true}>
-              Delete All
-            </button>
+    <div className="qa-container sx-stack">
+      <div className="sx-card sx-card--row">
+        <div className="sx-head">
+          <span className="sx-head__icon sx-head__icon--peach">Q&amp;A</span>
+          <div>
+            <h2 className="sx-title">Exact answers</h2>
+            <p className="sx-sub">When a customer asks this, the assistant answers exactly this.</p>
           </div>
         </div>
+        <div className="sx-actions">
+          <button className="sx-btn sx-btn--ghost-danger" onClick={removeAllQA} disabled={qaCount > 0 ? false : true}>
+            Delete all
+          </button>
+          <button className="sx-btn" onClick={addQA}>
+            + Add question
+          </button>
+        </div>
       </div>
-      {/* {qaList &&
-            qaList.map((qa: any, index: number) => {
-              return (
-                <div className="add-qa-container" key={index}>
-                  <QAAdd
-                    onQuestionChange={(newQuestion: any) => {
-                      updateQA(index, newQuestion, qa.answer, qa.image);
-                    }}
-                    onAnswerChange={(newAnswer: any) =>
-                      updateQA(index, qa.question, newAnswer, qa.image)
-                    }
-                    onImageChange={(newImage: any) => {
-                      updateQA(index, qa.question, qa.answer, newImage);
-                    }}
-                    onDelete={() => removeQA(index)}
-                    question={qa.question}
-                    answer={qa.answer}
-                    fileName={qa.image != "" ? qa.image : "No file uploaded"}
-                    index={index}
-                  />
-                </div>
-              );
-            })}
-          <div className="qa-source-btn-container">
-            <Button
-              className="add-button"
-              type="primary"
-              shape="round"
-              size={"small"}
-              onClick={addQA}
-            >
-              Add
-            </Button>
-          </div> */}
-    </>
+
+      {qaList && qaList.length > 0 ? (
+        <div className="qa-lists sx-stack">
+          {qaList.map((qa: any, index: number) => (
+            <div className="add-qa-container sx-card sx-qa" key={index}>
+              <QAAdd
+                onQuestionChange={(newQuestion: any) => {
+                  updateQA(index, newQuestion, qa.answer, qa.image);
+                }}
+                onAnswerChange={(newAnswer: any) => updateQA(index, qa.question, newAnswer, qa.image)}
+                onImageChange={(newImage: any) => {
+                  updateQA(index, qa.question, qa.answer, newImage);
+                }}
+                onDelete={() => removeQA(index)}
+                question={qa.question}
+                answer={qa.answer}
+                fileName={qa.image != "" ? qa.image : "No file uploaded"}
+                index={index}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <button className="sx-empty" onClick={addQA}>
+          <span className="sx-empty__plus">+</span>
+          <span className="sx-empty__title">Add your first question</span>
+          <span className="sx-muted">Great for prices, policies and anything that must be said word for word.</span>
+        </button>
+      )}
+
+      <div className="sx-foot sx-foot--bare">
+        <span className="sx-muted">
+          {qaCount || 0} question{qaCount === 1 ? "" : "s"}
+        </span>
+        <span className="sx-count">{Number(qaCharCount || 0).toLocaleString()} characters</span>
+      </div>
+    </div>
   );
 }
 

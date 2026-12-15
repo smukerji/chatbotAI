@@ -1,6 +1,6 @@
 import React, { useContext, useState } from "react";
 import "./lead.scss";
-import { Button, Radio, Switch, message } from "antd";
+import { Switch, message } from "antd";
 import { useCookies } from "react-cookie";
 import { ChatbotSettingContext } from "../../../../../../../_helpers/client/Context/ChatbotSettingContext";
 import {
@@ -79,310 +79,135 @@ function Lead({ chatbotId }: any) {
     }
   };
 
-  console.log(
-    "hellllll0",
-    botSettings?.leadFields.email.isChecked,
-    botSettings
-  );
+  const mode = botSettings?.userDetails ? botSettings?.userDetails : defaultLeadUserDetails;
+  const title = botSettings?.leadTitle ? botSettings?.leadTitle : defaultLeadTitle;
+  const fields = botSettings?.leadFields ?? {};
+  const setField = (key: "name" | "email" | "number", patch: Record<string, any>) => {
+    botSettingContext?.handleChange("leadFields")({
+      ...fields,
+      [key]: { ...(fields?.[key] ?? {}), ...patch },
+    });
+  };
+  const FIELD_META: { key: "name" | "email" | "number"; label: string; reset: string; locked?: boolean }[] = [
+    { key: "name", label: "Name", reset: "name" },
+    { key: "email", label: "Email address", reset: "email", locked: true },
+    { key: "number", label: "Phone number", reset: "number" },
+  ];
+  const MODES = [
+    { v: "do-not-collect", t: "Don't collect", d: "Never show the contact form." },
+    { v: "collect", t: "Optional", d: "Visitors can skip the form and keep chatting." },
+    { v: "mandatory", t: "Required", d: "Visitors fill in the form before chatting." },
+  ];
+  const off = mode === "do-not-collect";
+  const shown = FIELD_META.filter((f) => fields?.[f.key]?.isChecked);
 
   return (
-    <>
-      <div className="lead-container">
-        <div
-          style={{
-            width: "100%",
-            display: "flex",
-            gap: "8px",
-            flexDirection: "column",
-          }}
-        >
-          <div className="title-container">
-            <p className="title-message-text">Title</p>
-            <Button
+    <div className="lead-container st-page st-split">
+      <div className="st-split__main">
+        <section className="st-card">
+          <h2 className="st-h">Collect leads</h2>
+          <p className="st-sub">Ask visitors for their contact details so you can follow up.</p>
+          <div className="st-choice st-choice--3">
+            {MODES.map((o) => (
+              <button
+                key={o.v}
+                className={`st-choice__opt${mode === o.v ? " is-on" : ""}`}
+                aria-pressed={mode === o.v}
+                onClick={() => onChange({ target: { value: o.v } })}
+              >
+                <span className="st-choice__top">
+                  <span className="st-choice__title">{o.t}</span>
+                  <span className="st-radio" aria-hidden="true" />
+                </span>
+                <span className="st-help">{o.d}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className={`st-card${off ? " is-muted" : ""}`}>
+          <div className="st-head-row">
+            <div>
+              <h2 className="st-h">Form</h2>
+              <p className="st-sub">What the form says and which details it asks for.</p>
+            </div>
+          </div>
+          <label className="st-field">
+            <span className="st-label">
+              Form title
+              <button className="st-link" onClick={() => botSettingContext?.handleChange("leadTitle")(defaultLeadTitle)}>
+                Reset
+              </button>
+            </span>
+            <input
               type="text"
-              className="title-message-button"
-              onClick={(e) => {
-                botSettingContext?.handleChange("leadTitle")(defaultLeadTitle);
-              }}
-            >
-              Reset
-            </Button>
-          </div>
-
-          <input
-            type="text"
-            className="title-input"
-            placeholder="Let us know how to contact you"
-            // defaultValue={
-            //   botSettings?.leadTitle ? botSettings?.leadTitle : defaultLeadTitle
-            // }
-            onChange={(e) => {
-              botSettingContext?.handleChange("leadTitle")(e.target.value);
-            }}
-            value={
-              botSettings?.leadTitle ? botSettings?.leadTitle : defaultLeadTitle
-            }
-          />
-        </div>
-
-        <hr className="horizonal-line" />
-
-        <div className="collect-user-detail">
-          <p className="title">Collect User Detail</p>
-          <p className="sub-title">
-            Choose whether or not you want to collect the user details.
-          </p>
-
-          <div className="radio-btns">
-            <Radio.Group
-              onChange={onChange}
-              value={
-                botSettings?.userDetails
-                  ? botSettings?.userDetails
-                  : defaultLeadUserDetails
-              }
-            >
-              <div className="radio-btn" id="do-not-collect">
-                <Radio value={"do-not-collect"}>
-                  <div className="radio-info">
-                    <p className="info-title">Do Not Collect</p>
-                    <p className="info-subtitle">
-                      We will not collect any user details at any moment
-                    </p>
+              className="st-input"
+              placeholder="Let us know how to contact you"
+              value={title}
+              onChange={(e) => botSettingContext?.handleChange("leadTitle")(e.target.value)}
+            />
+          </label>
+          <div className="st-fields">
+            {FIELD_META.map((f) => {
+              const on = !!fields?.[f.key]?.isChecked;
+              return (
+                <div key={f.key} className={`st-fieldrow${on ? " is-on" : ""}`}>
+                  <div className="st-fieldrow__head">
+                    <span className="st-fieldrow__name">
+                      {f.label}
+                      {f.locked ? <span className="st-req">Always asked</span> : null}
+                    </span>
+                    <Switch
+                      checked={on}
+                      disabled={f.locked}
+                      onChange={(checked) => setField(f.key, { isChecked: checked })}
+                      aria-label={`Ask for ${f.label}`}
+                    />
                   </div>
-                </Radio>
-              </div>
-
-              <div className="radio-btn" id="collect">
-                <Radio value={"collect"}>
-                  <div className="radio-info">
-                    <p className="info-title">Optional</p>
-                    <p className="info-subtitle">
-                      User should be able to chat by skipping the form
-                    </p>
-                  </div>
-                </Radio>
-              </div>
-
-              <div className="radio-btn">
-                <Radio value={"mandatory"}>
-                  <div className="radio-info" id="mandatory">
-                    <p className="info-title">Mandatory</p>
-                    <p className="info-subtitle">
-                      User has to enter their details before they can continue
-                      chatting
-                    </p>
-                  </div>
-                </Radio>
-              </div>
-            </Radio.Group>
+                  {on ? (
+                    <div className="st-fieldrow__label">
+                      <input
+                        type="text"
+                        className="st-input"
+                        aria-label={`${f.label} label shown to visitors`}
+                        value={fields?.[f.key]?.value ?? ""}
+                        onChange={(e) => setField(f.key, { value: e.target.value })}
+                      />
+                      <button className="st-link" onClick={() => setField(f.key, { value: f.reset })}>
+                        Reset
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
-        </div>
-
-        <hr className="horizonal-line" />
-
-        <div className="leads-field">
-          <p className="title">Lead Fields</p>
-          <p className="sub-title">
-            Choose what information you want to collect from visitors.
-          </p>
-
-          <div className="collect-detail">
-            <div className="detail-field">
-              <p>Name</p>
-              <Switch
-                checked={botSettings?.leadFields?.name?.isChecked}
-                onChange={(checked) => {
-                  // setSwitchValue({
-                  //   ...switchValue,
-                  //   name: checked,
-                  // });
-                  let updatedFields: any = botSettings?.leadFields;
-                  updatedFields.name.isChecked = checked;
-                  botSettingContext?.handleChange("leadFields")(updatedFields);
-                }}
-              />
-            </div>
-            {botSettings?.leadFields.name.isChecked && (
-              <>
-                <div className="field-input">
-                  <input
-                    type="text"
-                    className="title-input"
-                    placeholder="Name"
-                    // defaultValue={leadFieldValues?.name}
-                    onChange={(e) => {
-                      // setLeadFieldValues({
-                      //   ...leadFieldValues,
-                      //   name: e.target.value,
-                      // });
-
-                      let updatedFields: any = botSettings?.leadFields;
-                      updatedFields.name.value = e.target.value;
-                      botSettingContext?.handleChange("leadFields")(
-                        updatedFields
-                      );
-                    }}
-                    value={botSettings?.leadFields?.name?.value}
-                  />
-
-                  <Button
-                    type="text"
-                    className="reset-button"
-                    onClick={(e) => {
-                      // setLeadFieldValues({
-                      //   ...leadFieldValues,
-                      //   name: "Name",
-                      // });
-
-                      let updatedFields: any = botSettings?.leadFields;
-                      updatedFields.name.value = "name";
-                      botSettingContext?.handleChange("leadFields")(
-                        updatedFields
-                      );
-                    }}
-                  >
-                    Reset
-                  </Button>
-                </div>
-              </>
-            )}
-
-            <div className="detail-field">
-              <p>
-                Email Address <span style={{ color: "red" }}>*</span>
-              </p>
-              <Switch
-                checked={botSettings?.leadFields?.email?.isChecked}
-                onChange={(checked) => {
-                  // setSwitchValue({
-                  //   ...switchValue,
-                  //   email: checked,
-                  // });
-
-                  let updatedFields: any = botSettings?.leadFields;
-                  updatedFields.email.isChecked = checked;
-                  botSettingContext?.handleChange("leadFields")(updatedFields);
-                }}
-                disabled
-              />
-            </div>
-
-            {botSettings?.leadFields.email.isChecked && (
-              <>
-                <div className="field-input">
-                  <input
-                    type="text"
-                    className="title-input"
-                    placeholder="Email"
-                    defaultValue={leadFieldValues?.email}
-                    onChange={(e) => {
-                      // setLeadFieldValues({
-                      //   ...leadFieldValues,
-                      //   email: e.target.value,
-                      // });
-
-                      let updatedFields: any = botSettings?.leadFields;
-                      updatedFields.email.value = e.target.value;
-                      botSettingContext?.handleChange("leadFields")(
-                        updatedFields
-                      );
-                    }}
-                    value={botSettings?.leadFields?.email?.value}
-                  />
-
-                  <Button
-                    type="text"
-                    className="reset-button"
-                    onClick={(e) => {
-                      // setLeadFieldValues({
-                      //   ...leadFieldValues,
-                      //   email: "Email",
-                      // });
-
-                      let updatedFields: any = botSettings?.leadFields;
-                      updatedFields.email.value = "email";
-                      botSettingContext?.handleChange("leadFields")(
-                        updatedFields
-                      );
-                    }}
-                  >
-                    Reset
-                  </Button>
-                </div>
-              </>
-            )}
-
-            <div className="detail-field">
-              <p>Phone Number</p>
-              <Switch
-                checked={botSettings?.leadFields?.number?.isChecked}
-                onChange={(checked) => {
-                  // setSwitchValue({
-                  //   ...switchValue,
-                  //   number: checked,
-                  // });
-
-                  let updatedFields: any = botSettings?.leadFields;
-                  updatedFields.number.isChecked = checked;
-                  botSettingContext?.handleChange("leadFields")(updatedFields);
-                }}
-              />
-            </div>
-
-            {botSettings?.leadFields.number.isChecked && (
-              <>
-                <div className="field-input">
-                  <input
-                    type="text"
-                    className="title-input"
-                    placeholder="Number"
-                    defaultValue={leadFieldValues?.number}
-                    onChange={(e) => {
-                      // setLeadFieldValues({
-                      //   ...leadFieldValues,
-                      //   number: e.target.value,
-                      // });
-
-                      let updatedFields: any = botSettings?.leadFields;
-                      updatedFields.number.value = e.target.value;
-                      botSettingContext?.handleChange("leadFields")(
-                        updatedFields
-                      );
-                    }}
-                    value={botSettings?.leadFields?.number?.value}
-                  />
-
-                  <Button
-                    type="text"
-                    className="reset-button"
-                    onClick={(e) => {
-                      // setLeadFieldValues({
-                      //   ...leadFieldValues,
-                      //   number: "Number",
-                      // });
-
-                      let updatedFields: any = botSettings?.leadFields;
-                      updatedFields.number.value = "number";
-                      botSettingContext?.handleChange("leadFields")(
-                        updatedFields
-                      );
-                    }}
-                  >
-                    Reset
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-
-        <Button type="primary" className="save-btn" onClick={updateLeads}>
-          Save
-        </Button>
+        </section>
       </div>
-    </>
+
+      <aside className="st-card st-preview">
+        <div className="st-preview__label">How it looks for visitors</div>
+        {off ? (
+          <div className="st-preview__off">The contact form is turned off. The assistant can still save details people share in the chat.</div>
+        ) : (
+          <div className="st-form">
+            <div className="st-form__title">{title}</div>
+            {shown.map((f) => (
+              <div key={f.key} className="st-form__input">
+                {fields?.[f.key]?.value || f.label}
+              </div>
+            ))}
+            <div className="st-form__btns">
+              {mode === "collect" ? <span className="st-form__skip">Skip</span> : null}
+              <span className="st-form__send">Submit</span>
+            </div>
+          </div>
+        )}
+        <button className="st-btn st-btn--full" onClick={updateLeads}>
+          Save changes
+        </button>
+      </aside>
+    </div>
   );
 }
-
 export default Lead;

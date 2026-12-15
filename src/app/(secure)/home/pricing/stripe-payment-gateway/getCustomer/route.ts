@@ -1,4 +1,5 @@
 // import { NextApiRequest, NextApiResponse } from "next";
+import { requireUserId } from "@/app/_helpers/server/currentUser";
 import { NextResponse } from "next/server";
 import clientPromise from "@/db";
 import Stripe from "stripe";
@@ -15,7 +16,8 @@ module.exports = apiHandler({
 async function getCustomer(req: any, res: NextResponse) {
   if (req.method === "POST") {
     try {
-      let { u_id } = await req.json();
+      // who is asking comes from the login, never from the request body
+      const u_id = await requireUserId();
       const db = (await clientPromise!).db();
       const collection = db.collection("users");
       const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), "User");
@@ -53,7 +55,8 @@ async function getCustomer(req: any, res: NextResponse) {
 
 async function getCustomerWhatsappDetails(req: any, res: NextResponse) {
   try {
-    let { u_id } = await req.json();
+    // who is asking comes from the login, never from the request body
+      const u_id = await requireUserId();
     const db = (await clientPromise!)?.db();
     const collection = db.collection("users");
     const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), "User");

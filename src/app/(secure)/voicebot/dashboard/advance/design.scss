@@ -2,7 +2,7 @@
   .title {
     color: #23262F;
     /* Subtitle/Large */
-    // font-family: "General Sans";
+    // font-family: "Nunito Sans";
     font-size: 20px;
     font-style: normal;
     font-weight: 500;
@@ -10,9 +10,9 @@
   }
 
   .description {
-    color: #777E90;
+    color: #7a7168;
     /* Body/Small */
-    // font-family: "General Sans";
+    // font-family: "Nunito Sans";
     font-size: 14px;
     font-style: normal;
     font-weight: 500;
@@ -26,8 +26,8 @@
   .privacy-container {
     margin-top: 1rem;
     border-radius: 16px;
-    border: 1px solid var(--Neutral-3, #E6E8EC);
-    background: var(--Neutral-1, #FCFCFD);
+    border: 1px solid var(--Neutral-3, #ece5da);
+    background: var(--Neutral-1, #fffdf9);
     display: flex;
     padding: 24px;
     flex-direction: column;
@@ -54,7 +54,7 @@
           .compliance-title {
             color: #23262F;
             /* Body/Medium */
-            // font-family: "General Sans";
+            // font-family: "Nunito Sans";
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -63,9 +63,9 @@
         }
 
         .description {
-          color: #777E90;
+          color: #7a7168;
           /* Body/Small */
-          // font-family: "General Sans";
+          // font-family: "Nunito Sans";
           font-size: 14px;
           font-style: normal;
           font-weight: 500;
@@ -82,8 +82,8 @@
   .pipe-container {
     margin-top: 1rem;
     border-radius: 16px;
-    border: 1px solid #E6E8EC;
-    background: #FCFCFD;
+    border: 1px solid #ece5da;
+    background: #fffdf9;
     display: flex;
     padding: 24px;
     flex-direction: column;
@@ -111,7 +111,7 @@
           .compliance-title {
             color: #23262F;
             /* Body/Medium */
-            // font-family: "General Sans";
+            // font-family: "Nunito Sans";
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -134,9 +134,9 @@
             justify-content: space-between;
 
             .point-notation-value {
-              color: #777E90;
+              color: #7a7168;
               /* Body/Medium */
-              // font-family: "General Sans";
+              // font-family: "Nunito Sans";
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -153,7 +153,7 @@
           .selectedValue {
             color: #23262F;
             /* Subtitle/Large */
-            // font-family: "General Sans";
+            // font-family: "Nunito Sans";
             font-size: 20px;
             font-style: normal;
             font-weight: 500;
@@ -171,8 +171,8 @@
 
   .messaging-contaner {
     border-radius: 16px;
-    border: 1px solid #E6E8EC;
-    background: #FCFCFD;
+    border: 1px solid #ece5da;
+    background: #fffdf9;
     display: flex;
     padding: 24px;
     flex-direction: column;
@@ -180,9 +180,9 @@
 
     .messeging-container-content {
       .title {
-        color: #353945;
+        color: #3d3833;
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "Nunito Sans";
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -190,9 +190,9 @@
       }
 
       .description {
-        color: var(--Neutral-5, #777E90);
+        color: var(--Neutral-5, #7a7168);
         /* Body/Small */
-        // font-family: "General Sans";
+        // font-family: "Nunito Sans";
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -202,9 +202,9 @@
         width: 50vw;
 
         .read-more {
-          color: #777E90;
+          color: #7a7168;
           /* Body/Small */
-          // font-family: "General Sans";
+          // font-family: "Nunito Sans";
           font-size: 14px;
           font-style: normal;
           font-weight: 500;
@@ -267,11 +267,11 @@
       .input-field {
         font-size: 16px;
         font-style: normal;
-        // font-family: "General Sans";
+        // font-family: "Nunito Sans";
         font-weight: 500;
         line-height: 24px;
         border-radius: 12px;
-        border: 1px solid #E6E8EC;
+        border: 1px solid #ece5da;
         background: #FFF;
         padding: 8px 16px;
         align-items: center;
@@ -310,7 +310,7 @@
             .compliance-title {
               color: #23262F;
               /* Body/Medium */
-              // font-family: "General Sans";
+              // font-family: "Nunito Sans";
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -333,9 +333,9 @@
               justify-content: space-between;
 
               .point-notation-value {
-                color: #777E90;
+                color: #7a7168;
                 /* Body/Medium */
-                // font-family: "General Sans";
+                // font-family: "Nunito Sans";
                 font-size: 16px;
                 font-style: normal;
                 font-weight: 500;
@@ -352,7 +352,7 @@
             .selectedValue {
               color: #23262F;
               /* Subtitle/Large */
-              // font-family: "General Sans";
+              // font-family: "Nunito Sans";
               font-size: 20px;
               font-style: normal;
               font-weight: 500;

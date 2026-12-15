@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useDebugValue, useContext } from "react";
 import axios from "axios";
 import "./billing.scss";
+import "./billing-v2.scss";
 import Image from "next/image";
 import { useCookies } from "react-cookie";
 import { useSession } from "next-auth/react";
@@ -46,6 +47,8 @@ function BillingAndUsage() {
   const [isPlanNotification, setIsPlanNotification] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [activeTab, setActiveTab] = useState("1");
+  const userDetailContext: any = useContext(UserDetailsContext);
+  const userDetails = userDetailContext?.userDetails;
 
   // const [columns, setColumns] = useState([])
 
@@ -186,9 +189,12 @@ function BillingAndUsage() {
               <p>Upgrade now to access your chatbots!</p>
             </Modal>
 
-            <div className="billing-main">
+            <div className="billing-main bv2">
               <div className="billing-head">
-                <p>Billing & Usage</p>
+                <div>
+                  <h1 className="bv2-title">Billing &amp; usage</h1>
+                  <p className="bv2-sub">Your plan, what you&apos;ve used, and your payments.</p>
+                </div>
                 <Tabs
                   defaultActiveKey="1"
                   items={items}
@@ -201,101 +207,86 @@ function BillingAndUsage() {
               </div> */}
               {activeTab === "1" && (
                 <>
-                  <div className="plan-head">My Plan</div>
-                  <div className="plan-details">
-                    <div className="name-features">
-                      <div className="plan-name-container">
-                        <span className="plan-name">
-                          {planDetail?.name ? planDetail.name : "No Plan Found"}
-                        </span>
-                        {plan.duration && plan.duration != "" && (
-                          <div className="plan-duration">
-                            <span className="plan-duration-text">
-                              Billed{" "}
-                              {plan?.duration === "month"
-                                ? "Monthly"
-                                : "Yearly"}
-                            </span>
-                          </div>
-                        )}
+                  <section className="bv2-hero">
+                    <div className="bv2-hero__plan">
+                      <span className="bv2-hero__tag">Current plan</span>
+                      <div className="bv2-hero__name">{planDetail?.name ? planDetail.name : "No plan yet"}</div>
+                      <div className="bv2-hero__meta">
+                        {[
+                          plan?.duration ? `Billed ${plan.duration === "month" ? "monthly" : "yearly"}` : null,
+                          date && date !== "Invalid Date"
+                            ? `${plan?.isNextPlan === false ? "Ends" : "Renews"} ${date}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Pick a plan to start chatting with customers."}
                       </div>
-                      {date !== "Invalid Date" && (
-                        <div className="plan-feature">
-                          <div className="next-renewal-date">
-                            <div className="next-renewal-date-text">
-                              {plan?.isNextPlan === false
-                                ? "Expires on"
-                                : "Auto Renewal due on"}
+                      <div className="bv2-hero__btns">
+                        <button className="bv2-btn bv2-btn--white" onClick={explorePlan}>
+                          {planDetail?.name ? "Change plan" : "See plans"}
+                        </button>
+                        {planDetail?.name ? (
+                          plan?.isNextPlan === false ? (
+                            <span className="bv2-hero__cancelled">Cancelled, ends {date}</span>
+                          ) : (
+                            <button className="bv2-btn bv2-btn--ghost" onClick={() => setIsModalOpen(true)}>
+                              Cancel plan
+                            </button>
+                          )
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="bv2-usage">
+                      {[
+                        {
+                          label: "Messages",
+                          v: Number(userDetails?.totalMessageCount ?? 0),
+                          max: Number(userDetails?.plan?.messageLimit ?? planDetail?.messageLimit ?? 0),
+                          tone: "blue",
+                        },
+                        {
+                          label: "Assistants",
+                          v: Number(userDetails?.noOfChatbotsUserCreated ?? 0),
+                          max: Number(userDetails?.plan?.numberOfChatbot ?? planDetail?.numberOfChatbot ?? 0),
+                          tone: "lav",
+                        },
+                      ].map((u) => {
+                        const pct = u.max ? Math.min(100, Math.round((u.v / u.max) * 100)) : 0;
+                        return (
+                          <div key={u.label} className={`bv2-meter bv2-meter--${u.tone}`}>
+                            <div className="bv2-meter__label">{u.label}</div>
+                            <div className="bv2-meter__value">
+                              {formatNumber(u.v)} <span>/ {formatNumber(u.max)}</span>
                             </div>
-                            <div className="next-renewal-date-date">{date}</div>
+                            <div className="bv2-meter__bar" aria-hidden="true">
+                              <div style={{ width: `${pct}%` }} />
+                            </div>
+                            <div className="bv2-meter__pct">{pct}% used</div>
                           </div>
-                        </div>
-                      )}
-                      <div className="plan-feature">
-                        {/* <div className="plan-message">
-                  {" "}
-                  {formatNumber(
-                    userDetails?.plan?.messageLimit
-                      ? userDetails?.plan?.messageLimit
-                      : 0
-                  )}{" "}
-                  Messages
-                </div> */}
-                        {/* <Image className="dot-image" src={circle} alt="no image" /> */}
-                        {/* <div className="plan-chatbot">
-                  {userDetails?.plan?.numberOfChatbot} Chatbots
-                </div>
-                <Image className="dot-image" src={circle} alt="no image" /> */}
-
-                        {/* <div className="more-details">
-                      <p className="more-details-text">
-                        More Details{" "}
-                        <span>
-                          <Image src={downArrow} alt="down-arrow" />
-                        </span>
-                      </p>
-                    </div> */}
-                      </div>
+                        );
+                      })}
                     </div>
-
-                    <div className="cancel-upgrade-btns">
-                      {plan?.isNextPlan === false ? (
-                        <p className="cancel-plan">Cancelled</p>
-                      ) : (
-                        <p
-                          className="cancel-plan"
-                          onClick={() => setIsModalOpen(true)}
-                        >
-                          Cancel My Plan
-                        </p>
-                      )}
-
-                      <button className="btn-upgrade" onClick={explorePlan}>
-                        <span
-                          className="btn-text"
-                          onClick={() => router.push("/home/pricing")}
-                        >
-                          Upgrade Plan
-                        </span>
-                      </button>
-                    </div>
-                  </div>
+                  </section>
 
                   <AddOnsDetail
                     date={date}
                     isNextPlan={plan?.isNextPlan}
                     planName={plan?.plan}
                   />
-                  <div className="manage-plan">Payment history</div>
-                  <PaymentTable />
+                  <h2 className="bv2-h">Payment history</h2>
+                  <div className="bv2-card">
+                    <PaymentTable />
+                  </div>
                 </>
               )}
 
               {activeTab === "2" && (
                 <>
                   <VoicebotUsage firstPurchase={true}   />
-                  <div className="manage-plan">Payment history</div>
-                  <VoicebotPaymentHistory />
+                  <h2 className="bv2-h">Payment history</h2>
+                  <div className="bv2-card">
+                    <VoicebotPaymentHistory />
+                  </div>
                 </>
               )}
             </div>

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireUserId } from "@/app/_helpers/server/currentUser";
 import clientPromise from '@/db';
 import { Stripe as s } from 'stripe';
 import { ObjectId } from 'mongodb';
@@ -19,7 +20,9 @@ async function createPaymentIntent(req: any, res: NextResponse) {
     try {
       const db = (await clientPromise!).db();
       let planData;
-      let { plan, price, u_id, isWhatsapp, isSlack } = await req.json();
+      let { plan, price, isWhatsapp, isSlack } = await req.json();
+      // who is asking comes from the login, never from the request body
+      const u_id = await requireUserId();
       const collection = db.collection('users');
       const collectionPlan = db.collection('plans');
       const data = must(await collection.findOne({ _id: new ObjectId(u_id) }), 'User');
@@ -188,7 +191,8 @@ async function createPaymentIntent(req: any, res: NextResponse) {
 }
 
 async function checkCurrentPlan(req: any, res: NextResponse) {
-  let { u_id } = await req.json();
+  // who is asking comes from the login, never from the request body
+  const u_id = await requireUserId();
   const db = (await clientPromise!).db();
   const collection = db.collection('users');
   const collectionUserDetails = db.collection('user-details');

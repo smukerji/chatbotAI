@@ -1,5 +1,5 @@
 import React, { useContext } from "react";
-import "./text.scss";
+import "../SourceForms/source-forms.scss";
 import { CreateBotContext } from "../../_helpers/client/Context/CreateBotContext";
 
 export default function Text({ totalCharCount, textCharCount }: any) {
@@ -45,15 +45,26 @@ export default function Text({ totalCharCount, textCharCount }: any) {
   }
 
   return (
-    <div className="text-source-container">
+    <div className="text-source-container sx-card">
+      <div className="sx-head">
+        <span className="sx-head__icon sx-head__icon--violet">TXT</span>
+        <div>
+          <h2 className="sx-title">Teach it with text</h2>
+          <p className="sx-sub">Paste opening hours, prices, policies or anything customers ask about.</p>
+        </div>
+      </div>
       <textarea
-        className="text-area"
+        className="text-area sx-textarea"
         name="text"
-        placeholder="Enter your data"
+        aria-label="Text for your assistant"
+        placeholder={"For example:\nWe are open Monday to Saturday, 9am to 7pm.\nA standard check-up costs $40 and takes 30 minutes."}
         onChange={handleTextChange}
         value={text}
       ></textarea>
-      {textCharCount > 0 && <p>{textCharCount} characters</p>}
+      <div className="sx-foot">
+        <span className="sx-muted">Plain sentences work best. One topic per line.</span>
+        <span className="sx-count">{Number(textCharCount || 0).toLocaleString()} characters</span>
+      </div>
     </div>
   );
 }

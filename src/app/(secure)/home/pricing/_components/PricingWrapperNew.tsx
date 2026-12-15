@@ -158,7 +158,7 @@ function PricingWrapperNew({ firstPurchase = false }) {
         <div className="plan-change-container ">
           <Badge
             count={"20% OFF"}
-            color="#FE632F"
+            color="#f26b38"
             style={{
               height: "28px",
               fontSize: "14px",

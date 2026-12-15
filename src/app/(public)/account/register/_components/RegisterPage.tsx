@@ -224,7 +224,7 @@ function RegisterPage() {
                 padding: "12px 16px",
                 borderRadius: "12px",
                 fontSize: "16px",
-                color: "#FCFCFD",
+                color: "#fffdf9",
                 fontSizeAdjust: "20px",
                 fontWeight: "600",
                 border: "none",

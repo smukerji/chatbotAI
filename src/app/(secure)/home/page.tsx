@@ -5,6 +5,7 @@ import Icon from "../../_components/Icon/Icon";
 import DocumentIcon from "../../../assets/svg/DocumentIcon";
 import arrowIcon from "../../../../public/svgs/Feather Icon.svg";
 import "./app.scss";
+import "./sources-v2.scss";
 import TextIcon from "../../../assets/svg/TextIcon";
 import QAIcon from "../../../assets/svg/QAIcon";
 import WebsiteIcon from "../../../assets/svg/WebsiteIcon";
@@ -40,6 +41,7 @@ function Home({
   botType,
   assistantType,
   integrations,
+  lastTrained,
 }: any) {
   const { status } = useSession();
   const router = useRouter();
@@ -404,6 +406,50 @@ function Home({
     }
   }
 
+  const trainDisabled = Boolean(isLoading == true
+                  ? true
+                  : isUpdateChatbot == "true" &&
+                    currentTextHash === initialTextHash
+                  ? deleteFileList.length + newFileList.length
+                    ? false
+                    : initialQAHash === currentQAHash
+                    ? botDetails?.deleteCrawlList.length > 0
+                      ? false
+                      : initialCrawlDataHash != crawledList?.length
+                      ? false
+                      : true
+                    : false
+                  : createAssistantFlowContextDetails?.industryExpertType
+                      ?.abbreviation === "shopify" &&
+                    !createAssistantFlowContextDetails?.integrationSecretVerified
+                  ? true
+                  : false);
+
+  const switchSource = (k: string) => {
+    if (k !== "website" && botDetails?.activeSource === "website" && botDetails?.isLoading) {
+      message.warning("Website reading is in progress. Wait for it to finish first.");
+      return;
+    }
+    botContext?.handleChange("activeSource")(k);
+  };
+
+  const fileCount = defaultFileList?.length || 0;
+  const linkCount = crawledList?.length || 0;
+  const sourceKinds = [
+    { k: "document", tag: "DOC", label: "Documents", sub: fileCount ? `${fileCount} file${fileCount === 1 ? "" : "s"}` : "PDF, Word, sheets", tone: "blue" },
+    { k: "text", tag: "TXT", label: "Text", sub: textCharCount > 0 ? `${formatNumber(textCharCount)} characters` : "Paste notes", tone: "violet" },
+    { k: "qa", tag: "Q&A", label: "Q&A", sub: qaCount > 0 ? `${qaCount} answer${qaCount === 1 ? "" : "s"}` : "Exact answers", tone: "peach" },
+    { k: "website", tag: "WWW", label: "Website", sub: linkCount ? `${linkCount} page${linkCount === 1 ? "" : "s"}` : "Read your pages", tone: "mint" },
+  ];
+  const charLimit = Number(userDetails?.plan?.trainingDataLimit) || 0;
+  const usedPct = charLimit ? Math.min(100, (totalCharCount / charLimit) * 100) : 0;
+  const lastTrainedText = (() => {
+    if (!lastTrained) return null;
+    const d = new Date(lastTrained);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  })();
+
   if (status === "loading") {
     return (
       <center>
@@ -412,7 +458,7 @@ function Home({
     );
   } else if (status === "authenticated" || cookies?.userId) {
     return (
-      <div className="create-chatbot-container">
+      <div className={updateChatbot ? "create-chatbot-container is-v2" : "create-chatbot-container"}>
         <CustomModal
           open={isPlanNotification}
           setOpen={setIsPlanNotification}
@@ -435,7 +481,26 @@ function Home({
           />
         )}
         {contextHolder}
+        {updateChatbot ? (
+          <section className="sv2-kinds" aria-label="Source types">
+            {sourceKinds.map((k) => (
+              <button
+                key={k.k}
+                className={`sv2-kind sv2-kind--${k.tone}${activeSource === k.k ? " is-on" : ""}`}
+                onClick={() => switchSource(k.k)}
+                aria-pressed={activeSource === k.k}
+              >
+                <span className="sv2-kind__tag">{k.tag}</span>
+                <span>
+                  <span className="sv2-kind__label">{k.label}</span>
+                  <span className="sv2-kind__sub">{k.sub}</span>
+                </span>
+              </button>
+            ))}
+          </section>
+        ) : null}
         {/*------------------------------------------top-section----------------------------------------------*/}
+        {!updateChatbot && (
         <div className="top">
           {/*------------------------------------------header----------------------------------------------*/}
           <div className="sources-header">
@@ -519,6 +584,7 @@ function Home({
             </ul>
           </div>
         </div>
+        )}
 
         {/*------------------------------------------bottom-section----------------------------------------------*/}
         <div className="bottom">
@@ -553,6 +619,62 @@ function Home({
               />
             )}
           </div>
+          {updateChatbot ? (
+            <aside className="sv2-aside">
+              <section className="sv2-card">
+                <h2 className="sv2-h">Storage on your plan</h2>
+                <div className="sv2-storage">
+                  <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
+                    <circle cx="42" cy="42" r="34" fill="none" stroke="#e8edfb" strokeWidth="10" />
+                    <circle
+                      cx="42"
+                      cy="42"
+                      r="34"
+                      fill="none"
+                      stroke={usedPct > 90 ? "#f26b38" : "#1f3fae"}
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                      strokeDasharray={`${Math.max(usedPct, totalCharCount > 0 ? 2 : 0) * 2.136} 213.6`}
+                      transform="rotate(-90 42 42)"
+                    />
+                  </svg>
+                  <div>
+                    <div className="sv2-big">{formatNumber(totalCharCount || 0)}</div>
+                    <div className="sv2-muted">of {charLimit ? formatNumber(charLimit) : "–"} characters</div>
+                    {userDetails?.plan?.name ? <div className="sv2-muted sv2-plan">{userDetails.plan.name} plan</div> : null}
+                  </div>
+                </div>
+                <ul className="sv2-breakdown">
+                  <li><span>Documents</span><b>{formatNumber(filesCharCount || 0)}</b></li>
+                  <li><span>Text</span><b>{formatNumber(textCharCount || 0)}</b></li>
+                  <li><span>Q&amp;A</span><b>{formatNumber(qaCharCount || 0)}</b></li>
+                  <li><span>Website</span><b>{formatNumber(websiteCharCount || 0)}</b></li>
+                </ul>
+                {totalCharCount > 0 && totalCharCount < 100 ? (
+                  <p className="sv2-warn">Add a bit more. It needs at least 100 characters to learn from.</p>
+                ) : null}
+              </section>
+              <section className="sv2-train">
+                <div className="sv2-train__inner">
+                  <span className="sv2-pill">
+                    <span className={trainDisabled ? "sv2-pill__dot" : "sv2-pill__dot is-pending"} />
+                    {isLoading ? "Training…" : trainDisabled ? "Up to date" : "Changes waiting"}
+                  </span>
+                  <div className="sv2-train__title">
+                    {lastTrainedText ? `Last trained ${lastTrainedText}` : "Not trained yet"}
+                  </div>
+                  <p className="sv2-train__sub">
+                    {trainDisabled
+                      ? "Add or remove a source, then retrain so the assistant uses it."
+                      : "You changed its sources. Retrain so the assistant uses them."}
+                  </p>
+                  <button className="sv2-train__btn" disabled={trainDisabled} onClick={createCustomBot}>
+                    Retrain Assistant
+                  </button>
+                </div>
+              </section>
+            </aside>
+          ) : (
           <div className="right" style={{ marginTop: "20px" }}>
             <div className="character-count-container">
               {/*------------------------------------------items-character-count----------------------------------------------*/}
@@ -640,31 +762,13 @@ function Home({
             </div> */}
 
             <button
-              disabled={
-                isLoading == true
-                  ? true
-                  : isUpdateChatbot == "true" &&
-                    currentTextHash === initialTextHash
-                  ? deleteFileList.length + newFileList.length
-                    ? false
-                    : initialQAHash === currentQAHash
-                    ? botDetails?.deleteCrawlList.length > 0
-                      ? false
-                      : initialCrawlDataHash != crawledList?.length
-                      ? false
-                      : true
-                    : false
-                  : createAssistantFlowContextDetails?.industryExpertType
-                      ?.abbreviation === "shopify" &&
-                    !createAssistantFlowContextDetails?.integrationSecretVerified
-                  ? true
-                  : false
-              }
+              disabled={trainDisabled}
               onClick={createCustomBot}
             >
               {(!updateChatbot && "Create Assistant") || "Retrain Assistant"}
             </button>
           </div>
+          )}
         </div>
       </div>
     );

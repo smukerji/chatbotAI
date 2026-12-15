@@ -4,8 +4,8 @@
   gap: 2rem;
   // width: 594px;
   border-radius: 8px;
-  border: 1px solid #E6E8EC;
-  background: #FCFCFD;
+  border: 1px solid #ece5da;
+  background: #fffdf9;
   margin: auto;
   padding: 24px;
   // flex-direction: column;
@@ -14,7 +14,7 @@
 
     width: 50%;
     .provider {
-        color: #353945;
+        color: #3d3833;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -86,8 +86,8 @@
       }
     
       .model-info {
-        color: #777E90;
-        /* font-family: "General Sans"; */
+        color: #7a7168;
+        /* font-family: "Nunito Sans"; */
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -103,7 +103,7 @@
   .right-column{
       width: 50%;
       .provider {
-          color: #353945;
+          color: #3d3833;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;

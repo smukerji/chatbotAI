@@ -1,7 +1,7 @@
 .tool-for-container{
     border-radius: 16px;
-      border: 1px solid #E6E8EC;
-      background: #FCFCFD;
+      border: 1px solid #ece5da;
+      background: #fffdf9;
       display: flex;
       padding: 24px;
       flex-direction: column;
@@ -13,7 +13,7 @@
         width: 100%;
     
         .lable-text {
-          color: #353945;
+          color: #3d3833;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -23,7 +23,7 @@
         .max-token-input {
           margin-top: 0.5rem;
           border-radius: 12px;
-          border: 1px solid #E6E8EC;
+          border: 1px solid #ece5da;
           background: #FFF;
           display: flex;
           padding: 12px 16px;

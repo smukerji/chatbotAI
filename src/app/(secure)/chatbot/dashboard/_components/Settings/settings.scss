@@ -16,7 +16,7 @@
           h3 {
             font-size: 16px;
             font-style: normal;
-            color: #777e90;
+            color: #7a7168;
             font-weight: 500;
             line-height: 24px; /* 150% */
           }
@@ -28,19 +28,19 @@
             svg {
               stroke-width: 0.1;
               path {
-                fill: #777e90;
+                fill: #7a7168;
               }
             }
           }
 
           &.active {
             h3 {
-              color: #2e58ea;
+              color: #1f3fae;
             }
             .icon {
               svg {
                 path {
-                  fill: #2e58ea;
+                  fill: #1f3fae;
                 }
               }
             }

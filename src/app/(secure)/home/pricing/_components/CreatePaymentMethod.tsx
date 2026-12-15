@@ -2,11 +2,9 @@
 import React, { useEffect, useState } from 'react';
 import { useStripe, useElements, CardNumberElement, CardCvcElement, CardExpiryElement } from '@stripe/react-stripe-js';
 import axios from 'axios';
-import Stripe from 'stripe';
 import { useRouter } from 'next/navigation';
 import Loader from '../_components/Loader';
 import { StripeElements } from '@stripe/stripe-js';
-const stripee = new Stripe(String(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY));
 import '../../pricing/stripe.scss';
 import { useCookies } from 'react-cookie';
 import { message } from 'antd';

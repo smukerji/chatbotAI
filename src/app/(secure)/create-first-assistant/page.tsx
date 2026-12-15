@@ -36,6 +36,7 @@ import { useSession } from 'next-auth/react';
 import CreateAssitstantContainerItems from './_components/CreateAssitstantContainerItems/CreateAssitstantContainerItems';
 import { UserDetailsContext } from '@/app/_helpers/client/Context/UserDetailsContext';
 import { assertMessageExist } from "./assertionFunction/notification";
+import QuickCreate from './_components/QuickCreate/QuickCreate';
 
 export default function FirstAssistant() {
 	const [cookies, setCookie] = useCookies(['userId']);
@@ -101,6 +102,37 @@ export default function FirstAssistant() {
 
 	const handleInputBlur = () => {
 		setIsInputVisible(false);
+	};
+
+	/// `cookies?.userId` exists on the client's first render but not during SSR;
+	/// gate on a mount flag so the first client render matches the server.
+	const [hasMounted, setHasMounted] = useState(false);
+	useEffect(() => {
+		setHasMounted(true);
+	}, []);
+
+	/// Chatbots are created on the one-page QuickCreate screen. The step-by-step
+	/// wizard below is kept only for voicebots: it opens when the user picks
+	/// "Voicebot", or arrives with ?flow=voice / after a voicebot purchase.
+	const [showLegacyWizard, setShowLegacyWizard] = useState(false);
+	useEffect(() => {
+		const flowParam = params.get('flow');
+		const voicePurchaseParam = params.get('voicebotPurchase');
+		if (
+			flowParam === 'voice' ||
+			(voicePurchaseParam && voicePurchaseParam !== 'null' && voicePurchaseParam !== 'false') ||
+			createAssistantFlowContextDetails?.creationFlow === SelectedAssistantType.VOICE
+		) {
+			setShowLegacyWizard(true);
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
+
+	const openVoiceWizard = () => {
+		/// start the wizard clean so a half-finished chat flow can't auto-advance it
+		createAssistantFlowContext?.handleChange('creationFlow')(SelectedAssistantType.NULL);
+		createAssistantFlowContext?.handleChange('currentAssistantFlowStep')(AssistantFlowStep.CHOOSE_BOT_TYPE);
+		setShowLegacyWizard(true);
 	};
 
 	/// modal state handler
@@ -790,7 +822,11 @@ export default function FirstAssistant() {
 		}
 	};
 
-	if (status === 'authenticated' || cookies?.userId) {
+	if ((status === 'authenticated' || (hasMounted && cookies?.userId)) && !showLegacyWizard) {
+		return <QuickCreate plan={plan} onChooseVoice={openVoiceWizard} />;
+	}
+
+	if (status === 'authenticated' || (hasMounted && cookies?.userId)) {
 		return (
 			<div className='create-assistant-container'>
 				{window.innerWidth >= 768 && (

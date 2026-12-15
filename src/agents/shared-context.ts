@@ -20,6 +20,9 @@ export interface SharedContext {
   lastLeadChangeId?: string;
   /** A save_lead call succeeded during this turn (set by the lead tools). */
   leadSavedThisTurn?: boolean;
+  /** The customer's message this turn, word for word. Lead-agent reads it so contact
+   *  details survive even when the orchestrator's task paraphrases them away. */
+  customerMessage?: string;
   /** This bot's setting: do booking changes wait for owner approval? Default true. */
   bookingApprovalRequired?: boolean;
   /** user-chatbots.assistantType — picks the skill and, for research bots, open web search. */

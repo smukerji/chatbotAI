@@ -31,8 +31,8 @@
       .para {
         margin-top: 19px;
         text-align: center;
-        color: var(--Neutral-5, #777e90);
-        font-family: 'General Sans';
+        color: var(--Neutral-5, #7a7168);
+        font-family: "Nunito Sans";
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -52,11 +52,11 @@
           border: none;
           cursor: pointer;
           border-radius: 12px;
-          background: var(--Primary-7, #2e58ea);
+          background: var(--Primary-7, #1f3fae);
           .btnText {
-            color: var(--Neutral-1, #fcfcfd);
+            color: var(--Neutral-1, #fffdf9);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 20px;
             font-style: normal;
             font-weight: 600;

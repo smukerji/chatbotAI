@@ -1,14 +1,15 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import loginBg from "../../../../../../public/sections-images/common/contact-us-bg-cover.png";
 import luciferIcon from "../../../../../../public/svgs/lucifer-ai-logo.svg";
+import luciferWhite from "../../../../../../public/svgs/lucifer-ai-logo-white.svg";
 import googleIcon from "../../../../../../public/google-icon-blue.svg";
 import githubIcon from "../../../../../../public/github-icon-blue.svg";
 import openEyeIcon from "../../../../../../public/svgs/open-eye.svg";
 import closeEyeIcon from "../../../../../../public/svgs/close-eye.svg";
 
 import "../login.scss";
+import "../login-v2.scss";
 import { signIn, useSession } from "next-auth/react";
 import { LoadingOutlined } from "@ant-design/icons";
 import { useUserService } from "../../../../_services/useUserService";
@@ -160,112 +161,116 @@ function LoginPage() {
     }
   };
 
+  const submit = () => {
+    if (emailMessage == "" && passwordMessage == "") login();
+  };
+
   return (
-    <div className="login-container">
-      {/* --------------------------left section------------------------------ */}
-      <div className="left">
-        <Image src={loginBg} alt="login-background" />
-      </div>
-      {/* --------------------------right section------------------------------ */}
-      <div className="right">
-        <Image
-          src={luciferIcon}
-          alt="torri-logo"
-          onClick={() => (window.location.href = "/")}
-          style={{ cursor: "pointer" }}
-        />
-        <div className="login-form">
-          <h1>
-            <span>Welcome back!</span>
-            <span>Glad to see you again!</span>
-          </h1>
-
-          <div className="input-container">
-            <div>
-              <input
-                type="text"
-                placeholder="Enter your Email"
-                onBlur={checkEmail}
-                onKeyDown={(e) => {
-                  if (e.key == "Enter")
-                    if (emailMessage == "" && passwordMessage == "") login();
-                }}
-              />
-              <p
-                style={{
-                  color: "red",
-                  margin: "5px 0 0 5px",
-                }}
-              >
-                {emailMessage}
-              </p>
-            </div>
-            <div className="password-container">
-              <input
-                type={showPassword ? "text" : "password"}
-                placeholder="Enter your Password"
-                onChange={checkPassword}
-                onKeyDown={(e) => {
-                  if (e.key == "Enter")
-                    if (emailMessage == "" && passwordMessage == "") login();
-                }}
-              />
-              <Image
-                className="eye-icon"
-                src={showPassword ? openEyeIcon : closeEyeIcon}
-                alt="eye-icon"
-                width={24}
-                height={24}
-                onClick={togglePasswordVisibility}
-              />
-              <p
-                style={{
-                  color: "red",
-                  margin: "5px 0 0 5px",
-                }}
-              >
-                {passwordMessage}
-              </p>
-            </div>
-            <CaptchaErrorMessage captchaVerifyMessage={captchaVerifyMessage} />
-            <a href="reset-password">Forgot password?</a>
+    <div className="login-container lv2">
+      {/* --------------------------brand panel------------------------------ */}
+      <section className="lv2-brand" aria-hidden="true">
+        <span className="lv2-blob lv2-blob--a" />
+        <span className="lv2-blob lv2-blob--b" />
+        <div className="lv2-logo">
+          <Image src={luciferWhite} alt="Torri" height={36} style={{ width: "auto", height: 36 }} priority />
+        </div>
+        <div className="lv2-pitch">
+          <h1>Your AI team answers, books and follows up, even while you sleep.</h1>
+          <div className="lv2-chat">
+            <div className="lv2-bubble lv2-bubble--in">Can someone come onsite on Friday?</div>
+            <div className="lv2-bubble lv2-bubble--out">Sure, 10:00 or 14:30 are free. Shall I book 10:00?</div>
           </div>
-
-          <div className="login-register-cotainer">
-            <div>
-              <button
-                className="login-btn"
-                onClick={() => {
-                  if (emailMessage == "" && passwordMessage == "") login();
-                }}
-              >
-                Log In
-              </button>
-              {loading && <Spin style={{ width: "20%" }} indicator={antIcon} />}
-            </div>
-
-            <div className="section">
-              <label>Or Login with</label>
-
-              <button onClick={() => handleSignIn("google")}>
-                <Image src={googleIcon} alt="" />
-                <span>Google</span>
-              </button>
-
-              <button onClick={() => handleSignIn("github")}>
-                <Image src={githubIcon} alt="" />
-                <span>Github</span>
-              </button>
-            </div>
-
-            <div className="section">
-              <label>Don&rsquo;t have account?</label>
-
-              <a href="/account/register">Register Now</a>
-            </div>
+          <div className="lv2-chips">
+            <span>
+              <b>24/7</b> always on
+            </span>
+            <span>
+              <b>Leads</b> saved for you
+            </span>
+            <span>
+              <b>Bookings</b> with your OK
+            </span>
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* --------------------------form------------------------------ */}
+      <section className="lv2-side">
+        <div className="lv2-form">
+          <Image
+            className="lv2-mobile-logo"
+            src={luciferIcon}
+            alt="Torri"
+            onClick={() => (window.location.href = "/")}
+            style={{ cursor: "pointer" }}
+          />
+          <h2>Welcome back</h2>
+          <p className="lv2-sub">Log in to your Torri account.</p>
+
+          <button type="button" className="lv2-oauth" onClick={() => handleSignIn("google")}>
+            <Image src={googleIcon} alt="" width={20} height={20} />
+            Continue with Google
+          </button>
+          <button type="button" className="lv2-oauth" onClick={() => handleSignIn("github")}>
+            <Image src={githubIcon} alt="" width={20} height={20} />
+            Continue with GitHub
+          </button>
+
+          <div className="lv2-or">
+            <span />
+            or
+            <span />
+          </div>
+
+          <label className="lv2-field">
+            <span>Email</span>
+            <input
+              type="email"
+              autoComplete="email"
+              placeholder="you@business.com"
+              onBlur={checkEmail}
+              onKeyDown={(e) => e.key == "Enter" && submit()}
+            />
+            {emailMessage ? <em role="alert">{emailMessage}</em> : null}
+          </label>
+
+          <label className="lv2-field">
+            <span>
+              Password
+              <a href="reset-password">Forgot?</a>
+            </span>
+            <span className="lv2-pass">
+              <input
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Your password"
+                onChange={checkPassword}
+                onKeyDown={(e) => e.key == "Enter" && submit()}
+              />
+              <button
+                type="button"
+                className="lv2-eye"
+                onClick={togglePasswordVisibility}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                <Image src={showPassword ? openEyeIcon : closeEyeIcon} alt="" width={20} height={20} />
+              </button>
+            </span>
+            {passwordMessage ? <em role="alert">{passwordMessage}</em> : null}
+          </label>
+
+          <CaptchaErrorMessage captchaVerifyMessage={captchaVerifyMessage} />
+
+          <button type="button" className="lv2-submit" onClick={submit} disabled={loading}>
+            {loading ? <Spin indicator={antIcon} /> : null}
+            Log in
+          </button>
+
+          <p className="lv2-foot">
+            New to Torri? <a href="/account/register">Create a free account</a>
+          </p>
+        </div>
+      </section>
     </div>
   );
 }

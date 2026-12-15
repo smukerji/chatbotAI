@@ -25,7 +25,7 @@ const ICONS: Record<string, any> = {
   "customer-agent": Users,
 };
 
-const HELPER_LABEL: Record<string, string> = {
+export const HELPER_LABEL: Record<string, string> = {
   "knowledge-agent": "Knowledge agent",
   "commerce-agent": "Products agent",
   "booking-agent": "Booking agent",
@@ -34,7 +34,7 @@ const HELPER_LABEL: Record<string, string> = {
   coordinator: "Main agent",
 };
 
-const TOOL_LABEL: Record<string, string> = {
+export const TOOL_LABEL: Record<string, string> = {
   find_open_slots: "Checked calendar for open slots",
   get_booking: "Looked up a booking",
   create_booking: "Created a booking",

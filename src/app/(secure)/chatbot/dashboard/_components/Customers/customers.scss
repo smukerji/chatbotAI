@@ -1,0 +1,360 @@
+/* Customers tab: builds on the Leads tab's .ld-* layout. */
+.cu-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.cu-grow {
+  flex: 1;
+  min-width: 0;
+}
+.cu-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cu-sub {
+  display: block;
+  font-size: 12px;
+  color: #7a7168;
+}
+.ld-table tbody tr {
+  cursor: pointer;
+  &:focus-visible {
+    outline: 2px solid #1f3fae;
+    outline-offset: -2px;
+  }
+}
+
+.cu-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cu-chip {
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f1eeea;
+  color: #4a4540;
+  &--whatsapp {
+    background: #e3f5ea;
+    color: #166534;
+  }
+  &--telegram,
+  &--slack {
+    background: #e4f0fb;
+    color: #1e4f80;
+  }
+}
+
+.cu-side {
+  flex: 1 1 360px;
+  min-width: 0;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cu-profile {
+  background: #1f3fae;
+  color: #fff;
+  border-radius: 29px;
+  padding: 22px;
+  box-shadow: none;
+  h2 {
+    margin: 0;
+    font: 700 21px Quicksand, Helvetica, Arial, sans-serif;
+    color: #fff;
+    overflow-wrap: anywhere;
+  }
+  &__head {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  &__avatar {
+    width: 52px;
+    height: 52px;
+    flex: none;
+    border-radius: 50%;
+    background: #fff;
+    color: #1f3fae;
+    display: grid;
+    place-items: center;
+    font: 700 22px Quicksand, Helvetica, Arial, sans-serif;
+  }
+  &__when {
+    font-size: 13px;
+    color: #dce3ff;
+  }
+}
+.cu-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  span {
+    background: #fff;
+    color: #1f3fae;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+}
+.cu-contacts {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: rgba(10, 25, 90, 0.35);
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+}
+.cu-ok {
+  color: #b9f5cf;
+  font-weight: 700;
+}
+.cu-warn {
+  color: #ffd2be;
+  font-weight: 700;
+}
+
+.cu-btn {
+  border: 0;
+  background: #f26b3a;
+  color: #fff;
+  border-radius: 12px;
+  padding: 10px 16px;
+  min-height: 40px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    background: #d9572a;
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  &--light {
+    background: #fff;
+    color: #1f3fae;
+    &:hover:not(:disabled) {
+      background: #e9edfc;
+    }
+  }
+  &--ghost {
+    background: transparent;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+    }
+  }
+  &--plain {
+    background: transparent;
+    color: #3d3833;
+    &:hover:not(:disabled) {
+      background: #f1eeea;
+    }
+  }
+}
+.cu-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: #1f3fae;
+  cursor: pointer;
+  text-decoration: underline;
+  &--light {
+    color: #fff;
+  }
+  &--danger {
+    color: #b42318;
+  }
+}
+
+.cu-form {
+  display: grid;
+  gap: 10px;
+  label {
+    display: grid;
+    gap: 4px;
+    font-size: 12.5px;
+    color: #dce3ff;
+  }
+  input {
+    border: 0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 14px;
+  }
+  &--dark input {
+    border: 1px solid #e4ddd3;
+  }
+}
+
+.cu-block {
+  padding: 20px;
+  h3 {
+    margin: 0;
+    font: 700 17px Quicksand, Helvetica, Arial, sans-serif;
+    color: #141416;
+  }
+}
+.cu-help {
+  margin: 6px 0 12px;
+  font-size: 13px;
+  color: #7a7168;
+}
+.cu-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  li {
+    background: #fbf9f6;
+    border: 1px solid #eee8e0;
+    border-radius: 14px;
+    padding: 11px 13px;
+    &.is-owner {
+      background: #eef1fd;
+      border-color: #d3dbf8;
+    }
+    &.is-unconfirmed {
+      background: #fff1ea;
+      border-color: #f8d5c4;
+      .cu-note__meta {
+        color: #8a3a14;
+      }
+    }
+  }
+}
+.cu-note__text {
+  font-size: 14px;
+  color: #141416;
+  overflow-wrap: anywhere;
+}
+.cu-note__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #6b635b;
+}
+.cu-add {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #e4ddd3;
+    background: #fbf9f6;
+    border-radius: 12px;
+    padding: 10px 12px;
+    min-height: 40px;
+    font: inherit;
+    font-size: 14px;
+  }
+}
+
+.cu-timeline {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.cu-t {
+  position: relative;
+  padding-left: 20px;
+  font-size: 13px;
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #1f3fae;
+  }
+  &--message::before {
+    background: #b8b0a7;
+  }
+  &--merge::before {
+    background: #f26b3a;
+  }
+  &__text {
+    color: #3d3833;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  &__meta {
+    color: #7a7168;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+}
+
+.cu-forget {
+  align-self: flex-start;
+  border: 1px solid #e4b4a0;
+  background: #fff;
+  color: #9a3412;
+  border-radius: 12px;
+  padding: 10px 16px;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+  &:hover {
+    background: #fff1ea;
+  }
+}
+
+.cu-off {
+  padding: 32px;
+  h2 {
+    margin: 0 0 8px;
+    font: 700 20px Quicksand, Helvetica, Arial, sans-serif;
+    color: #141416;
+  }
+  p {
+    margin: 0;
+    color: #5f5a55;
+    max-width: 560px;
+  }
+}
+
+@media (max-width: 900px) {
+  .cu-side {
+    max-width: none;
+  }
+}

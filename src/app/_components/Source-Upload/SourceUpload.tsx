@@ -1,11 +1,8 @@
 import { UploadProps, message, Progress } from "antd";
 import Dragger from "antd/es/upload/Dragger";
 import React, { useContext, useState, useRef, useEffect } from "react";
-import Image from "next/image";
-import documentUploadIcon from "../../../../public/create-chatbot-svgs/document-upload.svg";
 import "./source-upload.scss";
 import { CreateBotContext } from "../../_helpers/client/Context/CreateBotContext";
-import deleteIcon from "../../../../public/create-chatbot-svgs/delete-icon.svg";
 import { useCookies } from "react-cookie";
 
 function SourceUpload({
@@ -264,6 +261,36 @@ function SourceUpload({
     botContext?.handleChange("newFileList")([]);
   }
 
+  /// files uploaded more than once (same name): keep the first copy
+  const seenNames = new Set<string>();
+  const duplicateFiles: any[] = (defaultFileList ?? []).filter((file: any) => {
+    if (seenNames.has(file?.name)) return true;
+    seenNames.add(file?.name);
+    return false;
+  });
+
+  function removeDuplicates() {
+    const dupSet = new Set(duplicateFiles);
+    const removedChars = duplicateFiles.reduce((a: number, f: any) => a + (Number(f?.charLength) || 0), 0);
+    if (botDetails?.isUpdateChatbot) {
+      const saved = duplicateFiles.filter((f: any) => f?.filepath === undefined);
+      const fresh = duplicateFiles.filter((f: any) => f?.filepath !== undefined);
+      if (saved.length) botContext?.handleChange("deleteFileList")([...(deleteFileList ?? []), ...saved]);
+      if (fresh.length) {
+        const freshKeys = new Set(fresh.map((f: any) => JSON.stringify(f)));
+        botContext?.handleChange("newFileList")((newFileList ?? []).filter((f: any) => !freshKeys.has(JSON.stringify(f))));
+      }
+    }
+    botContext?.handleChange("totalCharCount")(totalCharCount - removedChars);
+    botContext?.handleChange("filesCharCount")(filesCharCount - removedChars);
+    botContext?.handleChange("defaultFileList")((defaultFileList ?? []).filter((f: any) => !dupSet.has(f)));
+  }
+
+  const fileExt = (name: string) => {
+    const ext = String(name || "").split(".").pop()?.toUpperCase() || "FILE";
+    return ext.length > 4 ? "FILE" : ext;
+  };
+
   return (
     <div className="source-upload-container">
       <div className="dragger-wrapper">
@@ -271,82 +298,82 @@ function SourceUpload({
           {...props}
           style={{ position: isPlanNotification ? "unset" : "relative" }}
         >
-          <p className="ant-upload-drag-icon">
-            <Image src={documentUploadIcon} alt="doc-icon" />
-          </p>
-          <p className="ant-upload-text">
-            Drag & drop files here, or click to select files
-          </p>
-          <p className="ant-upload-hint">
-            Support for a single or bulk upload. Strictly prohibited from
-            uploading company data or other banned files.
-          </p>
-          <p className="ant-upload-hint">
-            Supported File Types: .pdf, .doc, .docx, .txt, .csv, .xlsx
-          </p>
+          <div className="su-drop">
+            <span className="su-drop__icon" aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M20 16v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3" /></svg>
+            </span>
+            <span className="su-drop__text">
+              <span className="su-drop__title">Drop files to teach your assistant</span>
+              <span className="su-drop__sub">PDF, DOC, DOCX, TXT, CSV, XLSX · spreadsheets become searchable tables</span>
+            </span>
+            <span className="su-drop__btn">Browse files</span>
+          </div>
         </Dragger>
       </div>
 
-      {(defaultFileList?.length > 0 ||
-        Object.keys(uploadingFiles).length > 0) && <hr />}
-      <div className="attached-files-container">
-        {(defaultFileList?.length > 0 ||
-          Object.keys(uploadingFiles).length > 0) && (
-          <div className="text">
-            <h1>Attached Files</h1>
+      {duplicateFiles.length > 0 ? (
+        <div className="su-dup">
+          <span className="su-dup__icon">!</span>
+          <span className="su-dup__text">
+            {duplicateFiles.length === 1
+              ? `${duplicateFiles[0].name} is uploaded twice.`
+              : `${duplicateFiles.length} files are uploaded more than once.`}{" "}
+            Remove the extra copies so answers aren&apos;t repeated.
+          </span>
+          <button className="su-dup__btn" onClick={removeDuplicates}>
+            Remove duplicate{duplicateFiles.length === 1 ? "" : "s"}
+          </button>
+        </div>
+      ) : null}
+
+      {(defaultFileList?.length > 0 || Object.keys(uploadingFiles).length > 0) && (
+        <section className="su-files">
+          <div className="su-files__head">
+            <h2>
+              Files <span>· {defaultFileList?.length || 0}</span>
+            </h2>
             {defaultFileList?.length > 0 && (
-              <span onClick={deleteAll}>Delete all</span>
+              <button className="su-files__clear" onClick={deleteAll}>
+                Delete all
+              </button>
             )}
           </div>
-        )}
 
-        <div className="item-list-container">
-          {/* Show uploading files first */}
+          {/* uploading files first */}
           {Object.entries(uploadingFiles).map(([fileName, progress]) => (
-            <div key={`uploading-${fileName}`} className="item">
-              <div
-                className="file"
-                style={{
-                  justifyContent: "space-between",
-                  width: "100%",
-                  alignItems: "center",
-                  gap: "0",
-                }}
-              >
-                <p>{truncateFilenameMiddle(fileName)}</p>
-                <div style={{ width: "250px", marginLeft: "20px" }}>
-                  <Progress
-                    percent={Math.round(progress)}
-                    size="small"
-                    status={progress === 100 ? "success" : "active"}
-                    showInfo={true}
-                    strokeColor="#4D72F5"
-                  />
-                </div>
+            <div key={`uploading-${fileName}`} className="su-file">
+              <span className="su-file__ext">{fileExt(fileName)}</span>
+              <div className="su-file__info">
+                <div className="su-file__name">{truncateFilenameMiddle(fileName)}</div>
+                <Progress
+                  percent={Math.round(progress)}
+                  size="small"
+                  status={progress === 100 ? "success" : "active"}
+                  showInfo={true}
+                  strokeColor="#1f3fae"
+                />
               </div>
             </div>
           ))}
 
-          {/* Show completed files */}
           {defaultFileList?.map((file: any, index: number) => {
+            const isNew = file?.filepath !== undefined && botDetails?.isUpdateChatbot;
             return (
-              <div key={`${file.name}-${index}`} className="item">
-                <div className="file">
-                  <p>{truncateFilenameMiddle(file.name)}</p>
-                  <div>({file.charLength} chars)</div>
+              <div key={`${file.name}-${index}`} className="su-file">
+                <span className={`su-file__ext su-file__ext--${fileExt(file.name).toLowerCase()}`}>{fileExt(file.name)}</span>
+                <div className="su-file__info">
+                  <div className="su-file__name" title={file.name}>{truncateFilenameMiddle(file.name)}</div>
+                  <div className="su-file__meta">{Number(file.charLength || 0).toLocaleString()} characters</div>
                 </div>
-                <div className="delete">
-                  <Image
-                    src={deleteIcon}
-                    alt="delete-icon"
-                    onClick={() => removeFile(file)}
-                  />
-                </div>
+                <span className={isNew ? "su-tag su-tag--new" : "su-tag"}>{isNew ? "New · retrain to use" : "Searchable"}</span>
+                <button className="su-file__remove" aria-label={`Remove ${file.name}`} onClick={() => removeFile(file)}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>
+                </button>
               </div>
             );
           })}
-        </div>
-      </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -7,7 +7,7 @@
     margin-right: auto;
     width: fit-content;
     color: var(--Neutral-8, #141416);
-    font-family: sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 48px;
     font-style: normal;
     font-weight: 600;
@@ -24,7 +24,7 @@
     // margin-right: auto;
     width: fit-content;
     color: var(--Neutral-8, #141416);
-    font-family: sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 36px;
     font-style: normal;
     font-weight: 600;
@@ -37,7 +37,7 @@
   }
 
   .price-description {
-    color: var(--Neutral-5, #777e90);
+    color: var(--Neutral-5, #7a7168);
     font-size: 16px;
     font-style: normal;
     font-weight: 500;
@@ -53,8 +53,8 @@
 
     .price-offer {
       width: fit-content;
-      color: var(--secondary-8, #fe632f);
-      font-family: sans-serif;
+      color: var(--secondary-8, #f26b38);
+      font-family: "Nunito Sans", sans-serif;
       font-size: 20px;
       font-style: normal;
       font-weight: 500;
@@ -62,8 +62,8 @@
     }
 
     .price-offer-normal {
-      color: var(--Neutral-5, #777e90);
-      font-family: sans-serif;
+      color: var(--Neutral-5, #7a7168);
+      font-family: "Nunito Sans", sans-serif;
       font-size: 20px;
       font-style: normal;
       font-weight: 500;
@@ -74,7 +74,7 @@
   .plan-tab-container {
     display: flex;
     justify-content: center;
-    background: #e6e8ec;
+    background: #ece5da;
     width: fit-content;
     margin: 20px auto;
     border-radius: 12px;
@@ -87,8 +87,8 @@
       padding: 13px 17px;
       margin-right: 5px;
       cursor: pointer;
-      color: #777e90;
-      font-family: sans-serif;
+      color: #7a7168;
+      font-family: "Nunito Sans", sans-serif;
       font-size: 14px;
       font-style: normal;
 
@@ -96,7 +96,7 @@
         background: none;
         border: none;
         outline: none;
-        color: #777e90;
+        color: #7a7168;
       }
 
       &:last-child {
@@ -122,7 +122,7 @@
     display: flex;
     align-items: center;
     // justify-content: center;
-    background: #e6e8ec;
+    background: #ece5da;
     width: fit-content;
     margin: 40px auto 20px auto;
     border-radius: 32px;
@@ -138,8 +138,8 @@
       height: 44px;
       // margin-right: 5px;
       cursor: pointer;
-      color: #777e90;
-      font-family: sans-serif;
+      color: #7a7168;
+      font-family: "Nunito Sans", sans-serif;
       font-size: 16px;
       line-height: 24px;
       font-weight: 500;
@@ -149,7 +149,7 @@
         background: none;
         border: none;
         outline: none;
-        color: #777e90;
+        color: #7a7168;
       }
 
       &:last-child {
@@ -173,8 +173,8 @@
     display: flex;
     justify-content: center;
     margin: 0 auto 25px auto;
-    color: #fe632f;
-    font-family: sans-serif;
+    color: #f26b38;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 20px;
     font-style: normal;
     font-weight: 500;
@@ -193,7 +193,7 @@
     align-items: flex-start;
     gap: 8px;
     border-radius: 16px;
-    background: var(--Neutral-3, #e6e8ec);
+    background: var(--Neutral-3, #ece5da);
 
     .plan-month {
       display: flex;
@@ -202,7 +202,7 @@
       align-items: center;
       gap: 10px;
       border-radius: 8px;
-      background: var(--Neutral-1, #fcfcfd);
+      background: var(--Neutral-1, #fffdf9);
     }
 
     .plan-year {
@@ -236,7 +236,7 @@
       gap: 40px;
       flex: 1 0 0;
       border-radius: 16px;
-      background: var(--Neutral-2, #f4f5f6);
+      background: var(--Neutral-2, #f6f1ea);
 
       @media only screen and (max-width: 1420px) and (min-width: 991px) {
         max-width: 40%;
@@ -266,25 +266,25 @@
       }
 
       &.plan-box-even {
-        background: #2e58ea;
+        background: #1f3fae;
         .plan-row {
           .plan-name-price {
             .plan-name {
-              color: #fcfcfd;
+              color: #fffdf9;
             }
             .plan-placeholder {
-              color: #fcfcfd;
+              color: #fffdf9;
             }
           }
 
           .plan-price-container {
             .plan-price-frame {
               .price-sign {
-                color: #fcfcfd;
+                color: #fffdf9;
               }
 
               .price-number {
-                color: #fcfcfd;
+                color: #fffdf9;
               }
             }
           }
@@ -294,13 +294,13 @@
           .plan-details-new {
             .plan-item {
               .plan-text {
-                color: #fcfcfd;
+                color: #fffdf9;
               }
             }
           }
 
           .select-plan-btn {
-            color: #2e58ea;
+            color: #1f3fae;
             background-color: #fff;
             border: 1px solid #fff;
           }
@@ -323,20 +323,20 @@
           .plan-name {
             color: var(--Neutral-8, #141416);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 24px;
             font-style: normal;
             font-weight: 600;
             line-height: 32px;
 
             // &.plan-name-even {
-            //   color: #fcfcfd;
+            //   color: #fffdf9;
             // }
           }
 
           .plan-placeholder {
-            color: var(--Neutral-5, #777e90);
-            font-family: sans-serif;
+            color: var(--Neutral-5, #7a7168);
+            font-family: "Nunito Sans", sans-serif;
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -344,7 +344,7 @@
             // width: 266px;
 
             // &.plan-placeholder-even {
-            //   color: #fcfcfd;
+            //   color: #fffdf9;
             // }
 
             .free-trial {
@@ -367,10 +367,10 @@
             gap: 4px;
 
             .price-sign {
-              color: var(--Neutral-5, #777e90);
+              color: var(--Neutral-5, #7a7168);
 
               /* Subtitle/Large */
-              font-family: sans-serif;
+              font-family: "Nunito Sans", sans-serif;
               font-size: 20px;
               font-style: normal;
               font-weight: 500;
@@ -378,7 +378,7 @@
 
               /* 140% */
               // &.price-sign-even {
-              //   color: #fcfcfd;
+              //   color: #fffdf9;
               // }
             }
 
@@ -386,7 +386,7 @@
               color: var(--Neutral-8, #141416);
 
               /* Heading/H1 */
-              font-family: sans-serif;
+              font-family: "Nunito Sans", sans-serif;
               font-size: 60px;
               font-style: normal;
               font-weight: 600;
@@ -394,7 +394,7 @@
 
               // /* 120% */
               // &.price-number-even {
-              //   color: #fcfcfd;
+              //   color: #fffdf9;
               // }
 
               @media only screen and (max-width: 768px) {
@@ -419,20 +419,20 @@
           .plan-name {
             color: var(--Neutral-8, #141416);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 18px;
             font-style: normal;
             font-weight: 600;
             line-height: 24px;
 
             // &.plan-name-even {
-            //   color: #fcfcfd;
+            //   color: #fffdf9;
             // }
           }
 
           .plan-placeholder {
-            color: var(--Neutral-5, #777e90);
-            font-family: sans-serif;
+            color: var(--Neutral-5, #7a7168);
+            font-family: "Nunito Sans", sans-serif;
             font-size: 14px;
             font-style: normal;
             font-weight: 500;
@@ -459,10 +459,10 @@
             gap: 4px;
 
             .price-sign {
-              color: var(--Neutral-5, #777e90);
+              color: var(--Neutral-5, #7a7168);
 
               /* Subtitle/Large */
-              font-family: sans-serif;
+              font-family: "Nunito Sans", sans-serif;
               font-size: 20px;
               font-style: normal;
               font-weight: 500;
@@ -475,7 +475,7 @@
               color: var(--Neutral-8, #141416);
 
               /* Heading/H1 */
-              font-family: sans-serif;
+              font-family: "Nunito Sans", sans-serif;
               font-size: 36px;
               font-style: normal;
               font-weight: 600;
@@ -506,13 +506,13 @@
           gap: 10px;
           align-self: stretch;
           border-radius: 12px;
-          border: 1px solid var(--Primary-7, #2e58ea);
+          border: 1px solid var(--Primary-7, #1f3fae);
           cursor: pointer;
 
           .btn-text {
-            color: var(--Primary-7, #2e58ea);
+            color: var(--Primary-7, #1f3fae);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 20px;
             font-style: normal;
             font-weight: 600;
@@ -528,14 +528,14 @@
           gap: 10px;
           align-self: stretch;
           border-radius: 12px;
-          border: 1px solid var(--Primary-7, #2e58ea);
+          border: 1px solid var(--Primary-7, #1f3fae);
           cursor: pointer;
           height: 56px;
 
           .btn-text {
-            color: var(--Primary-7, #2e58ea);
+            color: var(--Primary-7, #1f3fae);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 16px;
             font-style: normal;
             font-weight: 600;
@@ -582,8 +582,8 @@
             width: 100%;
 
             .coming-soon {
-              color: var(--Neutral-6, #353945);
-              font-family: sans-serif;
+              color: var(--Neutral-6, #3d3833);
+              font-family: "Nunito Sans", sans-serif;
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -594,7 +594,7 @@
 
             .coming-soon-even {
               color: var(--Primary-4, #99aef9);
-              font-family: sans-serif;
+              font-family: "Nunito Sans", sans-serif;
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
@@ -614,19 +614,19 @@
               .plan-text {
                 color: var(--Neutral-8, #141416);
 
-                font-family: sans-serif;
+                font-family: "Nunito Sans", sans-serif;
                 font-size: 16px;
                 font-style: normal;
                 font-weight: 500;
                 line-height: 24px;
 
                 // &.plan-text-even {
-                //   color: #fcfcfd;
+                //   color: #fffdf9;
                 // }
 
                 &.plan-text-not {
                   color: var(--Primary-4, #99aef9);
-                  font-family: sans-serif;
+                  font-family: "Nunito Sans", sans-serif;
                   font-size: 16px;
                   font-style: normal;
                   font-weight: 500;
@@ -640,8 +640,8 @@
               }
 
               .plan-text-head {
-                color: var(--Neutral-5, #777e90);
-                font-family: sans-serif;
+                color: var(--Neutral-5, #7a7168);
+                font-family: "Nunito Sans", sans-serif;
                 font-size: 14px;
                 font-style: normal;
                 font-weight: 500;
@@ -663,20 +663,20 @@
             .plan-text {
               color: var(--Neutral-8, #141416);
 
-              font-family: sans-serif;
+              font-family: "Nunito Sans", sans-serif;
               font-size: 16px;
               font-style: normal;
               font-weight: 500;
               line-height: 24px;
 
               // &.plan-text-even {
-              //   color: #fcfcfd;
+              //   color: #fffdf9;
               // }
             }
 
             .plan-text-head {
-              color: var(--Neutral-5, #777e90);
-              font-family: sans-serif;
+              color: var(--Neutral-5, #7a7168);
+              font-family: "Nunito Sans", sans-serif;
               font-size: 14px;
               font-style: normal;
               font-weight: 500;
@@ -702,7 +702,7 @@
 
   .add-ons-head {
     color: var(--Neutral-8, #141416);
-    font-family: sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 30px;
     font-style: normal;
     font-weight: 600;
@@ -721,14 +721,14 @@
   }
 
   .add-ons {
-    background-color: #fcfcfd;
+    background-color: #fffdf9;
     border-radius: 16px;
     padding: 24px;
     margin: 0;
 
     .integration-head {
       .integration-title {
-        color: var(--Neutral-6, #353945);
+        color: var(--Neutral-6, #3d3833);
         text-align: center;
         font-size: 20px;
         font-style: normal;
@@ -756,12 +756,12 @@
           align-items: flex-start;
           gap: 16px;
           border-radius: 16px;
-          background: var(--Neutral-2, #f4f5f6);
+          background: var(--Neutral-2, #f6f1ea);
 
           .integration-head {
-            color: var(--Neutral-6, #353945);
+            color: var(--Neutral-6, #3d3833);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 24px;
             font-style: normal;
             font-weight: 600;
@@ -784,13 +784,13 @@
             gap: 10px;
             align-self: stretch;
             border-radius: 12px;
-            border: 1px solid var(--Primary-7, #2e58ea);
-            background: var(--Primary-7, #2e58ea);
+            border: 1px solid var(--Primary-7, #1f3fae);
+            background: var(--Primary-7, #1f3fae);
 
             .btn-text {
-              color: var(--Neutral-1, #fcfcfd);
+              color: var(--Neutral-1, #fffdf9);
               text-align: center;
-              font-family: sans-serif;
+              font-family: "Nunito Sans", sans-serif;
               font-size: 20px;
               font-style: normal;
               font-weight: 600;
@@ -823,7 +823,7 @@
 
                 .integration-name {
                   color: var(--Neutral-8, #141416);
-                  font-family: sans-serif;
+                  font-family: "Nunito Sans", sans-serif;
                   font-size: 16px;
                   font-style: normal;
                   font-weight: 500;
@@ -839,13 +839,13 @@
                 align-items: center;
                 gap: 10px;
                 border-radius: 12px;
-                border: 1px solid var(--Primary-7, #2e58ea);
-                background: var(--Primary-7, #2e58ea);
+                border: 1px solid var(--Primary-7, #1f3fae);
+                background: var(--Primary-7, #1f3fae);
 
                 .app-integration-price-btn-text {
-                  color: var(--Neutral-1, #fcfcfd);
+                  color: var(--Neutral-1, #fffdf9);
                   text-align: center;
-                  font-family: sans-serif;
+                  font-family: "Nunito Sans", sans-serif;
                   font-size: 16px;
                   font-style: normal;
                   font-weight: 600;
@@ -859,15 +859,15 @@
 
               .app-integration-price {
                 color: var(--Neutral-8, #141416);
-                font-family: sans-serif;
+                font-family: "Nunito Sans", sans-serif;
                 font-size: 16px;
                 font-style: normal;
                 font-weight: 500;
                 line-height: 24px;
 
                 &.coming-soon {
-                  color: var(--Neutral-5, #777e90);
-                  font-family: sans-serif;
+                  color: var(--Neutral-5, #7a7168);
+                  font-family: "Nunito Sans", sans-serif;
                   font-size: 16px;
                   font-style: normal;
                   font-weight: 500;
@@ -892,12 +892,12 @@
           align-items: flex-start;
           gap: 16px;
           border-radius: 16px;
-          background: var(--Neutral-2, #f4f5f6);
+          background: var(--Neutral-2, #f6f1ea);
 
           .integration-head {
-            color: var(--Neutral-6, #353945);
+            color: var(--Neutral-6, #3d3833);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 24px;
             font-style: normal;
             font-weight: 600;
@@ -919,13 +919,13 @@
             gap: 10px;
             align-self: stretch;
             border-radius: 12px;
-            border: 1px solid var(--Primary-7, #2e58ea);
-            background: var(--Primary-7, #2e58ea);
+            border: 1px solid var(--Primary-7, #1f3fae);
+            background: var(--Primary-7, #1f3fae);
 
             .btn-text {
-              color: var(--Neutral-1, #fcfcfd);
+              color: var(--Neutral-1, #fffdf9);
               text-align: center;
-              font-family: sans-serif;
+              font-family: "Nunito Sans", sans-serif;
               font-size: 20px;
               font-style: normal;
               font-weight: 600;
@@ -959,7 +959,7 @@
 
                 .integration-name {
                   color: var(--Neutral-8, #141416);
-                  font-family: sans-serif;
+                  font-family: "Nunito Sans", sans-serif;
                   font-size: 16px;
                   font-style: normal;
                   font-weight: 500;
@@ -969,7 +969,7 @@
 
               .app-integration-price {
                 color: var(--Neutral-8, #141416);
-                font-family: sans-serif;
+                font-family: "Nunito Sans", sans-serif;
                 font-size: 16px;
                 font-style: normal;
                 font-weight: 500;
@@ -984,13 +984,13 @@
                 align-items: center;
                 gap: 10px;
                 border-radius: 12px;
-                border: 1px solid var(--Primary-7, #2e58ea);
-                background: var(--Primary-7, #2e58ea);
+                border: 1px solid var(--Primary-7, #1f3fae);
+                background: var(--Primary-7, #1f3fae);
 
                 .app-integration-price-btn-text {
-                  color: var(--Neutral-1, #fcfcfd);
+                  color: var(--Neutral-1, #fffdf9);
                   text-align: center;
-                  font-family: sans-serif;
+                  font-family: "Nunito Sans", sans-serif;
                   font-size: 16px;
                   font-style: normal;
                   font-weight: 600;
@@ -1011,10 +1011,10 @@
       gap: 0;
       .add-ons-left {
         width: 50%;
-        border-right: 1px solid #e6e8ec;
+        border-right: 1px solid #ece5da;
 
         .add-ons-integration {
-          background: #fcfcfd;
+          background: #fffdf9;
           padding: 24px 80px 24px 0;
 
           .integration-list {
@@ -1038,7 +1038,7 @@
                   line-height: 24px; /* 150% */
 
                   span {
-                    color: var(--Neutral-5, #777e90);
+                    color: var(--Neutral-5, #7a7168);
                     font-size: 16px;
                     font-style: normal;
                     font-weight: 500;
@@ -1049,11 +1049,11 @@
 
               .app-integration-price-btn {
                 // border-radius: var(--rounded-xl, 12px);
-                background: var(--Primary-2, #ecf0fe);
-                border: #ecf0fe;
+                background: var(--Primary-2, #e8edfb);
+                border: #e8edfb;
 
                 .app-integration-price-btn-text {
-                  color: var(--Primary-7, #2e58ea);
+                  color: var(--Primary-7, #1f3fae);
                   text-align: center;
 
                   font-size: 14px;
@@ -1064,7 +1064,7 @@
               }
 
               .app-integration-price.coming-soon {
-                color: var(--secondary-8, #fe632f);
+                color: var(--secondary-8, #f26b38);
                 padding: 8px;
                 font-size: 14px;
                 font-style: normal;
@@ -1080,14 +1080,14 @@
         width: 50%;
 
         .add-ons-integration {
-          background: #fcfcfd;
+          background: #fffdf9;
           padding: 24px 0 24px 80px;
           .integration-list {
             gap: 24px;
 
             .app-integration {
               .coming-soon {
-                color: var(--secondary-8, #fe632f);
+                color: var(--secondary-8, #f26b38);
                 text-align: center;
                 font-size: 14px;
                 font-style: normal;
@@ -1113,7 +1113,7 @@
     // gap: 20px;
     // padding: 20px 0;
     margin: 0;
-    background-color: #f4f5f6;
+    background-color: #f6f1ea;
   }
 
   .pricing-card {
@@ -1149,7 +1149,7 @@
         }
 
         .pricing-period {
-          color: #fe632f;
+          color: #f26b38;
         }
       }
     }
@@ -1176,7 +1176,7 @@
       }
 
       .pricing-period {
-        color: var(--Neutral-5, #777e90);
+        color: var(--Neutral-5, #7a7168);
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -1185,9 +1185,9 @@
     }
 
     .pricing-button {
-      background: var(--Primary-2, #ecf0fe);
-      border: #ecf0fe;
-      color: var(--Primary-7, #2e58ea);
+      background: var(--Primary-2, #e8edfb);
+      border: #e8edfb;
+      color: var(--Primary-7, #1f3fae);
       text-align: center;
       font-size: 14px;
       font-style: normal;
@@ -1195,8 +1195,8 @@
       line-height: 24px;
 
       &:hover {
-        background: var(--Primary-7, #ecf0fe);
-        color: var(--Primary-7, #2e58ea);
+        background: var(--Primary-7, #e8edfb);
+        color: var(--Primary-7, #1f3fae);
       }
     }
   }
@@ -1237,7 +1237,7 @@
 
         .left-head-text {
           color: var(--Neutral-8, #141416);
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 48px;
           font-style: normal;
           font-weight: 600;
@@ -1251,8 +1251,8 @@
         }
       }
       .left-text {
-        color: var(--Neutral-5, #777e90);
-        font-family: sans-serif;
+        color: var(--Neutral-5, #7a7168);
+        font-family: "Nunito Sans", sans-serif;
         font-size: 20px;
         font-style: normal;
         font-weight: 500;
@@ -1278,7 +1278,7 @@
 
           .ant-collapse-header {
             color: var(--systemGrey-900, #212121);
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 22px;
             font-style: normal;
             font-weight: 600;
@@ -1492,7 +1492,7 @@
   // max-width: 1080px !important;
   margin: 0 auto;
   width: 100%;
-  background-color: #f4f5f6;
+  background-color: #f6f1ea;
   position: relative;
   padding-top: 50px;
   padding-bottom: 30px;
@@ -1634,7 +1634,7 @@
     width: 40%;
     margin: auto;
     color: var(--Neutral-8, #141416);
-    font-family: sans-serif;
+    font-family: "Nunito Sans", sans-serif;
     font-size: 36px;
     font-style: normal;
     font-weight: 600;
@@ -1651,7 +1651,7 @@
       color: white;
       display: flex;
       flex-direction: column;
-      background-color: #2e58ea;
+      background-color: #1f3fae;
       border-radius: 20px;
       padding: 24px;
       align-items: flex-start;
@@ -1669,9 +1669,9 @@
         padding-bottom: 20px;
 
         .plan-name {
-          color: var(--Neutral-1, #fcfcfd);
+          color: var(--Neutral-1, #fffdf9);
           text-align: center;
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 24px;
           font-style: normal;
           font-weight: 600;
@@ -1684,9 +1684,9 @@
           gap: 12px;
 
           span {
-            color: var(--Neutral-1, #fcfcfd);
+            color: var(--Neutral-1, #fffdf9);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 48px;
             font-style: normal;
             font-weight: 600;
@@ -1696,7 +1696,7 @@
           .price-duration {
             color: var(--Primary-4, #99aef9);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 20px;
             font-style: normal;
             font-weight: 500;
@@ -1717,9 +1717,9 @@
         }
 
         .checkbox-label {
-          color: var(--Neutral-1, #fcfcfd);
+          color: var(--Neutral-1, #fffdf9);
           text-align: center;
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 15px;
           font-style: normal;
           font-weight: 600;
@@ -1736,7 +1736,7 @@
         .total {
           color: var(--Primary-3, #ccd7fc);
           text-align: center;
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 20px;
           font-style: normal;
           font-weight: 500;
@@ -1744,9 +1744,9 @@
         }
 
         .total-price {
-          color: var(--Neutral-1, #fcfcfd);
+          color: var(--Neutral-1, #fffdf9);
           text-align: center;
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 24px;
           font-style: normal;
           font-weight: 600;
@@ -1760,8 +1760,8 @@
       color: #000;
       display: flex;
       flex-direction: column;
-      background-color: #fcfcfd;
-      border: 1px solid #e6e8ec;
+      background-color: #fffdf9;
+      border: 1px solid #ece5da;
       border-radius: 20px;
       padding: 24px;
       align-items: flex-start;
@@ -1774,15 +1774,15 @@
         width: 100%;
         display: flex;
         justify-content: space-between;
-        color: #353945;
-        font-family: "General Sans";
+        color: #3d3833;
+        font-family: "Nunito Sans";
         font-size: 18px;
         line-height: 24px; /* 150% */
       }
 
       .recharge-credit {
         padding-bottom: 10px;
-        border-bottom: 1px solid #e6e8ec;
+        border-bottom: 1px solid #ece5da;
       }
 
       .total-credit {
@@ -1792,7 +1792,7 @@
 
         .label {
           font-size: 22px;
-          color: #777e90;
+          color: #7a7168;
         }
 
         .pricing {
@@ -1813,7 +1813,7 @@
         display: flex;
         align-items: center;
         cursor: pointer;
-        color: var(--Neutral-6, #353945);
+        color: var(--Neutral-6, #3d3833);
         font-size: 14px;
         font-style: normal;
         font-weight: 500;
@@ -1845,7 +1845,7 @@
         padding-bottom: 20px;
 
         .plan-name {
-          color: var(--Neutral-5, #777e90);
+          color: var(--Neutral-5, #7a7168);
           text-align: center;
 
           font-size: 20px;
@@ -1862,7 +1862,7 @@
           span {
             color: var(--Neutral-1, #23262f);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 48px;
             font-style: normal;
             font-weight: 600;
@@ -1870,9 +1870,9 @@
           }
 
           .price-duration {
-            color: var(--Primary-4, #777e90);
+            color: var(--Primary-4, #7a7168);
             text-align: center;
-            font-family: sans-serif;
+            font-family: "Nunito Sans", sans-serif;
             font-size: 16px;
             font-style: normal;
             font-weight: 500;
@@ -1893,11 +1893,11 @@
         }
 
         .pricing {
-          color: var(--Neutral-6, #777e90);
+          color: var(--Neutral-6, #7a7168);
         }
 
         .coming-soon {
-          color: var(--secondary-8, #fe632f);
+          color: var(--secondary-8, #f26b38);
         }
 
         .price-checkbox {
@@ -1907,9 +1907,9 @@
         }
 
         .checkbox-label {
-          color: var(--Neutral-1, #777e90);
+          color: var(--Neutral-1, #7a7168);
           text-align: center;
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -1919,9 +1919,9 @@
 
       .active-label {
         .checkbox-label {
-          color: var(--Neutral-6, #353945);
+          color: var(--Neutral-6, #3d3833);
           text-align: center;
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -1929,7 +1929,7 @@
         }
 
         .pricing {
-          color: var(--Neutral-6, #353945);
+          color: var(--Neutral-6, #3d3833);
         }
       }
 
@@ -1948,9 +1948,9 @@
         padding-top: 15px;
 
         .total {
-          color: var(--Primary-3, #777e90);
+          color: var(--Primary-3, #7a7168);
           text-align: center;
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 20px;
           font-style: normal;
           font-weight: 500;
@@ -1958,9 +1958,9 @@
         }
 
         .total-price {
-          color: var(--Neutral-1, #777e90);
+          color: var(--Neutral-1, #7a7168);
           text-align: center;
-          font-family: sans-serif;
+          font-family: "Nunito Sans", sans-serif;
           font-size: 24px;
           font-style: normal;
           font-weight: 600;
@@ -1977,7 +1977,7 @@
 
       .right-top {
         color: var(--Neutral-8, #141416);
-        font-family: sans-serif;
+        font-family: "Nunito Sans", sans-serif;
         font-size: 24px;
         font-style: normal;
         font-weight: 600;
@@ -1996,7 +1996,7 @@
           padding: 12px 16px;
           margin-bottom: 24px;
           border-radius: 12px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border: 1px solid var(--Neutral-3, #ece5da);
           background: #fff;
         }
 
@@ -2005,7 +2005,7 @@
           padding: 12px 16px;
           margin-bottom: 24px;
           border-radius: 12px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border: 1px solid var(--Neutral-3, #ece5da);
           background: #fff;
         }
 
@@ -2013,15 +2013,15 @@
           width: 100%;
           padding: 12px 16px;
           border-radius: 12px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border: 1px solid var(--Neutral-3, #ece5da);
           background: #fff;
         }
       }
 
       .card-label {
-        color: var(--Neutral-6, #353945);
+        color: var(--Neutral-6, #3d3833);
         text-align: center;
-        font-family: sans-serif;
+        font-family: "Nunito Sans", sans-serif;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -2054,7 +2054,7 @@
 
       .right-top {
         color: var(--Neutral-8, #141416);
-        font-family: sans-serif;
+        font-family: "Nunito Sans", sans-serif;
         font-size: 24px;
         font-style: normal;
         font-weight: 600;
@@ -2073,7 +2073,7 @@
           padding: 12px 16px;
           margin-bottom: 0px;
           border-radius: 12px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border: 1px solid var(--Neutral-3, #ece5da);
           background: #fff;
         }
 
@@ -2082,7 +2082,7 @@
           padding: 12px 16px;
           margin-bottom: 0px;
           border-radius: 12px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border: 1px solid var(--Neutral-3, #ece5da);
           background: #fff;
         }
 
@@ -2090,7 +2090,7 @@
           width: 100%;
           padding: 12px 16px;
           border-radius: 12px;
-          border: 1px solid var(--Neutral-3, #e6e8ec);
+          border: 1px solid var(--Neutral-3, #ece5da);
           background: #fff;
           // margin-top: 24px;
         }
@@ -2107,9 +2107,9 @@
       }
 
       .card-label {
-        color: var(--Neutral-6, #353945);
+        color: var(--Neutral-6, #3d3833);
         text-align: center;
-        font-family: sans-serif;
+        font-family: "Nunito Sans", sans-serif;
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -2151,7 +2151,7 @@
         }
 
         .description {
-          color: var(--Neutral-5, #777e90);
+          color: var(--Neutral-5, #7a7168);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -2207,7 +2207,7 @@
 }
 
 .new-card {
-  background-color: #f4f5f6;
+  background-color: #f6f1ea;
   padding-top: 50px;
   padding-bottom: 50px;
   height: calc(100vh - 70px);
@@ -2234,16 +2234,12 @@
   bottom: 0;
   height: calc(100% - 70px);
   z-index: 10;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255) 0%,
-    rgba(255, 255, 255) 100%
-  );
+  background: #ffffff;
 }
 
 .ant-spin-dot {
   .ant-spin-dot-item {
-    background-color: #2e58ea;
+    background-color: #1f3fae;
     height: 30px;
     width: 30px;
     // padding: 20px;
@@ -2267,7 +2263,7 @@
 
       .thank-you-msg {
         padding-bottom: 20px;
-        border-bottom: 1px solid #e6e8ec;
+        border-bottom: 1px solid #ece5da;
         .title {
           color: var(--Neutral-7, #23262f);
           font-size: 24px;
@@ -2277,7 +2273,7 @@
         }
 
         .description {
-          color: var(--Neutral-5, #777e90);
+          color: var(--Neutral-5, #7a7168);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -2292,7 +2288,7 @@
         padding-bottom: 12px;
 
         .title {
-          color: var(--Neutral-5, #777e90);
+          color: var(--Neutral-5, #7a7168);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -2313,7 +2309,7 @@
         justify-content: space-between;
 
         .title {
-          color: var(--Neutral-5, #777e90);
+          color: var(--Neutral-5, #7a7168);
           font-size: 16px;
           font-style: normal;
           font-weight: 500;
@@ -2339,4 +2335,13 @@
       }
     }
   }
+}
+
+/* V2 side menu narrows the page: keep the decorative images clear of the
+   title by placing them from the centre instead of fixed page offsets. */
+body.has-side-nav .new-main {
+  .img1 { right: calc(50% - 330px); left: auto; }
+  .img2 { left: calc(50% - 360px); right: auto; }
+  .img3 { right: calc(50% - 360px); left: auto; }
+  .img4 { left: calc(50% - 330px); right: auto; }
 }

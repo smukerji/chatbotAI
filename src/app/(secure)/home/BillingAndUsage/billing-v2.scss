@@ -1,0 +1,268 @@
+/* Billing – V2 */
+.billing-main.bv2 {
+  width: auto;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 40px 72px;
+  box-sizing: content-box;
+  color: #3d3833;
+  font-family: "Nunito Sans", Helvetica, Arial, sans-serif;
+
+  .billing-head {
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 22px;
+    .ant-tabs {
+      position: static;
+      transform: none;
+      .ant-tabs-nav {
+        margin: 0;
+        &::before {
+          display: none;
+        }
+      }
+      .ant-tabs-nav-list {
+        background: #fff;
+        padding: 4px;
+        border-radius: 14px;
+        box-shadow: 0 2px 6px rgba(20, 27, 51, 0.05);
+      }
+      .ant-tabs-tab {
+        margin: 0 !important;
+        padding: 8px 16px;
+        border-radius: 10px;
+        font-family: Quicksand, Helvetica, Arial, sans-serif;
+        font-weight: 600;
+      }
+      .ant-tabs-tab-active {
+        background: #1f3fae;
+        .ant-tabs-tab-btn {
+          color: #fff !important;
+        }
+      }
+      .ant-tabs-ink-bar {
+        display: none;
+      }
+    }
+  }
+  .bv2-title {
+    margin: 0;
+    font-family: Quicksand, Helvetica, Arial, sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    color: #141416;
+    line-height: 1.2;
+  }
+  .bv2-sub {
+    margin: 4px 0 0;
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: #7a7168;
+  }
+  .bv2-h,
+  .add-ons-detail .add-ons-head {
+    margin: 32px 0 14px;
+    font-family: Quicksand, Helvetica, Arial, sans-serif;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #141416;
+  }
+  .bv2-card {
+    background: #fff;
+    border-radius: 29px;
+    padding: 12px;
+    box-shadow: 0 2px 6px rgba(20, 27, 51, 0.05);
+    overflow: hidden;
+    .ant-table {
+      background: transparent;
+    }
+    .ant-table-thead > tr > th {
+      background: #faf7f2 !important;
+      color: #7a7168;
+      font-weight: 700;
+      font-size: 12.5px;
+      border-bottom: 0;
+      &:first-child {
+        border-radius: 14px 0 0 14px !important;
+      }
+      &:last-child {
+        border-radius: 0 14px 14px 0 !important;
+      }
+      &::before {
+        display: none;
+      }
+    }
+    .ant-table-tbody > tr > td {
+      border-bottom: 1px solid #f1ece4;
+    }
+  }
+
+  /* hero */
+  .bv2-hero {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 18px;
+  }
+  .bv2-hero__plan {
+    position: relative;
+    overflow: hidden;
+    border-radius: 29px;
+    padding: 28px;
+    color: #fff;
+    background: #1f3fae;
+    > * {
+      position: relative;
+      z-index: 1;
+    }
+  }
+  .bv2-hero__tag {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .bv2-hero__name {
+    margin-top: 14px;
+    font-family: Quicksand, Helvetica, Arial, sans-serif;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-transform: capitalize;
+  }
+  .bv2-hero__meta {
+    margin-top: 6px;
+    font-size: 14px;
+    opacity: 0.88;
+  }
+  .bv2-hero__btns {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 22px;
+  }
+  .bv2-hero__cancelled {
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .bv2-btn {
+    height: 42px;
+    padding: 0 18px;
+    border-radius: 14px;
+    font-family: Quicksand, Helvetica, Arial, sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    &--white {
+      border: 0;
+      background: #fff;
+      color: #1f3fae;
+    }
+    &--ghost {
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      background: transparent;
+      color: #fff;
+    }
+  }
+  .bv2-usage {
+    display: grid;
+    gap: 14px;
+  }
+  .bv2-meter {
+    background: #fff;
+    border-radius: 24px;
+    padding: 18px 20px;
+    box-shadow: 0 2px 6px rgba(20, 27, 51, 0.05);
+    &__label,
+    &__pct {
+      font-size: 12.5px;
+      color: #7a7168;
+    }
+    &__value {
+      margin: 4px 0 10px;
+      font-family: Quicksand, Helvetica, Arial, sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      color: #141416;
+      span {
+        font-size: 14px;
+        color: #a8a097;
+        font-weight: 600;
+      }
+    }
+    &__bar {
+      height: 8px;
+      border-radius: 999px;
+      background: #f1ece4;
+      overflow: hidden;
+      margin-bottom: 6px;
+      div {
+        height: 100%;
+        min-width: 4px;
+        border-radius: inherit;
+      }
+    }
+    &--blue .bv2-meter__bar div {
+      background: #1f3fae;
+    }
+    &--lav .bv2-meter__bar div {
+      background: #5b45d6;
+    }
+  }
+
+  /* add-ons (existing component) */
+  .add-ons-detail {
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .pricing-card {
+      width: auto !important;
+      margin: 0 !important;
+      border: 0;
+      border-radius: 24px;
+      background: #fff;
+      box-shadow: 0 2px 6px rgba(20, 27, 51, 0.05);
+      padding: 18px 20px;
+      .pricing-title {
+        font-family: Quicksand, Helvetica, Arial, sans-serif;
+        font-weight: 600;
+        color: #141416;
+      }
+    }
+    .app-integration-price-btn {
+      border-radius: 12px !important;
+      background: #1f3fae !important;
+      border: 0 !important;
+      .app-integration-price-btn-text {
+        color: #fff !important;
+        font-family: Quicksand, Helvetica, Arial, sans-serif;
+        font-weight: 600;
+      }
+    }
+  }
+
+  @media (max-width: 900px) {
+    .bv2-hero,
+    .add-ons-detail .pricing-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 767px) {
+    padding: 20px 16px 48px;
+    .billing-head {
+      align-items: flex-start;
+    }
+    .bv2-title {
+      font-size: 24px;
+    }
+  }
+}

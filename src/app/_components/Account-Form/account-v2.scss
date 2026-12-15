@@ -1,0 +1,217 @@
+/* Account – V2 */
+.account-setting-container.av2-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 40px 72px;
+  box-sizing: content-box;
+  font-family: "Nunito Sans", Helvetica, Arial, sans-serif;
+  .acc-setting-heading {
+    margin: 0;
+    font-family: Quicksand, Helvetica, Arial, sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    color: #141416;
+  }
+  .av2-page-sub {
+    margin: 4px 0 22px;
+    color: #7a7168;
+    font-size: 14.5px;
+  }
+  @media (max-width: 767px) {
+    padding: 20px 16px 48px;
+  }
+}
+.account-form.av2-acc {
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #3d3833;
+
+  .av2-hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 24px 28px;
+    border-radius: 29px;
+    color: #fff;
+    background: #1f3fae;
+    box-shadow: none;
+    > * {
+      position: relative;
+      z-index: 1;
+    }
+    &__avatar {
+      width: 64px;
+      height: 64px;
+      flex: none;
+      border-radius: 22px;
+      background: #fff;
+      color: #1f3fae;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Quicksand, Helvetica, Arial, sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+    }
+    &__who {
+      flex: 1;
+      min-width: 0;
+    }
+    &__name {
+      font-family: Quicksand, Helvetica, Arial, sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    &__mail {
+      opacity: 0.88;
+      font-size: 14px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    &__plan {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      font-weight: 700;
+      font-size: 13px;
+      text-transform: capitalize;
+      margin-right: 70px;
+    }
+  }
+  .av2-cols {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 18px;
+    margin-top: 18px;
+    align-items: start;
+  }
+  .av2-card {
+    background: #fff;
+    border-radius: 29px;
+    padding: 24px 26px;
+    box-shadow: 0 2px 6px rgba(20, 27, 51, 0.05);
+  }
+  .av2-h {
+    margin: 0 0 16px;
+    font-family: Quicksand, Helvetica, Arial, sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    color: #141416;
+  }
+  .av2-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .av2-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    &--wide {
+      grid-column: 1 / -1;
+    }
+    span {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    input {
+      height: 46px;
+      padding: 0 14px;
+      border: 1px solid #ece5da;
+      border-radius: 14px;
+      background: #fffdf9;
+      font: inherit;
+      font-size: 14.5px;
+      color: #141416;
+      outline: none;
+      &:focus {
+        border-color: #1f3fae;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(31, 63, 174, 0.12);
+      }
+      &:disabled {
+        background: #f6f1ea;
+        color: #7a7168;
+      }
+    }
+  }
+  .av2-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 18px;
+  }
+  .av2-btn {
+    height: 44px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 14px;
+    background: #1f3fae;
+    color: #fff;
+    font-family: Quicksand, Helvetica, Arial, sans-serif;
+    font-weight: 600;
+    font-size: 14.5px;
+    cursor: pointer;
+    &:hover {
+      background: #17318a;
+    }
+  }
+  .av2-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #f1ece4;
+    font-size: 14px;
+    > span:first-child {
+      font-weight: 600;
+      color: #141416;
+    }
+  }
+  .av2-link {
+    border: 0;
+    background: #e8edfb;
+    color: #1f3fae;
+    padding: 6px 14px;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .av2-ok {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e6f7f1;
+    color: #0f8a5f;
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+  .av2-muted {
+    color: #7a7168;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .av2-note {
+    margin: 14px 0 0;
+    font-size: 12.5px;
+    color: #a8a097;
+  }
+
+  @media (max-width: 900px) {
+    .av2-cols,
+    .av2-grid {
+      grid-template-columns: 1fr;
+    }
+    .av2-hero__plan {
+      margin-right: 0;
+    }
+  }
+  @media (max-width: 600px) {
+    .av2-hero {
+      flex-wrap: wrap;
+    }
+  }
+}

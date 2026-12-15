@@ -37,7 +37,8 @@ export default function AuthHeader() {
 
   const pathName = usePathname(); //get the current path;
 
-  const shouldShowHeader = isLoggedIn && !pathName?.includes("/home/");
+  // The side menu is on every signed-in app page, Billing and Account included
+  const shouldShowHeader = isLoggedIn && !!pathName;
 
   return <>{shouldShowHeader ? <Header /> : <></>}</>;
 }

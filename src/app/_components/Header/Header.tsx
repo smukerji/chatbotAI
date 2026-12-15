@@ -13,7 +13,15 @@ import "./header.scss";
 import { useCookies } from "react-cookie";
 import { useUserService } from "../../_services/useUserService";
 import { signOut, useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  CreditCardOutlined,
+  LogoutOutlined,
+  QuestionCircleOutlined,
+  RobotOutlined,
+  TagOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
 import { formatNumber } from "../../_helpers/client/formatNumber";
 import { UserDetailsContext } from "../../_helpers/client/Context/UserDetailsContext";
 import SupportModal from "../../(secure)/chatbot/dashboard/_components/Modal/SupportModal";
@@ -127,6 +135,99 @@ function Header() {
     }
   }, []);
 
+  // Desktop: the app uses a left side menu; pages shift right via this class
+  useEffect(() => {
+    if (isMobile) return;
+    document.body.classList.add("has-side-nav");
+    return () => document.body.classList.remove("has-side-nav");
+  }, [isMobile]);
+
+  const pathName = usePathname() || "";
+  const navItems = [
+    { href: "/chatbot", label: "My Assistants", icon: <RobotOutlined />, active: pathName.startsWith("/chatbot") || pathName.startsWith("/create-first-assistant") },
+    { href: "/home/BillingAndUsage", label: "Billing & Usage", icon: <CreditCardOutlined />, active: pathName.startsWith("/home/BillingAndUsage") },
+    { href: "/home/pricing", label: "Pricing plans", icon: <TagOutlined />, active: pathName.startsWith("/home/pricing") },
+    { href: "/home/account-settings", label: "Account", icon: <UserOutlined />, active: pathName.startsWith("/home/account-settings") },
+  ];
+  const fullName = `${names?.[0] || ""}${names?.[1] ? " " + names[1] : ""}`;
+
+  if (!isMobile) {
+    return (
+      <aside className="side-nav" aria-label="Main">
+        <a href="/chatbot" className="side-nav__brand" aria-label="Torri home">
+          <Image src={LuciferLogo} alt="Torri" height={30} style={{ width: "auto", height: 30 }} priority />
+        </a>
+
+        <nav className="side-nav__links">
+          {navItems.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className={`side-nav__link${item.active ? " is-active" : ""}`}
+              aria-current={item.active ? "page" : undefined}
+            >
+              {item.icon}
+              {item.label}
+            </a>
+          ))}
+          <a
+            className="side-nav__link"
+            href="https://torri-ai.canny.io/torri-agent-feedback"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <QuestionCircleOutlined />
+            Support
+          </a>
+        </nav>
+
+        <div className="side-nav__plan">
+          <div className="side-nav__plan-name">{userDetails?.plan?.name || "Your plan"}</div>
+          <div className="side-nav__plan-meta">
+            {userDetails?.totalMessageCount ?? 0} of{" "}
+            {formatNumber(userDetails?.plan?.messageLimit ? userDetails?.plan?.messageLimit : 0)} messages
+          </div>
+          <div className="side-nav__plan-bar">
+            <span style={{ width: `${Math.min(100, Math.max(2, Number(userDetails?.percent) || 0))}%` }} />
+          </div>
+          {userDetails?.planExpiry >= 0 && (
+            <div className="side-nav__plan-meta">Renews in {userDetails?.planExpiry} days</div>
+          )}
+          {userDetails?.planExpiry < 0 && <div className="side-nav__plan-meta is-warn">Plan expired</div>}
+          <a href="/home/pricing" className="side-nav__upgrade">Upgrade</a>
+        </div>
+
+        <div className="side-nav__user">
+          <a href="/home/account-settings" className="side-nav__avatar" aria-label="Account">
+            {cookies?.["profile-img"] && cookies?.["profile-img"] != "" ? (
+              <Image width={36} height={36} src={cookies?.["profile-img"]} alt="" />
+            ) : (
+              <span>{shortUserName?.toUpperCase()}</span>
+            )}
+          </a>
+          <span className="side-nav__user-name">{fullName || "Your account"}</span>
+          <button
+            type="button"
+            className="side-nav__logout"
+            aria-label="Log out"
+            title="Log out"
+            onClick={async () => {
+              if (!isLoggedIn) {
+                window.location.href = "/account/login";
+              } else {
+                await logout();
+                await signOut();
+                window.location.href = "/";
+              }
+            }}
+          >
+            <LogoutOutlined />
+          </button>
+        </div>
+      </aside>
+    );
+  }
+
   return (
     <div className="header-container">
       <SupportModal openSupport={openSupport} setOpenSupport={setOpenSupport} />
@@ -171,7 +272,7 @@ function Header() {
                 style={{
                   color:
                     `${window.location.pathname}` === "/chatbot"
-                      ? "#2E58EA"
+                      ? "#1f3fae"
                       : "",
                 }}
               >
@@ -259,7 +360,7 @@ function Header() {
                             style={{
                               color:
                                 `${window.location.pathname}` === "/chatbot"
-                                  ? "#2E58EA"
+                                  ? "#1f3fae"
                                   : "",
                             }}
                           >

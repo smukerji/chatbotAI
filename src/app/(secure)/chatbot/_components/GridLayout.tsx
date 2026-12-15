@@ -90,7 +90,7 @@ function GridLayout({
                 style={{
                   background: `${
                     data.id === currentChatbotId
-                      ? "#ecf0fe"
+                      ? "#e8edfb"
                       : openMenu?.[index]
                       ? "ecf0fe"
                       : ""

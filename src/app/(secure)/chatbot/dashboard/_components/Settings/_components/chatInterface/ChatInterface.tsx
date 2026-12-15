@@ -27,7 +27,7 @@ function ChatInterface({ chatbotId }: any) {
 
   const [isLoading, setIsLoading] = useState(false);
 
-  // const [userMessageColor, setUserMessageColor] = useState<string>("#fe632f");
+  // const [userMessageColor, setUserMessageColor] = useState<string>("#f26b38");
   // const [bubbleIconColor, setBubbleIconColor] = useState<string>("#9b00fb");
   // const [theme, setTheme] = useState<string>("Light");
   // const [iconPlacement, setIconPlacement] = useState<string>("Left");
@@ -69,8 +69,8 @@ function ChatInterface({ chatbotId }: any) {
   const [popupCountReset, setPopupCountReset] = useState<number>(10);
 
   // const [userMessageColorReset, setUserMessageColorReset] =
-  //   useState<string>("#fe632f");
-  // const userMessageResetColor = "#fe632f";
+  //   useState<string>("#f26b38");
+  // const userMessageResetColor = "#f26b38";
 
   const imageHandler = async (e: any) => {
     const selectedFile = e.target.files[0];
@@ -209,11 +209,13 @@ function ChatInterface({ chatbotId }: any) {
   };
 
   return (
-    <div className="chat-interface-parent">
+    <div className="chat-interface-parent st-ci">
       <div className="training-container">
         {/* ----------- for form fillup */}
         <div className="training-left-container">
-          <p className="note">Note: Applies when embedded on a website</p>
+          <section className="st-card st-ci-sec">
+          <h2 className="st-h">Words</h2>
+          <p className="st-sub">What visitors see first. Applies when the assistant is on your website.</p>
           <div
             style={{
               width: "100%",
@@ -306,10 +308,14 @@ function ChatInterface({ chatbotId }: any) {
               }}
             />
             <p className="message-helper-text">
-              Enter each message in a new line.
+              Shown in the empty message box.
             </p>
           </div>
 
+          </section>
+          <section className="st-card st-ci-sec">
+          <h2 className="st-h">Look</h2>
+          <p className="st-sub">Match the widget to your brand.</p>
           {/* --------------------Theme container----------------- */}
           <div className="theme-container">
             <p className="theme-title">Theme</p>
@@ -343,7 +349,7 @@ function ChatInterface({ chatbotId }: any) {
             </div>
 
             <p className="theme-helper-text">
-              Enter each message in a new line.
+              Light or dark chat window on your website.
             </p>
           </div>
 
@@ -512,7 +518,7 @@ function ChatInterface({ chatbotId }: any) {
                 botSettingContext?.handleChange("chatbotIconColor")(hex);
               }}
               value={
-                chatBubbleImage ? "#FCFCFD" : botSettings?.chatbotIconColor
+                chatBubbleImage ? "#fffdf9" : botSettings?.chatbotIconColor
               }
               disabled={chatBubbleImage ? true : false}
               style={{ backgroundColor: "white" }}
@@ -556,6 +562,9 @@ function ChatInterface({ chatbotId }: any) {
             </div>
           </div>
 
+          </section>
+          <section className="st-card st-ci-sec">
+          <h2 className="st-h">Behaviour</h2>
           {/* ----------auto show container */}
           <div className="auto-show-container">
             <div className="auto-show-container-title-section">
@@ -592,12 +601,17 @@ function ChatInterface({ chatbotId }: any) {
             disabled={isLoading}
             onClick={updateSettings}
           >
-            <p className="save-btn-text">Save</p>
+            <p className="save-btn-text">{isLoading ? "Saving…" : "Save changes"}</p>
           </button>
+          </section>
         </div>
 
         {/* -----------for chat bot */}
         <div className="training-right-container">
+          <div className="st-ci-preview-label">
+            <b>Live preview</b>
+            <span>Updates as you edit</span>
+          </div>
           <div
             className="chat-box-container"
             style={{
@@ -632,8 +646,8 @@ function ChatInterface({ chatbotId }: any) {
                         key={index}
                         style={{
                           backgroundColor:
-                            botSettings?.theme === "dark" ? "#353945" : "",
-                          color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                            botSettings?.theme === "dark" ? "#3d3833" : "",
+                          color: botSettings?.theme === "dark" ? "#fffdf9" : "",
                         }}
                       >
                         {message}
@@ -670,8 +684,8 @@ function ChatInterface({ chatbotId }: any) {
                         key={index}
                         style={{
                           backgroundColor:
-                            botSettings?.theme === "dark" ? "#353945" : "",
-                          color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                            botSettings?.theme === "dark" ? "#3d3833" : "",
+                          color: botSettings?.theme === "dark" ? "#fffdf9" : "",
                         }}
                       >
                         {message}
@@ -691,7 +705,7 @@ function ChatInterface({ chatbotId }: any) {
             <div
               className="chat-box-footer"
               style={{
-                backgroundColor: botSettings?.theme === "dark" ? "#353945" : "",
+                backgroundColor: botSettings?.theme === "dark" ? "#3d3833" : "",
               }}
             >
               <input
@@ -704,8 +718,8 @@ function ChatInterface({ chatbotId }: any) {
                 }
                 style={{
                   backgroundColor:
-                    botSettings?.theme === "dark" ? "#353945" : "",
-                  color: botSettings?.theme === "dark" ? "#FCFCFD" : "",
+                    botSettings?.theme === "dark" ? "#3d3833" : "",
+                  color: botSettings?.theme === "dark" ? "#fffdf9" : "",
                 }}
               />
               <span
@@ -729,7 +743,7 @@ function ChatInterface({ chatbotId }: any) {
                       <path
                         id="Vector_2"
                         d="M10.8399 12.75H5.43994C5.02994 12.75 4.68994 12.41 4.68994 12C4.68994 11.59 5.02994 11.25 5.43994 11.25H10.8399C11.2499 11.25 11.5899 11.59 11.5899 12C11.5899 12.41 11.2499 12.75 10.8399 12.75Z"
-                        fill="#FCFCFD"
+                        fill="#fffdf9"
                       />
                     </g>
                   </g>

@@ -1,7 +1,6 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import "./../general/general.scss";
 import Icon from "@/app/_components/Icon/Icon";
-import DocumentIcon from "@/assets/svg/DocumentIcon";
 import DeleteIcon from "@/assets/svg/DeleteIcon";
 import { useCookies } from "react-cookie";
 import { message, Select, Switch } from "antd";
@@ -52,6 +51,12 @@ function General({ chatbotId, chatbotName, assistantType }: any) {
     chatbotSettings?.bookingTimezone ?? "UTC"
   );
   const [savingTimezone, setSavingTimezone] = useState(false);
+  // settings load after mount; pick up the saved values once they arrive
+  useEffect(() => {
+    if (chatbotSettings?.bookingTimezone) setBookingTimezone(chatbotSettings.bookingTimezone);
+    if (chatbotSettings?.bookingApprovalRequired !== undefined)
+      setApprovalRequired(chatbotSettings.bookingApprovalRequired !== false);
+  }, [chatbotSettings?.bookingTimezone, chatbotSettings?.bookingApprovalRequired]);
   // Default ON: an owner who never changed it keeps approvals.
   const [approvalRequired, setApprovalRequired] = useState<boolean>(
     chatbotSettings?.bookingApprovalRequired !== false
@@ -140,64 +145,91 @@ function General({ chatbotId, chatbotName, assistantType }: any) {
 
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
 
+  const used = Number(botDetails?.totalCharCount ?? 0);
+  const limit = Number(userDetails?.plan?.trainingDataLimit ?? 0);
+  const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const TYPE_LABEL: Record<string, string> = {
+    "ecommerce-agent-shopify": "Shopify store assistant",
+    "sales-agent-hospitality-expert": "Sales · Hospitality",
+    "sales-agent-real-estate": "Sales · Real estate",
+    "sales-agent-sme-business": "Sales · Small business",
+    "cs-agent-real-estate": "Customer support · Real estate",
+    "cs-agent-sme-business": "Customer support · Small business",
+    "cs-agent-hospitality-expert": "Customer support · Hospitality",
+    "it-agent-sme-business": "IT help desk · Small business",
+    "it-agent-real-estate": "IT help desk · Real estate",
+    "it-agent-hospitality-expert": "IT help desk · Hospitality",
+    "re-agent-real-estate": "Property assistant",
+    "research-agent-web-expert": "Web research assistant",
+    "booking-agent-general": "Booking assistant",
+  };
+
   return (
-    <div className="general-setting-parent">
-      <div className="ids-container">
-        <div className="ids">ID</div>
-        <div className="ids-details">
-          <div className="ids-detail-content">{chatbotId}</div>
-          <div className="icon" onClick={handleCopy}>
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <path d="M9.24984 18.9577H5.74984C2.4915 18.9577 1.0415 17.5077 1.0415 14.2494V10.7493C1.0415 7.49102 2.4915 6.04102 5.74984 6.04102H9.24984C12.5082 6.04102 13.9582 7.49102 13.9582 10.7493V14.2494C13.9582 17.5077 12.5082 18.9577 9.24984 18.9577ZM5.74984 7.29102C3.1665 7.29102 2.2915 8.16602 2.2915 10.7493V14.2494C2.2915 16.8327 3.1665 17.7077 5.74984 17.7077H9.24984C11.8332 17.7077 12.7082 16.8327 12.7082 14.2494V10.7493C12.7082 8.16602 11.8332 7.29102 9.24984 7.29102H5.74984V7.29102Z" fill="#2E58EA"/>
-              <path d="M14.2498 13.9577H13.3332C12.9915 13.9577 12.7082 13.6743 12.7082 13.3327V10.7493C12.7082 8.16602 11.8332 7.29102 9.24984 7.29102H6.6665C6.32484 7.29102 6.0415 7.00768 6.0415 6.66602V5.74935C6.0415 2.49102 7.4915 1.04102 10.7498 1.04102H14.2498C17.5082 1.04102 18.9582 2.49102 18.9582 5.74935V9.24935C18.9582 12.5077 17.5082 13.9577 14.2498 13.9577ZM13.9582 12.7077H14.2498C16.8332 12.7077 17.7082 11.8327 17.7082 9.24935V5.74935C17.7082 3.16602 16.8332 2.29102 14.2498 2.29102H10.7498C8.1665 2.29102 7.2915 3.16602 7.2915 5.74935V6.04102H9.24984C12.5082 6.04102 13.9582 7.49102 13.9582 10.7493V12.7077Z" fill="#2E58EA"/>
-            </svg>
-          </div>
-        </div>
-      </div>
-
-      <div className="characters-container">
-        <div className="characters-details">Characters Used</div>
-        <div>
-          {botDetails?.totalCharCount}
-          <span className="span">
-            /{formatNumber(userDetails?.plan?.trainingDataLimit ?? 0)}
-          </span>
-        </div>
-      </div>
-
-      <div className="parent-name-btn">
-        <div className="name-container">
-          <div className="name-container-details">Name</div>
-          <div>
+    <div className="general-setting-parent st-page">
+      <section className="st-card">
+        <h2 className="st-h">General</h2>
+        <p className="st-sub">The basics of this assistant.</p>
+        <div className="st-row">
+          <label className="st-field st-grow">
+            <span className="st-label">Assistant name</span>
             <input
-              className="input-box"
+              className="st-input"
               value={currentChatbotName}
+              maxLength={60}
               onChange={(e) => setCurrentChatbotName(e.target.value)}
             />
+          </label>
+          {assistantType ? (
+            <div className="st-field">
+              <span className="st-label">Assistant type</span>
+              <span className="st-static">{TYPE_LABEL[assistantType] ?? assistantType}</span>
+            </div>
+          ) : null}
+        </div>
+        <div className="st-actions">
+          <button
+            className="st-btn"
+            disabled={!currentChatbotName?.trim() || currentChatbotName == chatbotName}
+            onClick={() => changeName()}
+          >
+            Save changes
+          </button>
+        </div>
+      </section>
+
+      <section className="st-card st-facts">
+        <div className="st-fact">
+          <div className="st-label">Assistant ID</div>
+          <div className="st-id">
+            <code title={chatbotId}>{chatbotId}</code>
+            <button className="st-icon-btn" onClick={handleCopy} aria-label="Copy assistant ID">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="9" y="9" width="12" height="12" rx="3" />
+                <path d="M5 15V6a3 3 0 0 1 3-3h9" />
+              </svg>
+            </button>
           </div>
         </div>
-        <button
-          className="save-btn"
-          disabled={currentChatbotName == chatbotName}
-          onClick={() => changeName()}
-        >
-          <div className="save-btn-content">Save</div>
-        </button>
-      </div>
+        <div className="st-fact">
+          <div className="st-label">Characters used</div>
+          <div className="st-fact__value">
+            {formatNumber(used)} <span>/ {formatNumber(limit)}</span>
+          </div>
+          <div className="st-meter" aria-hidden="true">
+            <div style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      </section>
 
-      {/* Booking timezone — only shown for booking agents */}
       {isBookingAgent && (
-        <div className="parent-name-btn" style={{ marginTop: 16 }}>
-          <div className="name-container">
-            <div className="name-container-details">
-              Booking Timezone
-              <span style={{ fontSize: 11, color: "#888", marginLeft: 6 }}>
-                (used for all bookings — customers are never asked)
-              </span>
-            </div>
-            <div>
+        <section className="st-card">
+          <h2 className="st-h">Bookings</h2>
+          <p className="st-sub">How the booking agent handles visits.</p>
+          <div className="st-row">
+            <label className="st-field st-grow">
+              <span className="st-label">Booking timezone</span>
               <Select
-                style={{ width: "100%", minWidth: 280 }}
+                className="st-select"
                 value={bookingTimezone}
                 onChange={(val) => setBookingTimezone(val)}
                 showSearch
@@ -205,47 +237,45 @@ function General({ chatbotId, chatbotName, assistantType }: any) {
                 options={TIMEZONE_OPTIONS}
                 placeholder="Select timezone"
               />
-            </div>
+              <span className="st-help">Used for every booking. Customers are never asked.</span>
+            </label>
           </div>
-          <button
-            className="save-btn"
-            disabled={bookingTimezone === (chatbotSettings?.bookingTimezone ?? "UTC") || savingTimezone}
-            onClick={saveBookingTimezone}
-          >
-            <div className="save-btn-content">{savingTimezone ? "Saving…" : "Save"}</div>
-          </button>
-        </div>
+          <div className="st-actions">
+            <button
+              className="st-btn"
+              disabled={bookingTimezone === (chatbotSettings?.bookingTimezone ?? "UTC") || savingTimezone}
+              onClick={saveBookingTimezone}
+            >
+              {savingTimezone ? "Saving…" : "Save timezone"}
+            </button>
+          </div>
+          <div className="st-toggle-row">
+            <div>
+              <div className="st-toggle-row__title">Ask me before confirming</div>
+              <div className="st-help">New, moved and cancelled bookings wait for your OK in Bookings or Live Activity.</div>
+            </div>
+            <Switch
+              checked={approvalRequired}
+              loading={savingApproval}
+              onChange={saveApprovalRequired}
+              aria-label="Ask me before confirming bookings"
+            />
+          </div>
+        </section>
       )}
 
-      {/* Booking approvals — only shown for booking agents */}
-      {isBookingAgent && (
-        <div className="parent-name-btn" style={{ marginTop: 16 }}>
-          <div className="name-container">
-            <div className="name-container-details">
-              Bookings need my approval
-              <span style={{ fontSize: 11, color: "#888", marginLeft: 6 }}>
-                (on: every new booking, change or cancellation waits for you to approve it in the chat)
-              </span>
-            </div>
-          </div>
-          <Switch
-            checked={approvalRequired}
-            loading={savingApproval}
-            onChange={saveApprovalRequired}
-            aria-label="Bookings need my approval"
-          />
-        </div>
-      )}
-
-      <div
-        className="delete-container"
-        onClick={() => setOpenDeleteModal(true)}
-      >
-        <div className="delete-icon">
+      <section className="st-card st-danger">
+        <span className="st-danger__icon" aria-hidden="true">
           <Icon Icon={DeleteIcon} />
+        </span>
+        <div className="st-danger__text">
+          <div className="st-danger__title">Delete this assistant</div>
+          <div className="st-help">Removes its chats, leads and files for good. This can&apos;t be undone.</div>
         </div>
-        <div className="delete-text">Delete this chatbot</div>
-      </div>
+        <button className="st-btn st-btn--danger" onClick={() => setOpenDeleteModal(true)}>
+          Delete assistant
+        </button>
+      </section>
 
       <DeleteModal
         open={openDeleteModal}

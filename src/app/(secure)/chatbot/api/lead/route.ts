@@ -1,5 +1,6 @@
 import { apiHandler } from "@/app/_helpers/server/api/api-handler";
 import clientPromise from "@/db";
+import { ownsChatbot } from "@/app/_helpers/server/currentUser";
 import joi from "joi";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
@@ -98,6 +99,11 @@ async function submitLeadDetail(request: NextRequest) {
 
 /// function to get leads
 async function getLeads(request: NextRequest) {
+  /// only the owner of this chatbot may read its leads
+  if (!(await ownsChatbot(request.nextUrl.searchParams.get("chatbotId")))) {
+    return { status: 403, message: "Not allowed" };
+  }
+
   const count = request.nextUrl.searchParams.get("count")! || 0;
 
   /// check if the api is used to count the leads or to get the leads
@@ -110,7 +116,17 @@ async function getLeads(request: NextRequest) {
   let leadsCursor = null;
   let leadsCount = null;
 
-  if (startDate != "null" && endDate != "null") {
+  /// optional free-text search on name, email or phone
+  const q = (request.nextUrl.searchParams.get("q") || "").trim().slice(0, 80);
+  const search = q
+    ? {
+        $or: ["leadDetails.name", "leadDetails.email", "leadDetails.number"].map((f) => ({
+          [f]: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" },
+        })),
+      }
+    : {};
+
+  if (startDate && endDate && startDate != "null" && endDate != "null") {
     timestamp = {
       $gte: new Date(startDate!), // Start date
       $lte: new Date(endDate + "T23:59:59"), // End date
@@ -129,6 +145,7 @@ async function getLeads(request: NextRequest) {
         .find({
           chatbotId: chatbotId,
           timestamp,
+          ...search,
         })
         .sort({ timestamp: -1 })
         .project({
@@ -142,6 +159,7 @@ async function getLeads(request: NextRequest) {
       leadsCursor = await leadsCollection
         .find({
           chatbotId: chatbotId,
+          ...search,
         })
         .sort({ timestamp: -1 })
         .project({
@@ -170,6 +188,9 @@ async function getLeads(request: NextRequest) {
           : "N/A",
       date: new Date(lead.timestamp).toLocaleDateString("en-GB"),
       sessions: lead.sessions ? lead.sessions : "N/A",
+      notes: lead.leadDetails?.notes || null,
+      timestamp: lead.timestamp ? new Date(lead.timestamp).toISOString() : null,
+      threadId: lead.threadId || null,
     }));
 
     return flattenedLeads;
@@ -180,11 +201,33 @@ async function getLeads(request: NextRequest) {
       leadsCount = await leadsCollection.countDocuments({
         chatbotId: chatbotId,
         timestamp,
+        ...search,
       });
     } else {
       leadsCount = await leadsCollection.countDocuments({
         chatbotId: chatbotId,
+        ...search,
       });
+    }
+
+    /// headline numbers for the Leads tab (not affected by filters)
+    if (request.nextUrl.searchParams.get("stats") === "true") {
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const [thisMonth, lastMonth, thisWeek, withPhone, total] = await Promise.all([
+        leadsCollection.countDocuments({ chatbotId, timestamp: { $gte: monthStart } }),
+        leadsCollection.countDocuments({ chatbotId, timestamp: { $gte: lastMonthStart, $lt: monthStart } }),
+        leadsCollection.countDocuments({ chatbotId, timestamp: { $gte: weekAgo } }),
+        leadsCollection.countDocuments({ chatbotId, "leadDetails.number": { $nin: [null, ""] } }),
+        leadsCollection.countDocuments({ chatbotId }),
+      ]);
+      return {
+        leadsCount,
+        leads: await retriveLeads(),
+        stats: { thisMonth, lastMonth, thisWeek, withPhone, total },
+      };
     }
 
     return { leadsCount, leads: await retriveLeads() };

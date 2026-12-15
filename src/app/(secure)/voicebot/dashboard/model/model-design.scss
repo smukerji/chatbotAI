@@ -9,15 +9,15 @@
   align-items: flex-start;
   gap: 24px;
   border-radius: 8px;
-  // border: 1px solid #E6E8EC;
+  // border: 1px solid #ece5da;
   background: #fff;
 
   .left-column {
     width: 50%;
     padding: 24px;
-    background: #FCFCFD;
+    background: #fffdf9;
     border-radius: 8px;
-    border: 1px solid #E6E8EC;
+    border: 1px solid #ece5da;
     min-height: 724px;
 
     .input-header {
@@ -25,7 +25,7 @@
       font-style: normal;
       font-weight: 500;
       line-height: 1.5rem;
-      color: #353945;
+      color: #3d3833;
       margin-bottom: 8px;
     }
 
@@ -38,19 +38,19 @@
       font-style: normal;
       font-weight: 500;
       line-height: 24px;
-      color: #777E90;
+      color: #7a7168;
       margin-bottom: 8px;
     }
 
     .input-field {
       font-size: 16px;
       font-style: normal;
-      font-family: "General Sans";
+      font-family: "Nunito Sans";
       font-weight: 500;
       line-height: 24px;
       padding: 12px 16px;
       border-radius: 12px;
-      border: 1px solid #E6E8EC;
+      border: 1px solid #ece5da;
       background: #FFF;
     }
 
@@ -68,14 +68,14 @@
 
     .text-area {
       color: #23262F;
-      font-family: "General Sans";
+      font-family: "Nunito Sans";
       font-size: 16px;
       font-style: normal;
       font-weight: 500;
       line-height: 24px;
       padding: 12px 16px;
       border-radius: 12px;
-      border: 1px solid #E6E8EC;
+      border: 1px solid #ece5da;
       background: #FFF;
       min-height: 400px;
 
@@ -108,13 +108,13 @@
   .right-column {
     width: 50%;
     padding: 24px;
-    background: #FCFCFD;
+    background: #fffdf9;
     border-radius: 8px;
-    border: 1px solid #E6E8EC;
+    border: 1px solid #ece5da;
     min-height: 724px;
 
     .provider {
-      color: #353945;
+      color: #3d3833;
       font-size: 16px;
       font-style: normal;
       font-weight: 500;
@@ -198,8 +198,8 @@
     }
 
     .model-info {
-      color: #777E90;
-      /* font-family: "General Sans"; */
+      color: #7a7168;
+      /* font-family: "Nunito Sans"; */
       font-size: 14px;
       font-style: normal;
       font-weight: 500;
@@ -217,9 +217,9 @@
       align-items: center;
 
       .temprature_title {
-        color: #353945;
+        color: #3d3833;
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "Nunito Sans";
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -227,9 +227,9 @@
       }
 
       .temprature_value {
-        color: #353945;
+        color: #3d3833;
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "Nunito Sans";
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
@@ -238,7 +238,7 @@
 
       .temparature-input{
         width: 10%;
-        color:  #353945;
+        color:  #3d3833;
         /* Body/Medium */
         font-size: 16px;
         font-style: normal;
@@ -259,7 +259,7 @@
       font-style: normal;
       font-weight: 500;
       line-height: 1.5rem;
-      color: #353945;
+      color: #3d3833;
       margin-bottom: 8px;
       margin-top: 2rem;
     }
@@ -267,12 +267,12 @@
     .max-token-input {
       font-size: 16px;
       font-style: normal;
-      font-family: "General Sans";
+      font-family: "Nunito Sans";
       font-weight: 500;
       line-height: 24px;
       padding: 12px 16px;
       border-radius: 12px;
-      border: 1px solid #E6E8EC;
+      border: 1px solid #ece5da;
       background: #FFF;
     }
 
@@ -299,7 +299,7 @@
   
         text-align: center;
         /* Body/Medium */
-        // font-family: "General Sans";
+        // font-family: "Nunito Sans";
         font-size: 16px;
         font-style: normal;
         font-weight: 500;
