@@ -177,6 +177,9 @@ def register_db_domain(
         # A concierge acting on a Torri bot's data: (re)register its scoped
         # connector before the plugin resolves it.
         register_torri_app_connector(row.name, row.external_bot_id)
+        from src.domains.concierge import remember_timezone
+
+        remember_timezone(row.name, row.business_answers if isinstance(row.business_answers, dict) else None)
     definition = domain_def_from_row(row)
     plugin = _build_plugin(definition, connectors=connector_source, skill_paths=[])
     domain_target.register(plugin, replace=True)

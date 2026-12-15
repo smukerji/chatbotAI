@@ -18,8 +18,9 @@ from typing import TYPE_CHECKING, Any
 import structlog
 from sqlalchemy import select
 
-from src.models.customer import FACT, CustomerNote
+from src.models.customer import EMAIL, FACT, PHONE, CustomerNote
 from src.services.customer_memory import add_note, clean_message_text, customer_for_session
+from src.services.customers import Identity, normalize_email, normalize_phone
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,9 +56,40 @@ Customer's newest message:
 {message}
 >>>
 
-Reply with JSON only: {{"facts": ["...", ...]}} with at most {limit} short third-person \
-sentences, e.g. "Can only come in the evenings after 6pm." Use {{"facts": []}} when there \
-is nothing lasting."""
+Reply with JSON only: {{"name": "...", "facts": ["...", ...]}}. "name" is the name the \
+customer gives for themselves in this message ("" if none). "facts" has at most {limit} \
+short third-person sentences, e.g. "Can only come in the evenings after 6pm." Use \
+{{"name": "", "facts": []}} when there is nothing."""
+
+_EMAIL_IN_TEXT = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE_IN_TEXT = re.compile(r"(?<![\w@])\+?\d[\d\s().-]{6,18}\d(?![\w@])")
+
+
+def contacts_in(text: str) -> list[Identity]:
+    """Phone numbers and emails the customer typed in this message (validated)."""
+    out: list[Identity] = []
+    for m in _EMAIL_IN_TEXT.findall(text or ""):
+        if normalize_email(m):
+            out.append(Identity(EMAIL, m, "chat"))
+    for m in _PHONE_IN_TEXT.findall(text or ""):
+        if normalize_phone(m):
+            out.append(Identity(PHONE, m, "chat"))
+    return out[:4]
+
+
+CONTACT_NUDGE = (
+    "The customer's latest message contains their contact details. Before you reply, "
+    "send their name, contact details and any lasting preferences in the message to "
+    "customer-agent so they are saved. Do not tell the customer anything was saved "
+    "unless customer-agent confirms it."
+)
+
+
+def contact_nudge(domain: str, message: str | None) -> str | None:
+    """A per-turn reminder for concierge agents when the customer shares contact details."""
+    if not message or not domain.startswith("concierge-") or not contacts_in(message):
+        return None
+    return CONTACT_NUDGE
 
 
 def _model_spec() -> tuple[str, str] | None:
@@ -74,16 +106,27 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
-def parse_facts(raw: str) -> list[str]:
-    """Facts from the model's reply; tolerant of code fences and junk around the JSON."""
+def _parse_json(raw: str) -> dict[str, Any]:
     match = re.search(r"\{.*\}", raw or "", re.S)
     if not match:
-        return []
+        return {}
     try:
         data = json.loads(match.group(0))
     except ValueError:
-        return []
-    facts = data.get("facts") if isinstance(data, dict) else None
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def parse_name(raw: str) -> str:
+    name = _parse_json(raw).get("name")
+    name = " ".join(name.split()) if isinstance(name, str) else ""
+    return name if 1 <= len(name) <= 120 else ""
+
+
+def parse_facts(raw: str) -> list[str]:
+    """Facts from the model's reply; tolerant of code fences and junk around the JSON."""
+    data = _parse_json(raw)
+    facts = data.get("facts")
     if not isinstance(facts, list):
         return []
     out: list[str] = []
@@ -96,9 +139,14 @@ def parse_facts(raw: str) -> list[str]:
 
 
 async def extract_facts(message: str, existing: list[str]) -> list[str]:
+    return (await extract_profile(message, existing))[1]
+
+
+async def extract_profile(message: str, existing: list[str]) -> tuple[str, list[str]]:
+    """(name the customer gave, lasting facts) from one message."""
     spec = _model_spec()
     if spec is None:
-        return []
+        return "", []
     from src.core.llm import get_chat_model
 
     model = get_chat_model(spec[0], spec[1], temperature=0)
@@ -109,17 +157,44 @@ async def extract_facts(message: str, existing: list[str]) -> list[str]:
     )
     reply = await model.ainvoke(prompt)
     content = reply.content if isinstance(reply.content, str) else json.dumps(reply.content)
-    return parse_facts(content)
+    return parse_name(content), parse_facts(content)
+
+
+async def _link_contact(session: AsyncSession, session_id: str, contacts: list[Identity], name: str) -> None:
+    """The customer typed a phone/email but the agent didn't save them: create or find the
+    customer from those details and link this conversation (unconfirmed: typed in chat)."""
+    from src.models.chat_session import ChatSession
+    from src.services.customer_capture import _remember
+
+    chat = await session.get(ChatSession, session_id)
+    if chat is None:
+        return
+    await _remember(
+        domain_name=chat.domain, identities=contacts, display_name=name,
+        session_id=session_id, trusted=False,
+    )
 
 
 async def save_facts_from_message(session: AsyncSession, session_id: str, message: str) -> list[str]:
-    """Extract and save facts for the customer in this conversation. Returns what was saved."""
+    """Make sure a customer who shared contact details is remembered, then save the
+    lasting facts from their message. Facts from a chat that doesn't prove who is
+    writing are stored as unconfirmed. Returns the facts saved."""
     text = clean_message_text(message or "")
     if len(text) < MIN_CHARS:
         return []
     found = await customer_for_session(session, session_id)
-    if found is None or not found.link.trusted:
-        return []
+    first_pass: list[str] | None = None
+    if found is None:
+        contacts = contacts_in(text)
+        if not contacts:
+            return []
+        name, first_pass = await extract_profile(text, [])
+        await _link_contact(session, session_id, contacts, name)
+        session.expire_all()
+        found = await customer_for_session(session, session_id)
+        if found is None:
+            return []
+        log.info("customer_contact_backstop", session_id=session_id)
     existing = list(
         (
             await session.execute(
@@ -130,7 +205,7 @@ async def save_facts_from_message(session: AsyncSession, session_id: str, messag
             )
         ).scalars()
     )
-    facts = await extract_facts(text, existing)
+    facts = first_pass if first_pass is not None else await extract_facts(text, existing)
     known = {_norm(f) for f in existing}
     saved = []
     for fact in facts:
@@ -139,7 +214,7 @@ async def save_facts_from_message(session: AsyncSession, session_id: str, messag
         known.add(_norm(fact))
         note = await add_note(
             session, found.customer, kind=FACT, text=fact, source="auto",
-            verified=True, session_id=session_id,
+            verified=found.link.trusted, session_id=session_id,
         )
         if note is not None:
             saved.append(note.text)

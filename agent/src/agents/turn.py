@@ -293,6 +293,10 @@ async def build_turn_context(
             brief = await brief_for_session(session_id)
             if brief:
                 turn_messages.append(SystemMessage(content=brief))
+        from src.domains.concierge import date_note
+
+        if today := date_note(request.domain or ""):
+            turn_messages.append(SystemMessage(content=today))
         if request.stale_context_gap_hours is not None:
             stale = stale_context_note(request.stale_context_gap_hours)
             turn_messages.append(SystemMessage(content=stale))
@@ -307,6 +311,13 @@ async def build_turn_context(
             if user_message_id
             else HumanMessage(content=customer_text)
         )
+        # The coordinator sometimes answers "noted" without saving shared contact
+        # details; a turn-local reminder right after the message fixes most of that
+        # (the background capture in customer_facts is the guaranteed backstop).
+        from src.services.customer_facts import contact_nudge
+
+        if nudge := contact_nudge(request.domain or "", customer_text):
+            turn_messages.append(SystemMessage(content=nudge))
         turn_input = {"messages": turn_messages}
 
     return TurnContext(

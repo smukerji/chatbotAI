@@ -63,6 +63,7 @@ def test_normalizers():
     assert normalize_phone("0091-9820000000") == "919820000000"
     assert normalize_phone("9820000000", "91") == "919820000000"
     assert normalize_phone("9820000000") == "9820000000"
+    assert normalize_phone("09820000000") == "9820000000"
     assert normalize_phone("12345") is None
     assert normalize_email("  Jane.Doe@Example.COM ") == "jane.doe@example.com"
     assert normalize_email("not-an-email") is None
@@ -85,6 +86,27 @@ async def test_same_phone_is_same_customer_and_name_is_kept(session):
     assert b.last_seen_at == T0 + timedelta(days=2)
     (ident,) = await identities_of(session, a.id)
     assert ident.verified  # a WhatsApp message proves the number
+
+
+async def test_phone_with_or_without_country_code_or_trunk_zero_is_one_customer(session):
+    a = await resolve_customer(session, "gym", [Identity(PHONE, "+91 98200 11111")], display_name="Dev", now=T0)
+    b = await resolve_customer(session, "gym", [Identity(PHONE, "098200 11111")], now=T0)
+    c = await resolve_customer(session, "gym", [Identity(PHONE, "9820011111")], now=T0)
+    assert a.id == b.id == c.id
+    (ident,) = await identities_of(session, a.id)
+    assert ident.value == "919820011111"  # stored once, in the form with the country code
+
+
+async def test_local_number_first_then_full_number_is_one_customer(session):
+    a = await resolve_customer(session, "gym", [Identity(PHONE, "9820022222")], display_name="Eve", now=T0)
+    b = await resolve_customer(session, "gym", [Identity(PHONE, "+91 98200 22222")], now=T0)
+    assert a.id == b.id
+
+
+async def test_phone_match_is_per_bot(session):
+    a = await resolve_customer(session, "gym", [Identity(PHONE, "+91 98200 33333")], now=T0)
+    b = await resolve_customer(session, "spa", [Identity(PHONE, "9820033333")], now=T0)
+    assert a.id != b.id
 
 
 async def test_email_is_case_insensitive(session):

@@ -256,11 +256,62 @@ async def test_auto_facts_only_on_proven_chats_and_without_repeats(mk, monkeypat
         notes = (await s.execute(select(CustomerNote))).scalars().all()
         assert len(notes) == 2 and {n.source for n in notes} == {"auto"} and all(n.verified for n in notes)
 
-    # website chat: never extracted, even when linked to a customer
+    # website chat: saved, but marked unconfirmed (anyone can type anyone's number there)
     await capture_app_turn(domain_id="d1", channel="web", thread_id="w1", verified_phone="", session_id="w1")
     await capture_tool_contact(
         bot_id="bot-1", tool="save_lead", args={"phone": "919820000000"}, session_id="w1",
         relayed={"threadId": "w1", "channel": "web", "verifiedPhone": ""},
     )
+
+    async def nut_extract(message, existing):
+        return ["Is allergic to nuts."]
+
+    monkeypatch.setattr(customer_facts, "extract_facts", nut_extract)
     async with mk() as s:
-        assert await customer_facts.save_facts_from_message(s, "w1", "I am allergic to nuts, remember it") == []
+        assert await customer_facts.save_facts_from_message(s, "w1", "I am allergic to nuts, remember it") == [
+            "Is allergic to nuts."
+        ]
+        nut = (await s.execute(select(CustomerNote).where(CustomerNote.text == "Is allergic to nuts."))).scalar_one()
+        assert not nut.verified
+
+
+async def test_contact_in_message_is_saved_even_when_agent_skipped_it(mk, monkeypatch):
+    from src.services import customer_facts
+
+    async def fake_profile(message, existing):
+        return "Asha Rao", ["Uses a wheelchair."]
+
+    monkeypatch.setattr(customer_facts, "extract_profile", fake_profile)
+    await _say(mk, "w5", ("user", "Hi I'm Asha Rao, +91 98200 55555, I use a wheelchair"))
+    async with mk() as s:
+        saved = await customer_facts.save_facts_from_message(s, "w5", "Hi I'm Asha Rao, +91 98200 55555, I use a wheelchair")
+        assert saved == ["Uses a wheelchair."]
+        cust = (await s.execute(select(Customer))).scalar_one()
+        assert cust.display_name == "Asha Rao"
+        ident = (await s.execute(select(CustomerIdentity))).scalar_one()
+        assert ident.value == "919820055555" and not ident.verified
+        link = (await s.execute(select(CustomerSession).where(CustomerSession.session_id == "w5"))).scalar_one()
+        assert not link.trusted
+
+
+async def test_no_contact_and_no_customer_saves_nothing(mk, monkeypatch):
+    from src.services import customer_facts
+
+    async def boom(message, existing):
+        raise AssertionError("must not call the model")
+
+    monkeypatch.setattr(customer_facts, "extract_profile", boom)
+    await _say(mk, "w6", ("user", "I'm vegetarian and I hate stairs"))
+    async with mk() as s:
+        assert await customer_facts.save_facts_from_message(s, "w6", "I'm vegetarian and I hate stairs") == []
+
+
+def test_contacts_in_text_and_nudge():
+    from src.services.customer_facts import contact_nudge, contacts_in
+
+    found = contacts_in("call +91 98200 00000 or mail a.b@example.com; order 12, year 2026")
+    assert [(i.kind, i.value) for i in found] == [("email", "a.b@example.com"), ("phone", "+91 98200 00000")]
+    assert contacts_in("I have 2 dogs and 3 cats") == []
+    assert contact_nudge("concierge-bot", "my number is 9820000000")
+    assert contact_nudge("concierge-bot", "hello there") is None
+    assert contact_nudge("gym", "my number is 9820000000") is None  # only concierge agents

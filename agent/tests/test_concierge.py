@@ -80,3 +80,20 @@ async def test_call_is_scoped_to_registered_bot(recorder: _Recorder) -> None:
     assert body == {"chatbotId": "bot-A", "threadId": "sess-1", "channel": "whatsapp",
                     "verifiedPhone": "15551234567", "args": {"x": 1}}
     assert result["content"][0]["text"] == '{"success": true}'
+
+
+def test_date_note_uses_business_timezone_and_only_for_concierges():
+    from datetime import UTC, datetime
+
+    from src.domains.concierge import date_note, remember_timezone, valid_timezone
+
+    assert valid_timezone("Asia/Kolkata") == "Asia/Kolkata"
+    assert valid_timezone("Mars/Olympus") == ""
+    assert valid_timezone(None) == ""
+    now = datetime(2026, 12, 15, 20, 0, tzinfo=UTC)  # 01:30 next day in India
+    remember_timezone("concierge-bot-tz", {"timezone": "Asia/Kolkata"})
+    note = date_note("concierge-bot-tz", now)
+    assert "Wednesday 16 December 2026, 01:30" in note and "Asia/Kolkata" in note
+    remember_timezone("concierge-bot-utc", {})
+    assert "Tuesday 15 December 2026, 20:00 (UTC)" in date_note("concierge-bot-utc", now)
+    assert date_note("gym", now) is None

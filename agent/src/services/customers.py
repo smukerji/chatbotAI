@@ -15,7 +15,7 @@ Callers pass whatever they know; nothing here talks to a channel or the LLM.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -63,6 +63,8 @@ def normalize_phone(raw: str, default_country_code: str = "") -> str | None:
     digits = re.sub(r"\D", "", raw or "")
     if digits.startswith("00"):
         digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]  # national trunk prefix: 098200 00000 -> 9820000000
     if default_country_code and len(digits) == 10 and not digits.startswith(default_country_code):
         digits = default_country_code + digits
     return digits if 8 <= len(digits) <= 15 else None
@@ -104,6 +106,35 @@ async def _live(session: AsyncSession, customer: Customer) -> Customer:
     return customer
 
 
+async def _match_known_phones(
+    session: AsyncSession, domain_id: str, clean: dict[tuple[str, str], Identity]
+) -> dict[tuple[str, str], Identity]:
+    """The same number arrives with and without a country code ('+91 98200 00000',
+    '98200 00000'). Map a phone to a number this bot already stores when the last 10
+    digits agree, so one person never becomes two customers."""
+    out: dict[tuple[str, str], Identity] = {}
+    for (kind, value), ident in clean.items():
+        if kind == PHONE and len(value) >= 10:
+            tail = value[-10:]
+            known = (
+                await session.execute(
+                    select(CustomerIdentity.value).where(
+                        CustomerIdentity.domain_id == domain_id,
+                        CustomerIdentity.kind == PHONE,
+                        CustomerIdentity.value.like(f"%{tail}"),
+                    )
+                )
+            ).scalars().all()
+            if known and value not in known:
+                value = max(known, key=len)  # prefer the stored form that has a country code
+                ident = replace(ident, value=value)
+        key = (kind, value)
+        prev = out.get(key)
+        if prev is None or (ident.verified and not prev.verified):
+            out[key] = ident
+    return out
+
+
 async def resolve_customer(
     session: AsyncSession,
     domain_id: str,
@@ -138,6 +169,7 @@ async def resolve_customer(
                 clean[(ident.kind, ident.value)] = ident
     if not clean and not session_id:
         return None
+    clean = await _match_known_phones(session, domain_id, clean)
 
     link = None
     if session_id:

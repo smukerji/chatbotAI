@@ -78,6 +78,8 @@ class ConciergeRequest(BaseModel):
     instructions: str = Field(default="", max_length=8000)
     booking_approval: bool = True
     commerce: bool = False
+    timezone: str = Field(default="", max_length=64)
+    """IANA timezone of the business (e.g. Asia/Kolkata); used for 'today' and 'tomorrow'."""
 
 
 def concierge_domain_name(bot_id: str) -> str:
@@ -125,7 +127,9 @@ async def upsert_concierge(
     row.tools = []
     row.common_agent_enabled = False
     row.behavioral_memory = True
-    row.business_answers = {"business_name": body.business_name}
+    from src.domains.concierge import valid_timezone
+
+    row.business_answers = {"business_name": body.business_name, "timezone": valid_timezone(body.timezone)}
     await session.commit()
     await session.refresh(row)
 
