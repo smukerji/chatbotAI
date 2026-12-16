@@ -1,0 +1,61 @@
+# Connector definitions — data source for "what external systems can the
+# harness reach and how". A domain (config/domains/*.yaml) refers to one of
+# these by `connector: <name>`.
+#
+# Secrets are never inlined here: identifier/password/etc. are ${ENV_VAR}
+# references resolved from the process environment at load time
+# (src/connectors/schema.py::resolve_env_refs) — this file is safe to commit.
+#
+# type: mcp (default) — a real external MCP server (JSON-RPC 2.0,
+# initialize/tools/list/tools/call), reached via src/connectors/mcp_client.py.
+#
+# type: rest_shim — a plain REST API, declared as a base `url` plus an
+# `endpoints` list, one entry per operation. src/connectors/rest_shim.py
+# fronts it with the exact same initialize/list_tools/call_tool surface an
+# MCP server exposes, so the rest of the harness (dynamic_tools.py,
+# ConfigDomainPlugin, agent builders) never knows the difference — this is a
+# generic, harness-shipped adapter, not a new connector type to hand-write
+# per backend. `endpoints[].inputSchema`/`outputSchema` use the same JSON
+# Schema shape a real MCP tool declares. `{param}` placeholders in `path` are
+# filled from the tool call's arguments and removed from the query
+# string/body before the request is sent. See docs/agent-harness-architecture
+# .md and the hardening plan's Phase 2 for why this mirrors MCP's own tool
+# shape instead of inventing a parallel protocol.
+connectors: []
+
+  # Example only (commented out) — an MCP server for one business's own systems.
+  # - name: torri-backend
+  #   type: mcp
+  #   url: ${MCP_URL}
+  #   auth_url: ${MCP_AUTH_URL}
+  #   refresh_url: ${MCP_REFRESH_URL}
+  #   identifier: ${MCP_IDENTIFIER}
+  #   password: ${MCP_PASSWORD}
+  #   business_id: ${MCP_BUSINESS_ID}
+
+  # Example only (commented out) — copy and adapt for a real REST backend.
+  # - name: widgets-api
+  #   type: rest_shim
+  #   url: https://widgets.example.com/api
+  #   api_key: ${WIDGETS_API_KEY}
+  #   endpoints:
+  #     - name: get_widget
+  #       method: GET
+  #       path: /widgets/{widget_id}
+  #       description: Fetch one widget by id.
+  #       inputSchema:
+  #         type: object
+  #         properties:
+  #           widget_id:
+  #             type: string
+  #         required: [widget_id]
+  #     - name: create_widget
+  #       method: POST
+  #       path: /widgets
+  #       description: Create a new widget.
+  #       inputSchema:
+  #         type: object
+  #         properties:
+  #           name:
+  #             type: string
+  #         required: [name]
