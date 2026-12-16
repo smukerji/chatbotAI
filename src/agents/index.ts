@@ -20,7 +20,7 @@ import { StepRecorder, type AgentStep } from "./step-recorder";
 import { findContactInText } from "./rules";
 import { recordTurn } from "./activity-log";
 import { engineTurn, engineTurnStream } from "./engine-client";
-import { finishEngineReply, HOLDING_SENTENCE } from "./engine-stream";
+import { engineReplyText, HOLDING_SENTENCE } from "./engine-stream";
 import { LEGACY_TOOL_NOTE, mentionsLegacyTools, typeSkill } from "./skills";
 import {
   bookingApprovalRequired,
@@ -645,14 +645,7 @@ async function runOnEngine(
   const base = { trace: r.trace, steps: r.steps, ms: Date.now() - started, viaEngine: true };
   const paused = r.pendingActions.length > 0;
   if (paused) await persistPendingApproval(ctx, { actionRequests: r.pendingActions }, params);
-  // A streamed reply was already sent, so the holding sentence is added after
-  // it; a whole reply is replaced by the holding sentence, as it always was.
-  const text =
-    onChunk && "streamed" in r && r.streamed
-      ? finishEngineReply(r.reply, paused, onChunk)
-      : paused
-        ? HOLDING_SENTENCE
-        : r.reply;
+  const text = engineReplyText({ reply: r.reply, paused, streamed: !!r.streamed }, onChunk);
   return { ...base, text, ...(paused ? { pendingApprovalId: `${ctx.chatbotId}:${ctx.threadId}` } : {}) };
 }
 

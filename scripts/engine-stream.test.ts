@@ -8,10 +8,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { agentReplyStream, type StreamedReply } from "../src/agents/reply-stream.ts";
-import { engineStreamTurn, finishEngineReply } from "../src/agents/engine-stream.ts";
+import { engineReplyText, engineStreamTurn, HOLDING_SENTENCE } from "../src/agents/engine-stream.ts";
 
 const FAIL = "Sorry, I couldn't answer that just now. Please try again in a moment.";
-const HOLDING = "Let me check on that and get back to you shortly.";
 const ID = "deepagents_1";
 
 const frame = (event: object) => `data: ${JSON.stringify(event)}\n\n`;
@@ -36,7 +35,7 @@ function engineTurnToChat(pieces: string[], inApp = "In-app answer."): ReadableS
       const out = await engineStreamTurn(body(pieces), onChunk);
       if (out.kind === "fallback") return { text: inApp };
       const paused = out.pendingActions.length > 0;
-      const text = finishEngineReply(out.reply, paused, onChunk);
+      const text = engineReplyText({ reply: out.reply, paused, streamed: true }, onChunk);
       return { text, pendingApprovalId: paused ? "bot:thread" : undefined };
     },
     { failText: FAIL, id: ID }
@@ -105,7 +104,7 @@ test("a turn paused for approval streams its text, then the holding sentence as 
       frame({ type: "done", reply: "I'll book Sunday at 2pm for you.", pending_actions: [action], timeline: [] }),
     ])
   );
-  assert.deepEqual(deltas(evs), ["I'll book Sunday at 2pm for you.", `\n\n${HOLDING}`]);
+  assert.deepEqual(deltas(evs), ["I'll book Sunday at 2pm for you.", `\n\n${HOLDING_SENTENCE}`]);
   assert.equal(meta(evs).pendingApprovalId, "bot:thread");
 });
 
@@ -113,7 +112,7 @@ test("a paused turn with no text of its own says only the holding sentence", asy
   const evs = await chatEvents(
     engineTurnToChat([frame({ type: "done", reply: "", pending_actions: [{ name: "create_booking" }], timeline: [] })])
   );
-  assert.deepEqual(deltas(evs), [HOLDING]);
+  assert.deepEqual(deltas(evs), [HOLDING_SENTENCE]);
   assert.equal(meta(evs).pendingApprovalId, "bot:thread");
 });
 
@@ -179,4 +178,22 @@ test("a dropped connection before any text falls back; after some text it ends w
     )
   );
   assert.deepEqual(deltas(evs), ["Sure, ", `\n\n${FAIL}`]);
+});
+
+test("a last frame without its closing blank line is still read", async () => {
+  const sent: string[] = [];
+  const out = await engineStreamTurn(
+    body([frame({ type: "delta", text: "Hi!" }), `data: ${JSON.stringify({ type: "done", reply: "Hi!", pending_actions: [] })}`]),
+    (t) => sent.push(t)
+  );
+  assert.equal(out.kind, "done");
+  assert.deepEqual(sent, ["Hi!"]);
+});
+
+test("a whole reply from blocking /chat is sent as is, or replaced by the holding sentence when paused", () => {
+  const sent: string[] = [];
+  const onChunk = (t: string) => sent.push(t);
+  assert.equal(engineReplyText({ reply: "We're open 9 to 5.", paused: false, streamed: false }, onChunk), "We're open 9 to 5.");
+  assert.equal(engineReplyText({ reply: "I'll book that.", paused: true, streamed: false }, onChunk), HOLDING_SENTENCE);
+  assert.deepEqual(sent, [], "a whole reply is sent by the caller, not through onChunk");
 });

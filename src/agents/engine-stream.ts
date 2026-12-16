@@ -7,52 +7,28 @@
  * The engine sends `data: <json>\n\n` events:
  *   {"type":"delta","text":"..."}                      user-facing reply text, in order
  *   {"type":"done","reply","pending_actions","timeline"} same shapes as POST /chat
- *   {"type":"error","message":"..."}                   the turn failed; the stream ends
+ *   {"type":"error","message","correlation_id"}        the turn failed; the stream ends
  */
+
+/** An action the engine held for the owner's approval (name, args, description). */
+export type PendingAction = { name?: string; args?: Record<string, any>; description?: string };
 
 type EngineEvent =
   | { type: "delta"; text?: string }
-  | { type: "done"; reply?: string; pending_actions?: any[]; timeline?: any[] }
-  | { type: "error"; message?: string };
+  | { type: "done"; reply?: string; pending_actions?: PendingAction[]; timeline?: any[] }
+  | { type: "error"; message?: string; correlation_id?: string };
 
 export type EngineStreamOutcome =
   | {
       kind: "done";
       /** Every delta sent to the chat, joined. */
       reply: string;
-      pendingActions: {
-        name?: string;
-        args?: Record<string, any>;
-        description?: string;
-      }[];
+      pendingActions: PendingAction[];
       /** The engine's raw step timeline (engine-client turns it into trace/steps). */
       timeline: any[];
     }
   /** The turn failed before any text reached the chat: the in-app agent may answer. */
   | { kind: "fallback"; reason: string };
-
-/** The engine's `data:` events, parsed, however the bytes were split. */
-async function* engineEvents(
-  body: AsyncIterable<Uint8Array | string>,
-): AsyncGenerator<EngineEvent> {
-  const decoder = new TextDecoder();
-  let buffer = "";
-  for await (const piece of body) {
-    buffer +=
-      typeof piece === "string"
-        ? piece
-        : decoder.decode(piece, { stream: true });
-    let end: number;
-    while ((end = buffer.indexOf("\n\n")) >= 0) {
-      const frame = buffer.slice(0, end);
-      buffer = buffer.slice(end + 2);
-      for (const line of frame.split("\n")) {
-        if (!line.startsWith("data:")) continue;
-        yield JSON.parse(line.slice(5).trim());
-      }
-    }
-  }
-}
 
 /**
  * Thrown when the engine turn fails after some of its reply reached the chat.
@@ -69,14 +45,38 @@ export class EngineStreamBrokenError extends Error {
   }
 }
 
+/** The JSON payloads of one `data:` frame. */
+function framePayloads(frame: string): EngineEvent[] {
+  return frame
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => JSON.parse(line.slice(5).trim()));
+}
+
+/** The engine's events, parsed, however the bytes were split. */
+async function* engineEvents(body: AsyncIterable<Uint8Array>): AsyncGenerator<EngineEvent> {
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for await (const bytes of body) {
+    buffer += decoder.decode(bytes, { stream: true });
+    let end: number;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      yield* framePayloads(buffer.slice(0, end));
+      buffer = buffer.slice(end + 2);
+    }
+  }
+  // A last frame the connection closed on before its blank line.
+  yield* framePayloads(buffer + decoder.decode());
+}
+
 /**
  * Streams one engine turn into the chat through `onChunk`. A failure before
  * the first chunk resolves to `fallback`, so the in-app agent can answer
  * instead; a failure after it throws EngineStreamBrokenError.
  */
 export async function engineStreamTurn(
-  body: AsyncIterable<Uint8Array | string>,
-  onChunk: (text: string) => void,
+  body: AsyncIterable<Uint8Array>,
+  onChunk: (text: string) => void
 ): Promise<EngineStreamOutcome> {
   let sent = "";
   let reason = "stream ended without a result";
@@ -86,14 +86,10 @@ export async function engineStreamTurn(
         sent += event.text;
         onChunk(event.text);
       } else if (event.type === "done") {
-        return {
-          kind: "done",
-          reply: sent,
-          pendingActions: event.pending_actions ?? [],
-          timeline: event.timeline ?? [],
-        };
+        return { kind: "done", reply: sent, pendingActions: event.pending_actions ?? [], timeline: event.timeline ?? [] };
       } else if (event.type === "error") {
-        reason = `engine error: ${event.message ?? "unknown"}`;
+        // correlation_id matches the engine's own log line for this failure.
+        reason = `engine error: ${event.message ?? "unknown"} (correlation_id ${event.correlation_id ?? "none"})`;
         break;
       }
     }
@@ -106,21 +102,26 @@ export async function engineStreamTurn(
 }
 
 /** What the customer is told when a turn is held for the owner's approval. */
-export const HOLDING_SENTENCE =
-  "Let me check on that and get back to you shortly.";
+export const HOLDING_SENTENCE = "Let me check on that and get back to you shortly.";
 
 /**
- * The whole reply once a streamed engine turn is done. A turn held for approval
- * gets the holding sentence as one last chunk after the text already sent, which
- * is never taken back, so the chunks joined always equal the returned reply.
+ * The reply text of a finished engine turn.
+ *
+ * Streamed (`streamed`: its reply already went out through `onChunk`): a turn
+ * held for approval gets the holding sentence as one last chunk after the text
+ * already sent, which is never taken back, so the chunks joined always equal
+ * the returned text.
+ *
+ * Whole (blocking /chat, nothing sent yet): the reply as is, or just the
+ * holding sentence when paused, as it always was. The caller sends it.
  */
-export function finishEngineReply(
-  streamed: string,
-  paused: boolean,
-  onChunk: (text: string) => void,
+export function engineReplyText(
+  turn: { reply: string; paused: boolean; streamed: boolean },
+  onChunk?: (text: string) => void
 ): string {
-  if (!paused) return streamed;
-  const tail = streamed.trim() ? `\n\n${HOLDING_SENTENCE}` : HOLDING_SENTENCE;
+  if (!turn.paused) return turn.reply;
+  if (!turn.streamed || !onChunk) return HOLDING_SENTENCE;
+  const tail = turn.reply.trim() ? `\n\n${HOLDING_SENTENCE}` : HOLDING_SENTENCE;
   onChunk(tail);
-  return streamed + tail;
+  return turn.reply + tail;
 }
