@@ -27,6 +27,10 @@ _TOOL_TRANSCRIPT_FAILURE = re.compile(
 )
 
 
+ASSISTANT_UNAVAILABLE = "The assistant is temporarily unavailable. Please try again."
+"""Shown to the customer when a streamed turn fails for an unexpected reason."""
+
+
 def friendly_terminal_failure(error: Exception) -> str:
     """Turn known graph and provider failures into useful customer language."""
     detail = str(error).casefold()

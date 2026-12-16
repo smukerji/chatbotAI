@@ -115,7 +115,7 @@ async def env(monkeypatch):
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://t"
     ) as client:
-        yield SimpleNamespace(client=client, turn=turn)
+        yield SimpleNamespace(client=client, turn=turn, mk=mk)
     await engine.dispose()
 
 
@@ -132,7 +132,13 @@ async def test_linked_bot_streams_deltas_then_done(env) -> None:
     assert _events(r.text) == [
         {"type": "delta", "text": "We open "},
         {"type": "delta", "text": "at 9."},
-        {"type": "done", "reply": "We open at 9.", "pending_actions": [], "timeline": []},
+        {
+            "type": "done",
+            "reply": "We open at 9.",
+            "pending_actions": [],
+            "timeline": [],
+            "session_id": engine_routes.app_session_id("bot-1", "t1"),
+        },
     ]
 
 
@@ -150,12 +156,32 @@ async def test_same_engine_key_as_chat(env) -> None:
 
 
 async def test_thread_still_waiting_for_approval_reports_it_like_chat(env) -> None:
+    # An earlier agent turn on this thread has a timeline of its own; it must
+    # not be reported as this turn's (/chat sends an empty one).
+    session_id = engine_routes.app_session_id("bot-1", "t1")
+    async with env.mk() as s:
+        s.add(ChatSession(id=session_id, user_id="torri-app:bot-1", domain="gym"))
+        s.add(
+            ChatMessage(
+                session_id=session_id,
+                role="agent",
+                text="Booked.",
+                tool_calls=[{"toolName": "create_booking", "status": "success", "startedAt": "1"}],
+            )
+        )
+        await s.commit()
     held = [{"name": "create_booking", "args": {"dateTime": "2026-12-20T18:00:00"}}]
     env.turn["run"] = lambda request: ChatTurnAwaitingApproval("pending", action_requests=held)
     r = await env.client.post("/engine/bots/bot-1/chat/stream", json=TURN, headers=KEY)
     assert r.status_code == 200
     assert _events(r.text) == [
-        {"type": "done", "reply": "", "pending_actions": held, "timeline": []}
+        {
+            "type": "done",
+            "reply": "",
+            "pending_actions": held,
+            "timeline": [],
+            "session_id": session_id,
+        }
     ]
 
 

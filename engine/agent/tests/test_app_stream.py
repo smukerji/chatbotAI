@@ -18,6 +18,7 @@ from src.schemas.sse_events import (
     ErrorEvent,
     InterruptActionRequest,
     InterruptEvent,
+    PausedEvent,
     TokenEvent,
 )
 
@@ -48,7 +49,7 @@ async def _lines(*lines: str):
 
 async def _events(*lines: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    async for frame in app_stream_events(_lines(*lines), timeline=_timeline):
+    async for frame in app_stream_events(_lines(*lines), session_id="s1", load_timeline=_timeline):
         assert frame.startswith("data: ") and frame.endswith("\n\n"), frame
         out.append(json.loads(frame[len("data: ") : -2]))
     return out
@@ -66,6 +67,7 @@ async def test_tokens_become_deltas_in_order_then_done() -> None:
             "reply": "Hi Sam, we open at 9.",
             "pending_actions": [],
             "timeline": TIMELINE,
+            "session_id": "s1",
         },
     ]
 
@@ -98,6 +100,7 @@ async def test_approval_pause_streams_text_then_reports_pending_actions() -> Non
                 }
             ],
             "timeline": TIMELINE,
+            "session_id": "s1",
         },
     ]
 
@@ -137,7 +140,11 @@ async def test_failure_after_deltas_ends_with_an_error_event() -> None:
     events = await _events(_token("We open "), error, _token("never sent"))
     assert events == [
         {"type": "delta", "text": "We open "},
-        {"type": "error", "message": "The assistant is temporarily unavailable."},
+        {
+            "type": "error",
+            "message": "The assistant is temporarily unavailable.",
+            "correlation_id": "c1",
+        },
     ]
 
 
@@ -155,7 +162,55 @@ async def test_crash_while_streaming_ends_with_an_error_event() -> None:
 
     events = [
         json.loads(f[len("data: ") : -2])
-        async for f in app_stream_events(crashing(), timeline=_timeline)
+        async for f in app_stream_events(crashing(), session_id="s1", load_timeline=_timeline)
     ]
     assert [e["type"] for e in events] == ["delta", "error"]
     assert "provider" not in events[-1]["message"]  # internals stay in the server log
+    assert events[-1]["correlation_id"]  # ...under this id
+
+
+def _model_token(text: str, namespace: str) -> dict[str, Any]:
+    from langchain_core.messages import AIMessageChunk
+
+    return {
+        "event": "on_chat_model_stream",
+        "data": {"chunk": AIMessageChunk(content=text)},
+        "metadata": {"langgraph_checkpoint_ns": namespace},
+    }
+
+
+def test_only_the_lead_agents_own_model_calls_become_reply_tokens() -> None:
+    from src.api.chat.stream_state import StreamTurnState
+
+    state = StreamTurnState(plan=None, domain="gym", session_id="s1")
+    begin_stream()
+    lines = [
+        *state.consume(_model_token("We open at 9.", "model:1a")),
+        # a tool that calls a model itself (e.g. summarize_text)
+        *state.consume(_model_token("SUMMARY OF TOOL INPUT", "tools:2b")),
+        # the summarization middleware compacting history
+        *state.consume(
+            _model_token("SUMMARY OF HISTORY", "SummarizationMiddleware.before_model:3c")
+        ),
+        # a specialist the lead agent delegated to
+        *state.consume(_model_token("specialist notes", "tools:4d|model:5e")),
+    ]
+    tokens = [json.loads(line.split("data: ", 1)[1])["text"] for line in lines]
+    assert tokens == ["We open at 9."]
+
+
+async def test_paused_turn_ends_with_the_text_so_far_like_chat() -> None:
+    paused = sse_line(
+        PausedEvent(session_id="s1", domain="gym", reply_so_far="We open ", user_message_id="m1")
+    )
+    events = await _events(_token("We open "), paused)
+    assert events == [
+        {"type": "delta", "text": "We open "},
+        {
+            "type": "done",
+            "reply": "We open ",
+            "pending_actions": [],
+            "timeline": TIMELINE,
+            "session_id": "s1",
+        },
+    ]
