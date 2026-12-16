@@ -1,4 +1,5 @@
 import { summarizeToolResult } from "./rules";
+import { engineStreamTurn } from "./engine-stream";
 
 /**
  * Server-side client for the Torri agent engine (torri-v2). The engine runs the
@@ -288,6 +289,117 @@ export async function engineTurn(
   const data = await r.json();
   const { trace, steps } = toTraceAndSteps(data.timeline ?? []);
   return { reply: String(data.reply ?? ""), pendingActions: data.pending_actions ?? [], trace, steps };
+}
+
+/**
+ * An engine without /chat/stream (deployed before it) answers 404 or 405 there.
+ * Remember that for a while, so each message goes straight to /chat instead of
+ * asking for the stream first every time.
+ */
+let streamMissingUntil = 0;
+const STREAM_MISSING_TTL_MS = 10 * 60_000;
+
+export type EngineStreamTurnResult = EngineTurnResult & {
+  /** False when the reply came from blocking /chat and nothing was sent through onChunk. */
+  streamed: boolean;
+};
+
+/** A fetch body as an async sequence of byte chunks; stops the download when the reader stops early. */
+async function* bodyChunks(body: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
+  const reader = body.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
+/**
+ * engineTurn, streamed: the reply text goes to `onChunk` as the engine writes
+ * it (POST /engine/bots/{id}/chat/stream). Same fallbacks as engineTurn before
+ * the first chunk: null when the bot isn't on the engine, the engine is off,
+ * down, answers 5xx, or the turn fails before any text, so the in-app agent
+ * answers instead. Once a chunk was sent the in-app agent must not answer on
+ * top of it, so a later failure throws EngineStreamBrokenError.
+ *
+ * When the engine has no stream endpoint yet, the turn runs on blocking /chat
+ * and comes back with `streamed: false`: nothing went through onChunk.
+ */
+export async function engineTurnStream(
+  chatbotId: string,
+  turn: Parameters<typeof engineTurn>[1],
+  onChunk: (text: string) => void,
+  opts: { registered?: boolean } = {}
+): Promise<EngineStreamTurnResult | null> {
+  const blocking = async () => {
+    const r = await engineTurn(chatbotId, turn, opts);
+    return r && { ...r, streamed: false };
+  };
+  if (!engineEnabled()) return null;
+  if ((notLinkedUntil.get(chatbotId) ?? 0) > Date.now()) return null;
+  if (engineDownUntil > Date.now()) return null;
+  if (streamMissingUntil > Date.now()) return blocking();
+  let r: Response;
+  try {
+    r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/chat/stream`, {
+      method: "POST",
+      headers: { "X-Engine-Key": ENGINE_KEY, "Content-Type": "application/json", Accept: "text/event-stream" },
+      cache: "no-store",
+      // Covers reading the whole stream, like /chat's timeout covers its body.
+      signal: AbortSignal.timeout(170_000),
+      body: JSON.stringify({
+        thread_id: turn.threadId,
+        message: turn.message ?? null,
+        decision: turn.decision ?? null,
+        channel: turn.channel || "web",
+        verified_phone: turn.verifiedPhone || "",
+      }),
+    });
+  } catch (err) {
+    markEngineDown(err instanceof Error ? err.message : "fetch failed");
+    return null;
+  }
+  if (UNREACHABLE_STATUSES.has(r.status)) {
+    markEngineDown(`HTTP ${r.status}`);
+    return null;
+  }
+  if (r.status === 404 || r.status === 405) {
+    const detail = await r.json().catch(() => ({}));
+    if (r.status === 404 && detail?.detail === "bot not linked") {
+      if (!opts.registered && (await autoRegister(chatbotId))) {
+        return engineTurnStream(chatbotId, turn, onChunk, { registered: true });
+      }
+      notLinkedUntil.set(chatbotId, Date.now() + NOT_LINKED_TTL_MS);
+      return null;
+    }
+    streamMissingUntil = Date.now() + STREAM_MISSING_TTL_MS;
+    console.warn(
+      `[engine] no /chat/stream (HTTP ${r.status}); replies come whole from /chat for ${STREAM_MISSING_TTL_MS / 60_000} min`
+    );
+    return blocking();
+  }
+  if (r.status >= 500) {
+    const detail = await r.text().catch(() => "");
+    console.warn(`[engine] turn failed (HTTP ${r.status}) for ${chatbotId}; using the in-app agent. ${detail.slice(0, 200)}`);
+    return null;
+  }
+  if (!r.ok) throw new Error(`engine turn failed (HTTP ${r.status})`);
+  if (!r.body) {
+    console.warn(`[engine] /chat/stream answered with no body for ${chatbotId}; using the in-app agent`);
+    return null;
+  }
+  const out = await engineStreamTurn(bodyChunks(r.body), onChunk);
+  if (out.kind === "fallback") {
+    // Like a 5xx: the engine answered but the turn crashed before any text.
+    console.warn(`[engine] stream failed before any text for ${chatbotId}; using the in-app agent. ${out.reason}`);
+    return null;
+  }
+  const { trace, steps } = toTraceAndSteps(out.timeline);
+  return { reply: out.reply, pendingActions: out.pendingActions, trace, steps, streamed: true };
 }
 
 export interface EngineBotProfile {

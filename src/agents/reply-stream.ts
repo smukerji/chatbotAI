@@ -25,6 +25,86 @@ export type ReplyFinal = {
   ms?: number;
 };
 
+/** What a streamed agent turn resolves to: the whole reply text plus its final details. */
+export type StreamedReply = ReplyFinal & { text: string };
+
+/**
+ * Runs one agent turn that streams its reply and sends it as the chat event
+ * sequence: each chunk becomes a delta as soon as `run` passes it to
+ * `onChunk`, and the final details follow once `run` resolves.
+ *
+ * A turn that streamed nothing (a fixed sentence, a path that can't stream
+ * yet) has its whole `text` sent as one chunk. `run` must keep `text` equal to
+ * the chunks it sent, adding to the end only, so the chunks joined always
+ * equal the reply that is saved and counted.
+ *
+ * If `run` throws, the reply ends with `failText`, after any text already
+ * sent, and the final details are empty.
+ */
+export function agentReplyStream(
+  run: (onChunk: (text: string) => void) => Promise<StreamedReply>,
+  opts: { failText: string; id?: string; onError?: (err: unknown) => void }
+): ReadableStream<Uint8Array> {
+  const chunks = new ChunkQueue();
+  const final = run((text) => chunks.push(text))
+    .then(
+      (result) => {
+        chunks.push(unsentTail(chunks.sent, result.text));
+        return result;
+      },
+      (err): ReplyFinal => {
+        // Sent as normal text so every widget shows it; an SSE error event only
+        // stops the typing indicator. Text already sent is never taken back.
+        opts.onError?.(err);
+        chunks.push(chunks.sent.trim() ? `\n\n${opts.failText}` : opts.failText);
+        return {};
+      }
+    )
+    .finally(() => chunks.end());
+  return replyEventStream(chunks, final, opts.id);
+}
+
+/** The end of `text` not yet sent as chunks. */
+function unsentTail(sent: string, text: string): string {
+  if (text.startsWith(sent)) return text.slice(sent.length);
+  console.error("[reply-stream] reply text differs from the chunks already sent; sending only the chunks");
+  return "";
+}
+
+/** An async-iterable queue: chunks pushed while it is being read. */
+class ChunkQueue implements AsyncIterable<string> {
+  /** Every chunk pushed so far, joined. */
+  sent = "";
+  private items: string[] = [];
+  private ended = false;
+  private wake: (() => void) | null = null;
+
+  push(text: string) {
+    if (this.ended || !text) return;
+    this.sent += text;
+    this.items.push(text);
+    this.wake?.();
+  }
+
+  end() {
+    this.ended = true;
+    this.wake?.();
+  }
+
+  async *[Symbol.asyncIterator]() {
+    while (true) {
+      if (this.items.length) {
+        yield this.items.shift()!;
+      } else if (this.ended) {
+        return;
+      } else {
+        await new Promise<void>((resolve) => (this.wake = resolve));
+        this.wake = null;
+      }
+    }
+  }
+}
+
 export function replyEventStream(
   chunks: AsyncIterable<string> | Iterable<string>,
   final: ReplyFinal | PromiseLike<ReplyFinal>,
