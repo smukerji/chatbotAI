@@ -65,6 +65,18 @@ import Icon from "@/app/_components/Icon/Icon";
 import WebSearchIcon from "@/assets/svg/WebSearchIcon";
 import Sources from "../Sources/Sources";
 import MessageContent from "@/app/_components/MessageContent/MessageContent";
+import VoiceInputMarker, { isSpoken } from "@/app/_components/VoiceInputMarker/VoiceInputMarker";
+import { AudioLines, Square } from "lucide-react";
+import { useVoiceMode } from "@/voice/browser/useVoiceMode";
+import { voiceOrDefault } from "@/voice/voices";
+import type { InputMode } from "@/voice/input-mode";
+import "./voice-mode.scss";
+
+const VOICE_STATUS_LABEL: Record<string, string> = {
+  listening: "Listening…",
+  thinking: "Thinking…",
+  speaking: "Speaking…",
+};
 
 /** Fetches the real pending-approval doc (with its real Mongo _id) for this
  * conversation once a message's agentMeta.pendingApprovalId comes back
@@ -442,6 +454,18 @@ function ChatV2({
     stopMicrophone,
   }: any = useMicrophone();
 
+  /// Voice mode (spec #104): talk to the bot hands-free in this same thread.
+  /// Dashboard preview only for now; the embedded widget comes with #110.
+  const voice = useVoiceMode({
+    chatbotId: chatbot.id,
+    voiceId: voiceOrDefault(botSettings?.voiceMode?.voice),
+    sendMessage: (text) => {
+      if (loading) return Promise.resolve(false); // a reply is still on its way
+      return submitMessage(text, "voice");
+    },
+    notify: (text) => message.warning(text),
+  });
+
   /// deep gram action states
   const [recordingDuration, setRecordingDuration] = useState("0:00");
   let timer = useRef<any>(null);
@@ -596,8 +620,26 @@ function ChatV2({
   const handleReadableStream = (body: ReadableStream<Uint8Array>) => {
     const stream = new ResponseStream(body);
 
-    stream.on("textCreated", handleTextCreated);
-    stream.on("textDelta", handleTextDelta);
+    // Voice mode hears about each reply once: "completed" can fire twice
+    // (response.completed, then [DONE]). Ignored while voice mode is off.
+    let replyText = "";
+    let voiceToldDone = false;
+    const voiceReplyDone = (text: string) => {
+      if (voiceToldDone) return;
+      voiceToldDone = true;
+      voice.replyDone(text);
+    };
+
+    stream.on("textCreated", () => {
+      voice.replyStarted();
+      handleTextCreated();
+    });
+    stream.on("textDelta", (delta: any) => {
+      if (delta?.value != null) replyText += delta.value;
+      handleTextDelta(delta);
+    });
+    stream.on("completed", () => voiceReplyDone(replyText));
+    stream.on("error", () => voiceReplyDone(""));
 
     stream.on("agentMeta", (meta) => {
       currentAgentMeta.current = meta;
@@ -906,7 +948,7 @@ function ChatV2({
   };
 
   /// send the user message
-  const sendMessage = async (text: string) => {
+  const sendMessage = async (text: string, inputMode: InputMode = "text") => {
     const res: any = await fetch(
       `/api/assistants/threads/${threadID}/messages`,
       {
@@ -914,10 +956,86 @@ function ChatV2({
         body: JSON.stringify({
           content: text,
           assistantId: chatbot?.id,
+          inputMode,
         }),
       }
     );
     handleReadableStream(res.body);
+  };
+
+  /// Why a message can't be sent right now, or null if it can.
+  const sendBlockedReason = (): string | null => {
+    if (isPlanNotification) return "Please contact administrator to renew the plan";
+    /// the session is created by POST /api/assistants/threads on mount.
+    /// Sending before it resolves produced a request to
+    /// /api/assistants/threads//messages, which 308s to
+    /// /api/assistants/threads/messages and 404s, leaving the UI stuck on
+    /// the typing indicator with no error shown.
+    if (!threadID) return "Still connecting, please try again in a moment";
+    return null;
+  };
+
+  /// Sends one user message, typed or spoken in voice mode, through the same
+  /// plan check and send path. Resolves true once it has been sent.
+  const submitMessage = async (text: string, inputMode: InputMode): Promise<boolean> => {
+    const blocked = sendBlockedReason();
+    if (blocked) {
+      message.error(blocked);
+      return false;
+    }
+    setLoading(true);
+    const tempUserMessageTime = getDate();
+    /// spoken messages carry inputMode so the mic marker is saved in history
+    const spoken = inputMode === "voice" ? { inputMode } : {};
+    /// set the user query
+    setMessages((prev: any) => [
+      ...prev,
+      { role: "user", content: text, ...spoken },
+    ]);
+    setMessagesTime((prev: any) => [
+      ...prev,
+      { role: "user", content: text, messageTime: tempUserMessageTime, ...spoken },
+    ]);
+
+    const filterUserId = !isPopUp ? cookies?.userId : userId;
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_WEBSITE_URL}api/account/user/details?userId=${filterUserId}`,
+      {
+        method: "GET",
+        next: { revalidate: 0 },
+      }
+    );
+
+    const userDetails = await response.json();
+
+    if (userDetails?.message === JWT_EXPIRED) {
+      message.error(AUTHORIZATION_FAILED).then(() => {
+        window.location.href = "/account/login";
+      });
+      return false;
+    }
+
+    /// check if user can chat or not
+    const userChatCountTillNow = userDetails?.userDetails?.totalMessageCount;
+    const userPlanMessageLimit = userDetails?.plan?.messageLimit;
+    if (userChatCountTillNow + 1 > userPlanMessageLimit) {
+      message.error(
+        "Sorry you have exceeded the chat limit. PLease upgrade your plan"
+      );
+      setLoading(false);
+      return false;
+    }
+    try {
+      await sendMessage(text, inputMode);
+      return true;
+    } catch (e: any) {
+      console.log(
+        "Error while getting completion from custom chatbot",
+        e,
+        e.message
+      );
+      return false;
+    }
   };
 
   /// get the chatbase response
@@ -926,73 +1044,16 @@ function ChatV2({
       if (userQuery.trim() == "") {
         message.error("Please enter the message");
         return;
-      } else if (isPlanNotification) {
-        message.error("Please contact administrator to renew the plan");
-        return;
-      } else if (!threadID) {
-        /// the session is created by POST /api/assistants/threads on mount.
-        /// Sending before it resolves produced a request to
-        /// /api/assistants/threads//messages, which 308s to
-        /// /api/assistants/threads/messages and 404s, leaving the UI stuck on
-        /// the typing indicator with no error shown.
-        message.error("Still connecting, please try again in a moment");
+      }
+      const blocked = sendBlockedReason();
+      if (blocked) {
+        message.error(blocked);
         return;
       }
-      setLoading(true);
-      const tempUserMessageTime = getDate();
       /// clear the response
       setUserQuery("");
-      /// set the user query
-      setMessages((prev: any) => [
-        ...prev,
-        { role: "user", content: userQuery },
-      ]);
-      setMessagesTime((prev: any) => [
-        ...prev,
-        { role: "user", content: userQuery, messageTime: tempUserMessageTime },
-      ]);
-
-      const filterUserId = !isPopUp ? cookies?.userId : userId;
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_WEBSITE_URL}api/account/user/details?userId=${filterUserId}`,
-        {
-          method: "GET",
-          next: { revalidate: 0 },
-        }
-      );
-
-      const userDetails = await response.json();
-
-      if (userDetails?.message === JWT_EXPIRED) {
-        message.error(AUTHORIZATION_FAILED).then(() => {
-          window.location.href = "/account/login";
-        });
-        return;
-      }
-
-      /// check if user can chat or not
-      const userChatCountTillNow = userDetails?.userDetails?.totalMessageCount;
-      const userPlanMessageLimit = userDetails?.plan?.messageLimit;
-      if (userChatCountTillNow + 1 > userPlanMessageLimit) {
-        message.error(
-          "Sorry you have exceeded the chat limit. PLease upgrade your plan"
-        );
-        setLoading(false);
-
-        return;
-      } else {
-        try {
-          await sendMessage(userQuery);
-        } catch (e: any) {
-          console.log(
-            "Error while getting completion from custom chatbot",
-            e,
-            e.message
-          );
-        }
-      }
+      await submitMessage(userQuery, "text");
     }
-    // }
   }
 
   /// refresh the chat window
@@ -1731,6 +1792,7 @@ function ChatV2({
                           : userMessageColor,
                       }}
                     >
+                      {isSpoken(message, messagesTime[index]) && <VoiceInputMarker />}
                       {message.content}
                     </div>
                     <div className="time">
@@ -2010,6 +2072,29 @@ function ChatV2({
               ? "Powered by Creole Studios"
               : "Powered by Torri.AI"}
           </a>
+          {!isPopUp && voice.active && (
+            <div
+              className="voice-status-strip"
+              data-status={voice.starting ? "starting" : voice.status}
+              role="status"
+              aria-live="polite"
+            >
+              <span className="voice-status-dot" aria-hidden="true" />
+              <span className="voice-status-label">
+                {voice.starting
+                  ? "Starting voice mode…"
+                  : VOICE_STATUS_LABEL[voice.status]}
+              </span>
+              <button
+                type="button"
+                className="voice-stop-btn"
+                onClick={voice.stop}
+              >
+                <Square size={10} fill="currentColor" aria-hidden="true" />
+                Stop
+              </button>
+            </div>
+          )}
           <div
             className="chat-question"
             style={{
@@ -2090,6 +2175,19 @@ function ChatV2({
               />
             )}
  */}
+                {!isPopUp && (
+                  <button
+                    type="button"
+                    className="icon voice-mode-btn"
+                    aria-pressed={voice.active}
+                    aria-label={voice.active ? "Stop voice mode" : "Start voice mode"}
+                    title={voice.active ? "Stop voice mode" : "Talk to your assistant (voice mode)"}
+                    onClick={() => (voice.active ? voice.stop() : voice.start())}
+                    disabled={!threadID}
+                  >
+                    <AudioLines size={20} aria-hidden="true" />
+                  </button>
+                )}
                 <button
                   className="icon"
                   onClick={() => getReply("click")}

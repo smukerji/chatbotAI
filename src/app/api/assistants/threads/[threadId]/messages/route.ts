@@ -3,6 +3,7 @@ import { callAgent } from "@/agents";
 import { callDemoAgent, demoPersona } from "@/agents/demo-agents";
 import { countMessage, overMessageLimit } from "@/agents/usage";
 import { replyEventStream, type ReplyFinal } from "@/agents/reply-stream";
+import { parseInputMode } from "@/voice/input-mode";
 
 export const runtime = "nodejs";
 
@@ -26,9 +27,16 @@ function reply(text: string, final: ReplyFinal = {}): Response {
  * server-side, records the turn for Live agent activity, and returns the reply.
  * The reply is sent as the SSE sequence ResponseStream.ts already parses.
  * threadId is the widget's local session id.
+ *
+ * `inputMode` ("text" | "voice", default "text") says whether the customer typed
+ * or spoke the message (voice mode, spec #104). A spoken turn runs on exactly
+ * the same agent, thread, plan-limit check and message count as a typed one.
+ * The widget saves the mode on the user message in chat history, which is
+ * where the mic marker is read back from.
  */
 export async function POST(request: any, { params: { threadId } }: any) {
-  const { content, assistantId } = await request.json();
+  const { content, assistantId, inputMode: rawInputMode } = await request.json();
+  const inputMode = parseInputMode(rawInputMode);
 
   // Landing-page demo agents have no bot record; they run on their own light path.
   const persona = demoPersona(assistantId);
@@ -55,6 +63,10 @@ export async function POST(request: any, { params: { threadId } }: any) {
   // checked only in the dashboard's browser code).
   if (await overMessageLimit(chatbotRecord.userId).catch(() => false)) {
     return reply("This assistant can't reply right now. Please contact the business directly.");
+  }
+
+  if (inputMode === "voice") {
+    console.info(JSON.stringify({ event: "voice_turn", chatbotId: assistantId, threadId }));
   }
 
   try {

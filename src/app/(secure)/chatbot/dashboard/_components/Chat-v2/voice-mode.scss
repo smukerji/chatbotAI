@@ -1,0 +1,85 @@
+/* Voice mode (spec #104): the toggle, the status strip and the mic marker. */
+
+.chat-container {
+  .send-record-container button.voice-mode-btn {
+    background: #e8edfb;
+    color: #335df3;
+
+    &[aria-pressed="true"] {
+      background: #335df3;
+      color: #fff;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  .voice-status-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 6px 8px 6px 14px;
+    border-radius: 12px;
+    background: #f1f4fe;
+    color: #141b33;
+    font-size: 13px;
+    font-weight: 600;
+
+    .voice-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9aa3b8;
+      flex-shrink: 0;
+    }
+
+    &[data-status="listening"] .voice-status-dot {
+      background: #22a75a;
+      animation: voice-pulse 1.4s ease-in-out infinite;
+    }
+    &[data-status="thinking"] .voice-status-dot {
+      background: #f0a500;
+    }
+    &[data-status="speaking"] .voice-status-dot {
+      background: #335df3;
+      animation: voice-pulse 0.9s ease-in-out infinite;
+    }
+
+    .voice-status-label {
+      flex: 1;
+    }
+
+    .voice-stop-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: #fff;
+      color: #c0392b;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  }
+}
+
+@keyframes voice-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-container .voice-status-strip .voice-status-dot {
+    animation: none !important;
+  }
+}
