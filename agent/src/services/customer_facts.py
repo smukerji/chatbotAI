@@ -19,7 +19,7 @@ import structlog
 from sqlalchemy import select
 
 from src.models.customer import EMAIL, FACT, PHONE, CustomerNote
-from src.services.customer_memory import add_note, clean_message_text, customer_for_session
+from src.services.customer_memory import clean_message_text, customer_for_session
 from src.services.customers import Identity, normalize_email, normalize_phone
 
 if TYPE_CHECKING:
@@ -239,17 +239,19 @@ async def save_facts_from_message(session: AsyncSession, session_id: str, messag
         ).scalars()
     )
     facts = first_pass if first_pass is not None else await extract_facts(text, existing)
+    from src.services.fact_review import NEW, REPLACE, save_fact
+
     known = {_norm(f) for f in existing}
     saved = []
     for fact in facts:
         if _norm(fact) in known:
             continue
         known.add(_norm(fact))
-        note = await add_note(
-            session, found.customer, kind=FACT, text=fact, source="auto",
+        action, note = await save_fact(
+            session, found.customer, fact, source="auto",
             verified=found.link.trusted, session_id=session_id,
         )
-        if note is not None:
+        if note is not None and action in (NEW, REPLACE):
             saved.append(note.text)
     await session.commit()
     return saved

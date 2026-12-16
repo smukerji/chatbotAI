@@ -97,3 +97,15 @@ def test_date_note_uses_business_timezone_and_only_for_concierges():
     remember_timezone("concierge-bot-utc", {})
     assert "Tuesday 15 December 2026, 20:00 (UTC)" in date_note("concierge-bot-utc", now)
     assert date_note("gym", now) is None
+
+
+def test_concierge_accepts_long_instructions_up_to_the_limit():
+    import pytest
+    from pydantic import ValidationError
+
+    from src.api.routes.engine import MAX_INSTRUCTIONS, ConciergeRequest
+
+    assert len(ConciergeRequest(business_name="B", instructions="x" * 9744).instructions) == 9744
+    assert len(ConciergeRequest(business_name="B", instructions="x" * MAX_INSTRUCTIONS).instructions) == MAX_INSTRUCTIONS
+    with pytest.raises(ValidationError):
+        ConciergeRequest(business_name="B", instructions="x" * (MAX_INSTRUCTIONS + 1))

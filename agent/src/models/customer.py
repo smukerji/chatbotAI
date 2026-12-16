@@ -109,12 +109,21 @@ class CustomerSession(Base):
     trusted: Mapped[bool] = mapped_column(Boolean, default=False)
     first_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     last_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    """Short summary of this conversation (what the customer wanted, what happened, the
+    outcome), written once the conversation has gone quiet. See conversation_summary."""
+    summary_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    summarized_upto: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    """Time of the newest message the summary covers; a newer message makes it due again."""
 
 
 # Note kinds.
 FACT = "fact"
 LEAD = "lead"
 BOOKING = "booking"
+OPEN_ITEM = "open_item"
+"""Something left unresolved in a conversation (an unanswered question, a pending quote,
+a promised callback). Closed by setting ``resolved_at`` when a later conversation settles it."""
 
 
 class CustomerNote(Base):
@@ -136,3 +145,5 @@ class CustomerNote(Base):
     """False when it came from a conversation that didn't prove who was writing."""
     session_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    """Open items only: when it was settled (None = still open)."""

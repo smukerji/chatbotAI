@@ -119,7 +119,7 @@ async def test_website_chat_never_gets_brief_or_history(mk):
     await capture_channel_message(WA, JANE, "s3")
     async with mk() as s:
         brief = await build_brief(s, "s3")
-    assert "booking (from a chat that didn't prove who was writing): Booked Yoga for 2026-12-12 18:00" in brief
+    assert "Booked Yoga for 2026-12-12 18:00 (from a chat that didn't prove who was writing)" in brief
 
 
 async def test_app_whatsapp_qr_turn_is_trusted(mk):
@@ -136,7 +136,7 @@ async def test_agent_tools_save_fact_and_read_history(mk):
     tok = _trace_session_id.set("s1")
     try:
         assert await _remember_customer_fact("Prefers appointments after 6pm") == "Saved."
-        assert await _remember_customer_fact("prefers appointments after 6pm") == "Saved."  # no duplicate
+        assert await _remember_customer_fact("prefers appointments after 6pm") == "Already saved; nothing new to add."
         history = await _get_customer_history()
     finally:
         _trace_session_id.reset(tok)
@@ -343,3 +343,143 @@ def test_contacts_in_text_and_nudge():
     assert contact_nudge("concierge-bot", "my number is 9820000000")
     assert contact_nudge("concierge-bot", "hello there") is None
     assert contact_nudge("gym", "my number is 9820000000") is None  # only concierge agents
+
+
+def test_fact_rules_reject_meta_and_catch_rewordings():
+    from types import SimpleNamespace as NS
+
+    from src.services.fact_review import DUPLICATE, REJECT, canonical, rule_review
+
+    assert canonical("Kabir QAplgc5 prefers Saturdays.", "Kabir QAplgc5") == "Prefers Saturdays."
+    assert canonical("Customer is interested in renting.") == "Interested in renting."
+    assert rule_review("Kabir QAplgc4 is a returning customer.", [], "Kabir QAplgc4").action == REJECT
+    assert rule_review("Booked a viewing for Saturday.", []).action == REJECT
+    assert rule_review("Booked a trip to Bali in March.", []) is None  # personal context: ask the model
+    saved = [NS(text="Interested in renting.")]
+    assert rule_review("Customer is interested in renting.", saved).action == DUPLICATE
+    assert rule_review("Allergic to cats.", saved) is None
+
+
+async def test_fact_review_model_replaces_and_rejects(mk, monkeypatch):
+    from src.services import fact_review
+
+    await capture_channel_message(WA, JANE, "s9")
+    await _say(mk, "s9", ("user", "hi"))
+
+    async def judge(fact, existing):
+        if "evenings" in fact:
+            return fact_review.Review(fact_review.REPLACE, existing[0], "test")
+        if "Saturday at 11am" in fact:
+            return fact_review.Review(fact_review.REJECT)
+        return fact_review.Review(fact_review.NEW)
+
+    monkeypatch.setattr(fact_review, "model_review", judge)
+    tok = _trace_session_id.set("s9")
+    try:
+        assert await _remember_customer_fact("Prefers morning viewings.") == "Saved."
+        assert (await _remember_customer_fact("Prefers evenings after 6pm now.")).startswith("Saved (replaced")
+        assert (await _remember_customer_fact("Wants a viewing on Saturday at 11am.")).startswith("NOT SAVED")
+        assert (await _remember_customer_fact("Jane is a returning customer.")).startswith("NOT SAVED")
+    finally:
+        _trace_session_id.reset(tok)
+    async with mk() as s:
+        facts = [n.text for n in (await s.execute(select(CustomerNote).where(CustomerNote.kind == FACT))).scalars()]
+    assert facts == ["Prefers evenings after 6pm now."]
+
+
+async def test_fact_review_survives_model_failure(mk, monkeypatch):
+    from src.services import fact_review
+
+    await capture_channel_message(WA, JANE, "s10")
+    await _say(mk, "s10", ("user", "hi"))
+
+    async def broken(fact, existing):
+        raise RuntimeError("model down")
+
+    monkeypatch.setattr(fact_review, "model_review", broken)
+    tok = _trace_session_id.set("s10")
+    try:
+        assert await _remember_customer_fact("Allergic to cats.") == "Saved."
+    finally:
+        _trace_session_id.reset(tok)
+
+
+async def test_quiet_conversations_get_one_summary_and_open_items(mk, monkeypatch):
+    from src.models.customer import OPEN_ITEM
+    from src.services import conversation_summary as cs
+
+    prompts: list[str] = []
+
+    async def model(prompt):
+        prompts.append(prompt)
+        if len(prompts) == 1:
+            return {"summary": "Asked for a quote on a 2-bedroom rental; owner to send it.",
+                    "open_items": ["Send a quote for the 2-bedroom rental."], "resolved": []}
+        return {"summary": "Received the quote and booked a viewing.", "open_items": [], "resolved": [1]}
+
+    monkeypatch.setattr(cs, "_ask_model", model)
+    await capture_channel_message(WA, JANE, "q1")
+    await _say(mk, "q1", ("user", "Can you send me a quote for the 2-bedroom?"), ("agent", "The owner will send it."))
+
+    assert await cs.sweep(idle_minutes=0) == 1
+    assert await cs.sweep(idle_minutes=0) == 0  # nothing new: not summarised twice
+    async with mk() as s:
+        link = (await s.execute(select(CustomerSession).where(CustomerSession.session_id == "q1"))).scalar_one()
+        assert link.summary.startswith("Asked for a quote")
+        items = (await s.execute(select(CustomerNote).where(CustomerNote.kind == OPEN_ITEM))).scalars().all()
+        assert [i.text for i in items] == ["Send a quote for the 2-bedroom rental."] and items[0].resolved_at is None
+
+    # A later conversation settles it: the open item is closed, the new one is summarised.
+    await capture_channel_message(WA, JANE, "q2")
+    await _say(mk, "q2", ("user", "Got the quote, thanks. Book the viewing."), at=T0 + timedelta(days=1))
+    assert await cs.sweep(idle_minutes=0) == 1
+    assert "1. Send a quote" in prompts[-1]
+    async with mk() as s:
+        item = (await s.execute(select(CustomerNote).where(CustomerNote.kind == OPEN_ITEM))).scalar_one()
+        assert item.resolved_at is not None
+
+
+async def test_continued_conversation_is_summarised_again(mk, monkeypatch):
+    from src.services import conversation_summary as cs
+
+    calls = []
+
+    async def model(prompt):
+        calls.append(prompt)
+        return {"summary": f"Summary {len(calls)}.", "open_items": [], "resolved": []}
+
+    monkeypatch.setattr(cs, "_ask_model", model)
+    await capture_channel_message(WA, JANE, "q3")
+    await _say(mk, "q3", ("user", "Do you open on Sundays?"))
+    assert await cs.sweep(idle_minutes=0) == 1
+    async with mk() as s:  # the customer writes again later in the same conversation
+        link = (await s.execute(select(CustomerSession).where(CustomerSession.session_id == "q3"))).scalar_one()
+        link.summarized_upto = link.last_at - timedelta(hours=2)
+        await s.commit()
+    assert await cs.sweep(idle_minutes=0) == 1
+    async with mk() as s:
+        link = (await s.execute(select(CustomerSession).where(CustomerSession.session_id == "q3"))).scalar_one()
+        assert link.summary == "Summary 2."
+
+
+async def test_brief_uses_summaries_and_open_items_within_budget(mk):
+    from src.models.customer import BOOKING, OPEN_ITEM
+    from src.services.customer_memory import MAX_BRIEF_CHARS
+
+    await capture_channel_message(WA, JANE, "b1")
+    await _say(mk, "b1", ("user", "hello"))
+    await capture_channel_message(WA, JANE, "b2")
+    async with mk() as s:
+        link = (await s.execute(select(CustomerSession).where(CustomerSession.session_id == "b1"))).scalar_one()
+        link.summary = "Asked about the Park Street 2-bedroom; wanted a viewing."
+        cust = (await s.execute(select(Customer))).scalar_one()
+        await add_note(s, cust, kind=OPEN_ITEM, text="Confirm a viewing time for Park Street.", verified=True)
+        await add_note(s, cust, kind=BOOKING, text="Booked viewing for 2026-12-20 14:00", verified=True)
+        for i in range(40):
+            await add_note(s, cust, kind=FACT, text=f"Fact number {i} " + "x" * 200, verified=True)
+        await s.commit()
+        brief = await build_brief(s, "b2")
+    assert "Still open from earlier" in brief and "Confirm a viewing time for Park Street." in brief
+    assert "Asked about the Park Street 2-bedroom" in brief
+    assert "Last conversation" not in brief  # summarised, so no raw lines
+    assert len(brief) <= MAX_BRIEF_CHARS

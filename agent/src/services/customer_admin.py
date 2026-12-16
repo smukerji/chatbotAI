@@ -19,6 +19,7 @@ from src.models.customer import (
     CustomerNote,
     CustomerSession,
 )
+from src.services.conversation_summary import open_items
 from src.services.customer_memory import add_note, timeline
 from src.services.customers import CustomerError, delete_customer, get_customer, merge_customers
 
@@ -142,8 +143,13 @@ async def customer_detail(session: AsyncSession, domain_id: str, customer_id: st
     out["identities"] = [_identity_out(i) for i in idents]
     out["conversations"] = [
         {"session_id": s.session_id, "channel": s.channel, "verified": s.trusted,
-         "first_at": _iso(s.first_at), "last_at": _iso(s.last_at)}
+         "first_at": _iso(s.first_at), "last_at": _iso(s.last_at),
+         "summary": s.summary, "summary_at": _iso(s.summary_at)}
         for s in links
+    ]
+    out["open_items"] = [
+        {"id": n.id, "text": n.text, "session_id": n.session_id, "created_at": _iso(n.created_at)}
+        for n in await open_items(session, customer.id)
     ]
     out["merges"] = [
         {"id": g.id, "reason": g.reason, "merged_id": g.merged_id, "created_at": _iso(g.created_at),
@@ -151,7 +157,12 @@ async def customer_detail(session: AsyncSession, domain_id: str, customer_id: st
         for g in merges
     ]
     out["timeline"] = [
-        {**{k: v for k, v in e.items() if k != "at"}, "at": _iso(e["at"])} for e in events
+        {
+            **{k: v for k, v in e.items() if k not in ("at", "resolved_at")},
+            "at": _iso(e["at"]),
+            **({"resolved_at": _iso(e["resolved_at"])} if "resolved_at" in e else {}),
+        }
+        for e in events
     ]
     return out
 

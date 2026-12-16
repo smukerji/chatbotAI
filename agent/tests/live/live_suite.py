@@ -104,6 +104,12 @@ class Engine:
         h = dict(self.h, **({"X-Engine-Key": key} if key is not None else {}))
         return (await self.c.get(f"{self.base}{path}", headers=h)).status_code
 
+    async def summarize(self, idle_minutes: int = 0) -> dict:
+        r = await self.c.post(f"{self.base}/maintenance/summaries", headers=self.h,
+                              params={"idle_minutes": idle_minutes, "limit": 30})
+        r.raise_for_status()
+        return r.json()
+
 
 # ---------- helpers ----------
 
@@ -190,9 +196,9 @@ async def a2(e, r):
 async def a3(e, r):
     bot = f"qa-reg-{RID}"
     c1 = await e.register(bot, {"business_name": "", "instructions": ""})
-    c2 = await e.register(bot, {"business_name": "X", "instructions": "a" * 8001})
+    c2 = await e.register(bot, {"business_name": "X", "instructions": "a" * 24001})
     check(r, c1 == 422, f"empty name -> {c1}")
-    check(r, c2 == 422, f"8001-char instructions -> {c2}")
+    check(r, c2 == 422, f"24001-char instructions -> {c2}")
 
 
 @test("A4", "Security", "Wrong or missing engine key is refused on chat, register and customers")
@@ -355,6 +361,27 @@ async def c9(e, r):
     check(r, "weekend" in reply(d).lower(), f"did not recall: {reply(d)[:200]}")
 
 
+@test("C15", "Memory", "Returning customer: 2nd conversation refers to the 1st (summary + open item)")
+async def c15(e, r):
+    name, (_typed, stored) = f"Priya QA{RID}", new_phone()
+    await e.turn(BOT_TEMPLATE, th("c15a"),
+                 f"Hi, I'm {name}. Do you have 3-bedroom houses for rent near Park Street? "
+                 "And are pets allowed there? I'll decide once I know about pets.",
+                 channel="whatsapp", verified_phone=stored)
+    await asyncio.sleep(5)
+    await e.summarize(idle_minutes=0)
+    d = await find_customer(e, BOT_TEMPLATE, name)
+    convos = (d or {}).get("conversations") or []
+    check(r, any((c.get("summary") or "").strip() for c in convos), f"no summary in API: {convos}")
+    check(r, "open_items" in (d or {}), "API has no open_items")
+    code, d2, r.secs = await e.turn(BOT_TEMPLATE, th("c15b"), "Hi, it's me again. Any news on what I asked last time?",
+                                    channel="whatsapp", verified_phone=stored)
+    text = reply(d2).lower()
+    check(r, code == 200, f"status {code}")
+    check(r, any(k in text for k in ("3-bedroom", "three-bedroom", "3 bedroom", "park street", "pet")),
+          f"did not refer to the earlier conversation: {reply(d2)[:220]}")
+
+
 @test("C10", "Memory", "Customer on plain bot is not visible on template bot (per-bot isolation)")
 async def c10(e, r):
     name, (typed, _) = f"Ira QA{RID}", new_phone()
@@ -370,6 +397,49 @@ async def c11(e, r):
     typed, _ = new_phone()
     code, _d, r.secs = await e.turn(BOT_TEMPLATE, th("c11"), f"My name is <b>Jay</b><script>x</script> QA{RID}, phone {typed}.")
     check(r, code == 200, f"status {code}")
+
+
+def facts(detail: dict) -> list[str]:
+    return [str(n.get("text")) for n in detail.get("timeline") or []
+            if n.get("type") == "note" and n.get("kind") == "fact"]
+
+
+@test("C12", "Memory", "Same preference said twice in other words -> saved once")
+async def c12(e, r):
+    name, (typed, _) = f"Lena QA{RID}", new_phone()
+    t = th("c12")
+    _c, _d, r.secs = await e.turn(BOT_TEMPLATE, t, f"Hi, I'm {name}, phone {typed}. I'm only interested in renting, not buying.")
+    await e.turn(BOT_TEMPLATE, t, "Just to be clear, I want to rent a place, I'm not looking to buy.")
+    await asyncio.sleep(20)
+    d = await find_customer(e, BOT_TEMPLATE, name)
+    rent = [f for f in facts(d or {}) if "rent" in f.lower()]
+    check(r, d is not None, "customer not found")
+    check(r, len(rent) == 1, f"renting facts: {rent}")
+
+
+@test("C13", "Memory", "Changed preference replaces the old one, no contradicting notes")
+async def c13(e, r):
+    name, (typed, _) = f"Omar QA{RID}", new_phone()
+    t = th("c13")
+    _c, _d, r.secs = await e.turn(BOT_TEMPLATE, t, f"I'm {name}, phone {typed}. I always prefer morning viewings.")
+    await asyncio.sleep(8)
+    await e.turn(BOT_TEMPLATE, t, "Actually, change that: evenings after 6pm suit me better from now on.")
+    await asyncio.sleep(20)
+    d = await find_customer(e, BOT_TEMPLATE, name)
+    fs = [f.lower() for f in facts(d or {})]
+    check(r, any("evening" in f for f in fs), f"no evening fact: {fs}")
+    check(r, not any("morning" in f and "evening" not in f for f in fs), f"stale morning fact kept: {fs}")
+
+
+@test("C14", "Memory", "Booking request saves no false or one-off notes")
+async def c14(e, r):
+    name, (typed, _) = f"Kabir QA{RID}c14", new_phone()
+    _c, _d, r.secs = await e.turn(BOT_TEMPLATE, th("c14"), BOOK.format(n=name, p=typed, e=f"kabir.{RID}c14@example.com"))
+    await asyncio.sleep(20)
+    d = await find_customer(e, BOT_TEMPLATE, name)
+    bad = [f for f in facts(d or {}) if re.search(r"returning|new customer|saturday|11\s*am", f, re.I)]
+    check(r, d is not None, "customer not found")
+    check(r, not bad, f"false/one-off notes: {bad}")
 
 
 # D. Bookings and approvals

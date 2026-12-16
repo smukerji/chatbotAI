@@ -16,14 +16,13 @@ import structlog
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
-from src.models.customer import FACT
 from src.services.customer_memory import (
     MAX_NOTE_CHARS,
-    add_note,
     customer_for_session,
     format_history_for_agent,
     timeline,
 )
+from src.services.fact_review import DUPLICATE, NEW, REJECT, REPLACE, save_fact
 
 log = structlog.get_logger(__name__)
 
@@ -39,6 +38,18 @@ NO_CUSTOMER = (
     "shares a phone number or email (save the lead first, then try again). Don't tell the "
     "customer it was saved."
 )
+
+
+_FACT_REPLIES = {
+    NEW: "Saved.",
+    REPLACE: "Saved (replaced the older version of this fact).",
+    DUPLICATE: "Already saved; nothing new to add.",
+    REJECT: (
+        "NOT SAVED: that isn't a lasting fact the customer stated about themselves (it is "
+        "about this conversation, a one-off request, a guess or sensitive). Don't tell the "
+        "customer it was saved."
+    ),
+}
 
 
 def _current_session_id() -> str:
@@ -118,12 +129,12 @@ async def _remember_customer_fact(fact: str) -> str:
             found = await customer_for_session(session, session_id)
             if found is None:
                 return NO_CUSTOMER
-            await add_note(
-                session, found.customer, kind=FACT, text=fact, source="agent",
+            action, _ = await save_fact(
+                session, found.customer, fact, source="agent",
                 verified=found.link.trusted, session_id=found.link.session_id,
             )
             await session.commit()
-            return "Saved."
+            return _FACT_REPLIES[action]
     except Exception as exc:
         log.warning("customer_fact_failed", error=str(exc)[:200])
         return "Couldn't save that right now."

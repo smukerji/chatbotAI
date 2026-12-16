@@ -18,8 +18,10 @@ from sqlalchemy import select
 
 from src.models.chat_message import ChatMessage
 from src.models.customer import (
+    BOOKING,
     EMAIL,
     FACT,
+    OPEN_ITEM,
     PHONE,
     Customer,
     CustomerIdentity,
@@ -36,7 +38,11 @@ log = structlog.get_logger(__name__)
 
 MAX_NOTE_CHARS = 300
 MAX_FACTS_PER_CUSTOMER = 50
-_BRIEF_NOTES = 8
+MAX_BRIEF_CHARS = 2500
+_BRIEF_FACTS = 6
+_BRIEF_BOOKINGS = 3
+_BRIEF_OPEN = 5
+_BRIEF_SUMMARIES = 3
 _BRIEF_LAST_MESSAGES = 4
 _SNIPPET = 200
 _RESUME_PREFIX = "[Resumed session with decision:"
@@ -213,6 +219,7 @@ async def timeline(
             {
                 "at": n.created_at, "type": "note", "kind": n.kind, "text": n.text,
                 "source": n.source, "verified": n.verified, "id": n.id,
+                **({"resolved_at": n.resolved_at} if n.kind == OPEN_ITEM else {}),
             }
         )
     if not trusted_only:
@@ -241,9 +248,12 @@ async def build_brief(session: AsyncSession, session_id: str) -> str | None:
     customer = found.customer
     links = await _sessions(session, customer.id)
     earlier = [link for link in links if link.session_id != session_id]
-    notes = await _notes(session, customer.id, _BRIEF_NOTES)
+    notes = await _notes(session, customer.id, 60)
     if not earlier and not notes:
         return None
+    facts = [n for n in notes if n.kind == FACT][:_BRIEF_FACTS]
+    bookings = [n for n in notes if n.kind == BOOKING][:_BRIEF_BOOKINGS]
+    still_open = [n for n in notes if n.kind == OPEN_ITEM and n.resolved_at is None][:_BRIEF_OPEN]
 
     idents = (
         await session.execute(
@@ -270,21 +280,54 @@ async def build_brief(session: AsyncSession, session_id: str) -> str | None:
         lines.append("On file: " + ", ".join(f"{i.kind} {i.value}" for i in idents[:4]) + ".")
     if customer.summary.strip():
         lines.append("Summary: " + _cut(customer.summary, 400))
-    if notes:
-        lines.append("Notes:")
-        for n in notes:
-            flag = "" if n.verified else " (from a chat that didn't prove who was writing)"
-            lines.append(f"- {_day(n.created_at)}, {n.kind}{flag}: {n.text}")
+
+    unverified = " (from a chat that didn't prove who was writing)"
+    # Most useful first; a section that would overflow the budget is shortened or dropped.
+    sections: list[list[str]] = []
+    if still_open:
+        sections.append(
+            ["Still open from earlier (follow up if relevant):"]
+            + [f"- {_day(n.created_at)}: {n.text}" for n in still_open]
+        )
+    summarized = [link for link in earlier if link.summary.strip()][:_BRIEF_SUMMARIES]
+    if summarized:
+        sections.append(
+            ["Earlier conversations (newest first):"]
+            + [f"- {_day(s.last_at)} ({s.channel or 'chat'}): {_cut(s.summary, 400)}" for s in summarized]
+        )
+    if facts:
+        sections.append(
+            ["Facts:"] + [f"- {n.text}{'' if n.verified else unverified}" for n in facts]
+        )
+    if bookings:
+        sections.append(
+            ["Bookings:"]
+            + [f"- {_day(n.created_at)}: {n.text}{'' if n.verified else unverified}" for n in bookings]
+        )
     last = next((link for link in earlier if link.trusted), None)
-    if last is not None:
+    if last is not None and not last.summary.strip():  # not summarised yet: show its last lines
         recent = list(reversed(await _messages(session, [last.session_id], _BRIEF_LAST_MESSAGES)))
-        if recent:
-            lines.append(f"Last conversation ({_day(last.last_at)}, {last.channel or 'chat'}):")
-            for m in recent:
-                who = "Customer" if m.role == "user" else "Agent"
-                text = clean_message_text(m.text) if m.role == "user" else m.text
-                if text.strip():
-                    lines.append(f"  {who}: {_cut(text)}")
+        raw = []
+        for m in recent:
+            who = "Customer" if m.role == "user" else "Agent"
+            text = clean_message_text(m.text) if m.role == "user" else m.text
+            if text.strip():
+                raw.append(f"  {who}: {_cut(text)}")
+        if raw:
+            sections.append([f"Last conversation ({_day(last.last_at)}, {last.channel or 'chat'}):", *raw])
+
+    used = sum(len(x) + 1 for x in lines)
+    for section in sections:
+        kept = []
+        for line in section:
+            if used + len(line) + 1 > MAX_BRIEF_CHARS:
+                break
+            kept.append(line)
+            used += len(line) + 1
+        if len(kept) > 1:  # a heading with no lines under it says nothing
+            lines.extend(kept)
+        else:
+            used -= sum(len(x) + 1 for x in kept)
     return "\n".join(lines)
 
 

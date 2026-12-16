@@ -73,9 +73,14 @@ async def link_bot(bot_id: str, body: LinkRequest, session: SessionDep) -> dict[
     return {"bot_id": bot_id, "domain": domain.name}
 
 
+MAX_INSTRUCTIONS = 24_000
+"""Owner instructions accepted per bot (longest on dev today: ~9,700 chars). The app
+shortens anything longer before sending, keeping the voice-setup section whole."""
+
+
 class ConciergeRequest(BaseModel):
     business_name: str = Field(min_length=1, max_length=200)
-    instructions: str = Field(default="", max_length=8000)
+    instructions: str = Field(default="", max_length=MAX_INSTRUCTIONS)
     booking_approval: bool = True
     commerce: bool = False
     timezone: str = Field(default="", max_length=64)
@@ -599,3 +604,15 @@ async def staff_reply(
     note(conversation, f"Staff ({body.staff_name})", body.text, now)
     await session.commit()
     return {"status": "sent", "conversation": _summary(conversation, connection, participant, body.text)}
+
+
+@router.post("/maintenance/summaries", summary="Summarise quiet conversations")
+async def summarize_quiet_conversations(
+    idle_minutes: int = Query(default=30, ge=0, le=7 * 24 * 60),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict[str, Any]:
+    """Write summaries and open items for conversations that have gone quiet. Safe to call
+    on a schedule (e.g. every 15 minutes); a turn also triggers a small sweep by itself."""
+    from src.services.conversation_summary import sweep
+
+    return {"summarized": await sweep(idle_minutes=idle_minutes, limit=limit)}

@@ -395,6 +395,9 @@ async def finalize_turn(result: dict[str, Any], *, ctx: TurnContext, domain: str
     from src.services.customer_facts import schedule_fact_capture
 
     schedule_fact_capture(ctx.session_id, ctx.customer_message)
+    from src.services.conversation_summary import schedule_sweep
+
+    schedule_sweep()  # summarise other conversations that have gone quiet (background)
     interrupt_requests = _extract_interrupt_action_requests(result)
     had_interrupt = bool(interrupt_requests)
 
