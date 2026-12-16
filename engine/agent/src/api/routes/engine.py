@@ -9,11 +9,13 @@ Torri chatbot by its own id; one Torri bot = one engine agent (a Domain row whos
 from __future__ import annotations
 
 import hmac
+import json
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -34,6 +36,9 @@ from src.models.channel import (
 from src.models.chat_message import ChatMessage
 from src.models.domain import Domain
 from src.schemas.chat import ChatResponse
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 
 
 async def require_engine_key(x_engine_key: Annotated[str | None, Header()] = None) -> None:
@@ -450,17 +455,11 @@ def app_session_id(bot_id: str, thread_id: str) -> str:
     return str(uuid5(NAMESPACE_URL, f"torri-app:{bot_id}:{thread_id}"))
 
 
-@router.post("/bots/{bot_id}/chat", summary="Run one agent turn for a Torri app conversation")
-async def app_turn(
-    bot_id: str, body: AppTurnRequest, session: SessionDep, request: Request
-) -> dict[str, Any]:
-    """The Torri app's channels (web widget, dashboard test chat, QR WhatsApp,
-    Telegram, Slack) send their turns here, so every channel runs the same
-    engine agent. A new message replaces a still-pending approval on the thread,
-    as in the app. 404 = this bot is not on the engine."""
-    from src.api.chat.exceptions import ChatTurnAwaitingApproval
-    from src.api.chat.service import run_domain_chat
-    from src.api.public_agents.guest import PublicDomainUser
+async def _app_chat_request(
+    bot_id: str, body: AppTurnRequest, session: SessionDep, *, stream: bool
+) -> Any:
+    """Everything before an app turn runs, shared by /chat and /chat/stream so both
+    give the same status codes: 422 for a bad body, 404 "bot not linked"."""
     from src.connectors.torri_app import set_app_turn_identity
     from src.schemas.chat import ChatRequest, ResumeDecision
 
@@ -480,7 +479,7 @@ async def app_turn(
             verified_phone=body.verified_phone,
             session_id=app_session_id(bot_id, body.thread_id),
         )
-    chat_request = ChatRequest(
+    return ChatRequest(
         message=body.message,
         session_id=app_session_id(bot_id, body.thread_id),
         domain=domain.name,
@@ -489,11 +488,27 @@ async def app_turn(
         if body.decision
         else None,
         supersede_pending_approval=body.message is not None,
+        stream=stream,
     )
+
+
+@router.post("/bots/{bot_id}/chat", summary="Run one agent turn for a Torri app conversation")
+async def app_turn(
+    bot_id: str, body: AppTurnRequest, session: SessionDep, request: Request
+) -> dict[str, Any]:
+    """The Torri app's channels (web widget, dashboard test chat, QR WhatsApp,
+    Telegram, Slack) send their turns here, so every channel runs the same
+    engine agent. A new message replaces a still-pending approval on the thread,
+    as in the app. 404 = this bot is not on the engine."""
+    from src.api.chat.exceptions import ChatTurnAwaitingApproval
+    from src.api.chat.service import run_domain_chat
+    from src.api.public_agents.guest import PublicDomainUser
+
+    chat_request = await _app_chat_request(bot_id, body, session, stream=False)
     try:
         response = await run_domain_chat(
             chat_request,
-            actor=PublicDomainUser(f"torri-app:{bot_id}", domain.name),
+            actor=PublicDomainUser(f"torri-app:{bot_id}", chat_request.domain),
             session=session,
             runtime=request.app.state.agent_runtime,
         )
@@ -508,6 +523,53 @@ async def app_turn(
         "timeline": response.timeline or [],
         "session_id": response.session_id,
     }
+
+
+@router.post(
+    "/bots/{bot_id}/chat/stream",
+    summary="Run one agent turn for a Torri app conversation, streaming the reply",
+    response_class=StreamingResponse,
+)
+async def app_turn_stream(
+    bot_id: str, body: AppTurnRequest, session: SessionDep, request: Request
+) -> StreamingResponse:
+    """Same auth, body and pre-stream status codes as /chat. Once the 200 starts,
+    the reply arrives as ``data: <json>`` events (see src/api/chat/app_stream.py):
+    ``delta`` (user-facing text only, in order), then ``done`` with the same
+    reply / pending_actions / timeline as /chat, or ``error`` if the turn fails.
+    ``done.reply`` always equals every delta joined."""
+    from src.api.chat.app_stream import app_stream_events
+    from src.api.chat.exceptions import ChatTurnAwaitingApproval
+    from src.api.chat.service import latest_timeline, run_domain_chat
+    from src.api.public_agents.guest import PublicDomainUser
+
+    chat_request = await _app_chat_request(bot_id, body, session, stream=True)
+    try:
+        response = await run_domain_chat(
+            chat_request,
+            actor=PublicDomainUser(f"torri-app:{bot_id}", chat_request.domain),
+            session=session,
+            runtime=request.app.state.agent_runtime,
+        )
+    except ChatTurnAwaitingApproval as exc:
+        response = StreamingResponse(_awaiting_approval(exc.action_requests))
+    if not isinstance(response, StreamingResponse):  # always streamed here
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "unexpected unstreamed turn")
+
+    async def timeline() -> list[dict[str, Any]]:
+        return await latest_timeline(session, chat_request.session_id)
+
+    return StreamingResponse(
+        app_stream_events(response.body_iterator, timeline=timeline),  # type: ignore[arg-type]
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+async def _awaiting_approval(action_requests: list[dict[str, Any]]) -> AsyncIterator[str]:
+    """The thread is still waiting on the owner (as /chat reports it): nothing to say."""
+    yield f"data: {json.dumps({'type': 'interrupt', 'action_requests': action_requests})}\n\n"
+    yield 'data: {"type": "done", "reply": ""}\n\n'
 
 
 # turn_setup.py stores an approval resume as this pseudo user message.
