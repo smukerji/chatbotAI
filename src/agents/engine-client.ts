@@ -298,6 +298,27 @@ export interface EngineBotProfile {
   timezone?: string;
 }
 
+/** Matches the engine's limit (MAX_INSTRUCTIONS in agent/src/api/routes/engine.py). */
+export const MAX_ENGINE_INSTRUCTIONS = 24_000;
+const VOICE_SECTION = "About this business (from the owner's setup):";
+const CUT_NOTE = "\n\n[Some of the owner's instructions were shortened to fit.]\n\n";
+
+/**
+ * Fit the owner's instructions into the engine's limit without losing what matters most:
+ * the voice-setup "About this business" section (the business facts) is always kept whole,
+ * then as much of the rest as fits, from the start. Returns whether anything was cut.
+ */
+export function fitInstructions(text: string, limit = MAX_ENGINE_INSTRUCTIONS): { text: string; cut: boolean } {
+  const all = text || "";
+  if (all.length <= limit) return { text: all, cut: false };
+  const at = all.indexOf(VOICE_SECTION);
+  const about = at >= 0 ? all.slice(at).slice(0, limit) : "";
+  const rest = at >= 0 ? all.slice(0, at).trimEnd() : all;
+  const room = limit - about.length - CUT_NOTE.length;
+  const head = room > 0 ? rest.slice(0, room).trimEnd() : "";
+  return { text: [head, about].filter(Boolean).join(CUT_NOTE).slice(0, limit) || all.slice(0, limit), cut: true };
+}
+
 /**
  * Create (or update) this bot's agent on the engine. Idempotent. Once it exists
  * the engine also answers this bot's app conversations (engineTurn), so the
@@ -305,6 +326,12 @@ export interface EngineBotProfile {
  */
 export async function engineRegisterBot(chatbotId: string, profile: EngineBotProfile): Promise<void> {
   if (!engineEnabled()) throw new EngineRequestError(503, "The Torri agent engine is not configured.");
+  const fitted = fitInstructions(profile.instructions);
+  if (fitted.cut) {
+    console.warn(
+      `[engine] instructions for ${chatbotId} are ${profile.instructions.length} chars; shortened to ${fitted.text.length} (voice-setup section kept)`
+    );
+  }
   let r: Response;
   try {
     r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/concierge`, {
@@ -314,7 +341,7 @@ export async function engineRegisterBot(chatbotId: string, profile: EngineBotPro
       signal: AbortSignal.timeout(30_000),
       body: JSON.stringify({
         business_name: profile.businessName.slice(0, 200) || "Our business",
-        instructions: profile.instructions.slice(0, 8000),
+        instructions: fitted.text,
         booking_approval: profile.bookingApproval,
         commerce: profile.commerce,
         timezone: profile.timezone || "",
