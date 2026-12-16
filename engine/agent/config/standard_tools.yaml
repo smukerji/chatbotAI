@@ -1,0 +1,312 @@
+# The standard tool contract.
+#
+# Every wrapper plugin maps a customer's real backend onto these names. Because
+# the names are fixed, subagents/prompts/gating are authored ONCE and reused by
+# every domain — that is the entire payoff, and the reason this file is worth
+# more care than the code that reads it.
+#
+# Two rules govern what is allowed in here:
+#
+#   1. Tools express INTENT, never backend PROCEDURE. `create_appointment` is
+#      intent. `list_booking_status_refs` (fetch an ID before you may write) is
+#      procedure — a real quirk of a booking backend that the wrapper must hide.
+#      Procedure in the standard means every prompt inherits one backend's
+#      mechanics, which is exactly what this contract exists to prevent.
+#
+#   2. A tool earns `core` only if it is genuinely universal across the target
+#      domains. Anything less is `optional`. Forcing wrappers to stub tools
+#      their backend cannot serve makes "conformant" meaningless.
+#
+# Tiers:
+#   core     — a wrapper MUST map these or it is not conformant (registration fails)
+#   optional — map only when the backend actually has the capability
+#
+# Wrappers MAY add domain-specific fields to a standard tool (extensible
+# schemas). Two guards apply, enforced at registration:
+#   - every custom field must carry a `description`; the agent discovers custom
+#     fields only from the live schema, and without one it will guess
+#   - a standard tool carrying custom REQUIRED fields is auto-HITL-gated
+#
+# Grounding: the shapes below were derived from a booking backend's 42-tool live
+# catalog (21 actually wired into domains today) and cross-checked against
+# salon, restaurant, law/accounting, and real estate. See
+# docs/standard-tools-rationale.md for what was rejected and why.
+
+version: 1
+
+tools:
+  # ---------------------------------------------------------------------------
+  # IDENTITY — universal across all five domains studied.
+  # ---------------------------------------------------------------------------
+  - name: get_current_user
+    tier: core
+    summary: Who the caller is, as the backend understands them.
+    description: >-
+      Return the authenticated caller's profile. Every domain needs this to
+      personalize replies and to scope later reads/writes to the right person.
+      Called at most once per conversation turn — the result does not change
+      mid-turn.
+    arguments: {}
+    returns: >-
+      An object with at least `id` and `display_name`. `email`/`phone` when the
+      backend exposes them.
+
+  # ---------------------------------------------------------------------------
+  # PLACES & PEOPLE — "where" is universal; "who with" varies (see rationale).
+  # ---------------------------------------------------------------------------
+  - name: list_locations
+    tier: core
+    summary: Places where service happens.
+    description: >-
+      Return the locations this caller can transact against — branches,
+      salon sites, restaurant venues, offices. For domains where the "location"
+      IS the subject (a property viewing), return the bookable properties here.
+      Deliberately not named list_branches: real estate has no branches, but it
+      does have a place the appointment happens.
+    arguments: {}
+    returns: "A list of objects with `id` and `name`; `address`/`timezone` when known."
+
+  - name: list_providers
+    tier: optional
+    summary: Staff who can be booked with.
+    description: >-
+      Return bookable people — doctors, stylists, lawyers, agents. Optional
+      because provider-less booking is normal: a restaurant seats a party
+      without naming a waiter. Omit when the backend has no such concept
+      rather than returning an empty list.
+    arguments:
+      location_id:
+        type: string
+        required: false
+        description: Restrict to providers working at this location.
+    returns: "A list of objects with `id` and `name`; `role`/`specialties` when known."
+
+  # ---------------------------------------------------------------------------
+  # CATALOG — what can be booked or bought.
+  # ---------------------------------------------------------------------------
+  - name: list_services
+    tier: core
+    summary: The bookable/purchasable catalog.
+    description: >-
+      Return what a customer can book or buy — treatments, salon services,
+      consultation types, viewing types. Core because a customer-facing agent
+      that cannot say what is on offer is not useful in any of the target
+      domains. A restaurant with a single implicit "table" service may return
+      one entry.
+    arguments:
+      query:
+        type: string
+        required: false
+        description: Free-text filter when the backend supports searching.
+    returns: >-
+      A list of objects with `id` and `name`; `description`/`duration_minutes`/
+      `price` when known.
+
+  - name: get_service_detail
+    tier: optional
+    summary: Full detail for one catalog entry.
+    description: >-
+      Return everything known about one service. Optional because some backends
+      return complete records from list_services and have no detail endpoint.
+    arguments:
+      service_id:
+        type: string
+        required: true
+        description: An `id` returned by list_services.
+    returns: "One service object, at least as complete as the list entry."
+
+  # ---------------------------------------------------------------------------
+  # AVAILABILITY — universal, and the tool most worth getting right.
+  # ---------------------------------------------------------------------------
+  - name: find_available_times
+    tier: core
+    summary: Real bookable times in a date range.
+    description: >-
+      Return times a customer can ACTUALLY book, already reconciled against
+      existing bookings, working hours, and capacity.
+
+      This is the clearest case of the intent-over-procedure rule. a booking backend
+      exposes list_calendar_slots, which returns a weekly RECURRING
+      TEMPLATE of 15-minute slots grouped by weekday — not availability. Today
+      the agent must cross-reference that template against list_bookings itself
+      to answer "is Tuesday 2pm free?", which is slow, error-prone, and leaks
+      that backend's model into every prompt. Under this contract the WRAPPER
+      does that reconciliation and returns real openings.
+    arguments:
+      start_date:
+        type: string
+        required: true
+        description: Inclusive ISO-8601 date (YYYY-MM-DD) to search from.
+      end_date:
+        type: string
+        required: true
+        description: Inclusive ISO-8601 date (YYYY-MM-DD) to search to.
+      service_id:
+        type: string
+        required: false
+        description: Restrict to times valid for this service (duration/skill).
+      provider_id:
+        type: string
+        required: false
+        description: >-
+          Restrict to times this provider is free. Must be the opaque `id`
+          from list_providers, never a name — omit entirely if you have not
+          resolved one; passing anything else matches no one and reads back
+          as "not currently taking bookings."
+      location_id:
+        type: string
+        required: false
+        description: >-
+          Restrict to this location. Must be the opaque `id` from
+          list_locations. Omit entirely otherwise — never invent one or reuse
+          a domain/business identifier from elsewhere in context — omitting it
+          searches the business's own default location, which is correct for
+          any single-site business.
+    returns: >-
+      A list of objects with `start` and `end` (ISO-8601 datetimes) plus an
+      opaque `slot_ref` the wrapper accepts back in create_appointment.
+      `remaining_capacity` when the backend tracks it.
+
+  # ---------------------------------------------------------------------------
+  # APPOINTMENT LIFECYCLE — universal. All four are write-adjacent; the three
+  # mutations are the default HITL-gated set.
+  # ---------------------------------------------------------------------------
+  - name: create_appointment
+    tier: core
+    summary: Book an appointment.
+    description: >-
+      Create a booking. Required arguments are only the three that proved
+      universal across every domain studied: WHO (implicit — the authenticated
+      caller), WHEN, and WHERE. `service_id`/`provider_id` are optional because
+      a restaurant books a table with neither.
+
+      Domain-specific requirements (a restaurant's party_size, a viewing's
+      property_id) are added by the wrapper as extensible-schema fields. Doing
+      so auto-gates this tool behind human confirmation.
+
+      The wrapper is responsible for any reference IDs the backend demands
+      before a write — e.g. a booking backend's bookingStatusRefId /
+      bookingChannelSourceRefId. Those must never surface as standard tools.
+    arguments:
+      slot_ref:
+        type: string
+        required: true
+        description: An opaque `slot_ref` from find_available_times.
+      location_id:
+        type: string
+        required: true
+        description: Where the appointment happens; an `id` from list_locations.
+      service_id:
+        type: string
+        required: false
+        description: What is being booked; an `id` from list_services.
+      provider_id:
+        type: string
+        required: false
+        description: Who it is with; an `id` from list_providers.
+      notes:
+        type: string
+        required: false
+        description: Free-text the customer asked to attach.
+    returns: "The created appointment, in the same shape get_appointment returns."
+    gated: true
+
+  - name: reschedule_appointment
+    tier: core
+    summary: Move an existing appointment.
+    description: >-
+      Change an existing appointment's time. Separate from a generic update
+      because "move my appointment" is the intent customers actually express,
+      and keeping it separate lets it be gated independently.
+    arguments:
+      appointment_id:
+        type: string
+        required: true
+        description: An `id` from list_appointments or create_appointment.
+      slot_ref:
+        type: string
+        required: true
+        description: The new time, as a `slot_ref` from find_available_times.
+    returns: "The updated appointment."
+    gated: true
+
+  - name: cancel_appointment
+    tier: core
+    summary: Cancel an appointment.
+    description: >-
+      Cancel an existing appointment. Whether this soft-cancels or hard-deletes
+      is the backend's business — a booking backend's delete_booking is a hard
+      delete, others set a status. The standard expresses the customer's intent
+      and lets the wrapper choose the mechanism.
+    arguments:
+      appointment_id:
+        type: string
+        required: true
+        description: An `id` from list_appointments.
+      reason:
+        type: string
+        required: false
+        description: Why, when the customer gives one and the backend records it.
+    returns: "The cancelled appointment, or a confirmation object."
+    gated: true
+
+  - name: list_appointments
+    tier: core
+    summary: The caller's appointments in a date range.
+    description: >-
+      Return appointments visible to the caller. Universal — every domain needs
+      "what do I have booked?" and it is the read that makes verification after
+      a write possible.
+    arguments:
+      start_date:
+        type: string
+        required: true
+        description: Inclusive ISO-8601 date (YYYY-MM-DD).
+      end_date:
+        type: string
+        required: true
+        description: Inclusive ISO-8601 date (YYYY-MM-DD).
+      status:
+        type: string
+        required: false
+        description: Filter by lifecycle state when the backend supports it.
+    returns: >-
+      A list of appointment objects with `id`, `start`, `end`, `status`, and
+      `location_id`; `service_id`/`provider_id` when set.
+
+  - name: get_appointment
+    tier: optional
+    summary: Full detail for one appointment.
+    description: >-
+      Return everything known about one appointment. Optional because some
+      backends return complete records from list_appointments. Where present it
+      is the natural post-write verification step.
+    arguments:
+      appointment_id:
+        type: string
+        required: true
+        description: An `id` from list_appointments.
+    returns: "One appointment object, at least as complete as the list entry."
+
+  # ---------------------------------------------------------------------------
+  # PRICING — strong (4/5) but not universal, and shapes vary too much to force.
+  # ---------------------------------------------------------------------------
+  - name: get_price_estimate
+    tier: optional
+    summary: What something will cost.
+    description: >-
+      Return a price or quote. Optional rather than core because the shape
+      varies more than the concept: a clinic quotes per treatment, a law firm
+      per hour against a matter, a restaurant usually not at all. Wrappers that
+      cannot answer honestly should omit it rather than return a misleading zero
+      — a hallucinated price is worse than "I can't quote that here".
+    arguments:
+      service_id:
+        type: string
+        required: false
+        description: What is being priced; an `id` from list_services.
+      provider_id:
+        type: string
+        required: false
+        description: Some backends price per provider (seniority, specialism).
+    returns: "An object with `amount` and `currency`; `caveats` when the quote is conditional."
