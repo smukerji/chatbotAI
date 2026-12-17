@@ -28,3 +28,11 @@ export const DEFAULT_VOICE_ID = "marin";
 export function voiceOrDefault(id: unknown): string {
   return VOICES.some((v) => v.id === id) ? (id as string) : DEFAULT_VOICE_ID;
 }
+
+/**
+ * Where the settings picker (#115) finds a voice's short greeting clip: a
+ * static file in public/, made by scripts/make-voice-previews.ts.
+ */
+export function voicePreviewUrl(id: string): string {
+  return `/voice-previews/${id}.mp3`;
+}

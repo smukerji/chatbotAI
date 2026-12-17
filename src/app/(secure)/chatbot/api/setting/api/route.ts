@@ -7,6 +7,7 @@ import joi from "joi";
 import { authOptions } from "../../../../../api/auth/[...nextauth]/route";
 import { getServerSession } from "next-auth";
 import { syncBotOnEngine } from "@/agents/engine-link";
+import { voiceModeSetting } from "@/voice/settings";
 
 module.exports = apiHandler({
   POST: retriveChatbotSettings,
@@ -143,6 +144,7 @@ async function updateChatbotSettings(request: NextRequest) {
       allowIframe,
       bookingTimezone,
       bookingApprovalRequired,
+      voiceMode,
     } = body;
 
     /// extract only the field that need to be updated
@@ -187,6 +189,9 @@ async function updateChatbotSettings(request: NextRequest) {
       ...(allowIframe !== undefined && { allowIframe }),
       ...(bookingTimezone !== undefined && { bookingTimezone }),
       ...(bookingApprovalRequired !== undefined && { bookingApprovalRequired }),
+      /// voice mode on the website widget, and its voice (#115): stored in
+      /// the shape every reader expects, whatever the client sent
+      ...(voiceMode !== undefined && { voiceMode: voiceModeSetting(voiceMode) }),
     };
     const collection = db.collection("chatbot-settings");
 
@@ -252,4 +257,6 @@ updateChatbotSettings.schema = joi.object({
   allowIframe: joi.boolean().optional(),
   bookingTimezone: joi.string().optional(),
   bookingApprovalRequired: joi.boolean().optional(),
+  /// { enabled, voice }; any shape passes here and is normalized on save
+  voiceMode: joi.object().optional(),
 });

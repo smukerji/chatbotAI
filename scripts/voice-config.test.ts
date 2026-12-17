@@ -6,7 +6,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VOICES, DEFAULT_VOICE_ID, voiceOrDefault } from "../src/voice/voices.ts";
+import { existsSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { VOICES, DEFAULT_VOICE_ID, voiceOrDefault, voicePreviewUrl } from "../src/voice/voices.ts";
 import { parseInputMode } from "../src/voice/input-mode.ts";
 
 test("the voice list is about six OpenAI Live voices, male and female, with unique IDs", () => {
@@ -26,6 +28,16 @@ test("an unknown or missing voice falls back to the default", () => {
   assert.equal(voiceOrDefault("aura-2-zeus-en"), DEFAULT_VOICE_ID); // an Aura voice from before duplex
   assert.equal(voiceOrDefault(42), DEFAULT_VOICE_ID);
   assert.equal(voiceOrDefault("cedar"), "cedar");
+});
+
+test("every voice has a preview clip the settings picker can play (#115)", () => {
+  for (const v of VOICES) {
+    const url = voicePreviewUrl(v.id);
+    assert.match(url, /^\/voice-previews\/[a-z]+\.mp3$/);
+    const file = fileURLToPath(new URL(`../public${url}`, import.meta.url));
+    assert.ok(existsSync(file), `no preview clip for ${v.id} at public${url}`);
+    assert.ok(statSync(file).size > 5_000, `the ${v.id} preview clip is too small to be speech`);
+  }
 });
 
 test("inputMode is voice only when it says exactly voice; everything else is text", () => {
