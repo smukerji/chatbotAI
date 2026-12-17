@@ -7,12 +7,31 @@ import { syncBotOnEngine } from "@/agents/engine-link";
 export const runtime = "nodejs";
 
 const MARK = "About this business (from the owner's setup):";
+const MAX_TURNS = 200;
+const MAX_TURN_CHARS = 2000;
+
+/** The call as said (owner-only record; never shown to customers or sent to the engine). */
+function cleanCall(raw: any): { language: string; seconds: number; turns: { role: string; text: string }[] } | null {
+  if (!raw || !Array.isArray(raw.turns)) return null;
+  const turns = raw.turns
+    .filter((t: any) => t && (t.role === "assistant" || t.role === "user") && typeof t.text === "string" && t.text.trim())
+    .slice(-MAX_TURNS)
+    .map((t: any) => ({ role: t.role, text: t.text.trim().slice(0, MAX_TURN_CHARS) }));
+  if (!turns.length) return null;
+  return {
+    language: raw.language === "hi" ? "hi" : "en",
+    seconds: Number.isFinite(raw.seconds) ? Math.max(0, Math.min(Math.round(raw.seconds), 24 * 3600)) : 0,
+    turns,
+  };
+}
 
 /**
- * POST { chatbotId, profile }
+ * POST { chatbotId, profile, call? }
  * Saves what the owner said in the voice setup onto their new assistant: the
  * business details are added to its instructions (replacing an earlier voice
  * setup, keeping the rest), and the booking rule becomes its approval setting.
+ * `call` (language, length, transcript) is kept with it so the setup can be
+ * looked at or extracted again later without a new call.
  */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
@@ -30,7 +49,7 @@ export async function POST(req: NextRequest) {
       $set: {
         instruction,
         ...(profile.bookingNeedsApproval !== null && { bookingApprovalRequired: profile.bookingNeedsApproval }),
-        voiceOnboarding: { profile, at: new Date() },
+        voiceOnboarding: { profile, call: cleanCall(body?.call), at: new Date() },
       },
     }
   );

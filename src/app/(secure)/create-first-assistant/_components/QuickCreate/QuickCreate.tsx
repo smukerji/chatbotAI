@@ -7,7 +7,7 @@ import TrLoader from "@/app/_components/TrLoader";
 import PricingWrapperNew from "@/app/(secure)/home/pricing/_components/PricingWrapperNew";
 import { UserDetailsContext } from "@/app/_helpers/client/Context/UserDetailsContext";
 import { AssistantType } from "@/app/_helpers/assistant-creation-contants";
-import VoiceSetup, { type VoiceProfile } from "./VoiceSetup";
+import VoiceSetup, { type VoiceProfile, type VoiceCall } from "./VoiceSetup";
 
 /// "Your business" chips. Each maps to the assistantType code store-v2 expects
 /// (the same codes the old 5-step flow produced) plus the live-preview copy.
@@ -179,7 +179,7 @@ export default function QuickCreate({ plan, onChooseVoice }: Props) {
 
   /// `thenUpload` sends the user straight to Data sources after creating;
   /// `voiceProfile` is what the owner said in the voice setup, saved onto the new bot
-  async function create(thenUpload = false, voiceProfile?: VoiceProfile) {
+  async function create(thenUpload = false, voiceProfile?: VoiceProfile, voiceCall?: VoiceCall) {
     const trimmedName = checkName();
     if (!trimmedName) return;
     const learnFrom = normalizeUrl(website);
@@ -242,7 +242,7 @@ export default function QuickCreate({ plan, onChooseVoice }: Props) {
         const applied = await fetch("/api/onboarding/voice/apply", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chatbotId, profile: voiceProfile }),
+          body: JSON.stringify({ chatbotId, profile: voiceProfile, call: voiceCall }),
         }).catch(() => null);
         if (!applied?.ok) {
           message.warning("Your assistant was created, but the voice setup wasn't saved. You can add those details in its settings.");
@@ -285,7 +285,7 @@ export default function QuickCreate({ plan, onChooseVoice }: Props) {
           host={host}
           canCreate={canCreate}
           onCancel={() => setVoiceMode(false)}
-          onCreate={(profile) => create(false, profile)}
+          onCreate={(profile, call) => create(false, profile, call)}
         />
       ) : (
       <div className="qc2-split">

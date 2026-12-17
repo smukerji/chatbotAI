@@ -74,6 +74,7 @@ const EXTRACT_PROMPT = `You turn a business owner's setup call into their AI ass
 Use ONLY what the owner (role "user") actually said. Never invent details, prices, hours or rules.
 Lines from "assistant" are the interviewer's questions: use them only to understand the owner's answers.
 If the owner corrected themselves, keep the latest version.
+The call may be in English, Hindi or a mix of both. Always write every field in clear English, translating faithfully; keep names of people, places, products and services as the owner said them.
 Fields:
 - offer: what the business offers and who for, in one or two plain sentences.
 - hours: opening hours or availability exactly as stated.
