@@ -234,6 +234,7 @@ export async function engineTurn(
     decision?: { type: "approve" } | { type: "reject"; message?: string };
     channel?: string;
     verifiedPhone?: string;
+    visitorId?: string;
   },
   opts: { registered?: boolean } = {}
 ): Promise<EngineTurnResult | null> {
@@ -253,6 +254,7 @@ export async function engineTurn(
         decision: turn.decision ?? null,
         channel: turn.channel || "web",
         verified_phone: turn.verifiedPhone || "",
+        visitor_id: turn.visitorId || "",
       }),
     });
   } catch (err) {

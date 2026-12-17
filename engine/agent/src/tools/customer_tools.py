@@ -31,7 +31,8 @@ _WAIT_STEP_S = 0.5
 
 NOT_VERIFIED = (
     "Not available: this chat hasn't proven who the customer is (e.g. a website chat). "
-    "Don't share or ask about past history here."
+    "Don't share or guess past history here. On the website you can offer to email the "
+    "customer a code (send_email_code) and, once verify_email_code succeeds, try again."
 )
 NO_CUSTOMER = (
     "NOT SAVED: no customer record for this chat yet. It is created once the customer "

@@ -18,6 +18,7 @@ import { buildBookingTools } from "@/agents/tools/booking-tools";
 import { buildCommerceTools } from "@/agents/tools/commerce-tools";
 import { buildKnowledgeTools } from "@/agents/tools/knowledge-tools";
 import { buildLeadTools } from "@/agents/tools/lead-tools";
+import { buildEmailCodeTools } from "@/agents/tools/email-code-tools";
 
 /** Tools the engine may call. Anything else is refused, even if it exists in-app. */
 export const ENGINE_TOOL_NAMES = [
@@ -32,6 +33,8 @@ export const ENGINE_TOOL_NAMES = [
   "find_product",
   "get_products",
   "get_customer_orders",
+  "send_email_code",
+  "verify_email_code",
 ] as const;
 
 export function engineAuthorized(authHeader: string | null): boolean {
@@ -48,6 +51,7 @@ export function buildEngineTools(ctx: SharedContext): Map<string, StructuredTool
     ...Object.values(buildBookingTools(ctx)),
     ...buildLeadTools(ctx),
     ...buildCommerceTools(ctx),
+    ...buildEmailCodeTools(ctx),
   ] as StructuredToolInterface[];
   const allowed = new Set<string>(ENGINE_TOOL_NAMES);
   return new Map(all.filter((t) => allowed.has(t.name)).map((t) => [t.name, t]));

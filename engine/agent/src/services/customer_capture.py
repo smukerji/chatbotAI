@@ -112,6 +112,7 @@ async def _remember(
     channel: str = "",
     trusted: bool = False,
     note: tuple[str, str] | None = None,
+    visitor: str = "",
 ) -> str | None:
     """Resolve and commit in a fresh session. Returns the customer id, or None."""
     if not identities and not session_id:
@@ -124,7 +125,7 @@ async def _remember(
                     return None
                 customer = await resolve_customer(
                     session, did, identities, display_name=display_name, create=create,
-                    session_id=session_id, channel=channel, trusted=trusted,
+                    session_id=session_id, channel=channel, trusted=trusted, visitor=visitor,
                 )
                 if customer is not None and note is not None:
                     link_trusted = trusted
@@ -170,7 +171,13 @@ async def capture_channel_message(
 
 
 async def capture_app_turn(
-    *, domain_id: str, channel: str, thread_id: str, verified_phone: str, session_id: str | None = None
+    *,
+    domain_id: str,
+    channel: str,
+    thread_id: str,
+    verified_phone: str,
+    session_id: str | None = None,
+    visitor_id: str = "",
 ) -> str | None:
     """A customer wrote through a Torri app channel."""
     identities = app_turn_identities(channel, thread_id, verified_phone)
@@ -178,6 +185,7 @@ async def capture_app_turn(
     return await _remember(
         domain_id=domain_id, identities=identities, create=trusted,
         session_id=session_id, channel=(channel or "web").lower(), trusted=trusted,
+        visitor=visitor_id,
     )
 
 
@@ -196,13 +204,19 @@ async def capture_tool_contact(
     thread id / channel / vouched phone); None for an engine channel conversation, which
     is already linked to its customer by ``session_id``.
     """
+    if tool == VERIFY_EMAIL_TOOL:
+        return await capture_verified_email(
+            bot_id=bot_id, args=args, session_id=session_id, relayed=relayed
+        )
     contact, name = tool_contact(tool, args)
     if not contact and not session_id:
         return None
     identities = list(contact)
     channel = ""
+    visitor = ""
     if relayed:
         channel = (relayed.get("channel") or "web").lower()
+        visitor = relayed.get("visitorId") or ""
         identities += app_turn_identities(
             channel, relayed.get("threadId") or "", relayed.get("verifiedPhone") or ""
         )
@@ -212,5 +226,31 @@ async def capture_tool_contact(
         external_bot_id=bot_id, identities=identities, display_name=name,
         session_id=session_id, channel=channel, note=(kind, text) if text else None,
         # Without a phone/email only an already-known customer is updated (name, note).
-        create=bool(contact),
+        create=bool(contact), visitor=visitor,
+    )
+
+
+VERIFY_EMAIL_TOOL = "verify_email_code"
+
+
+async def capture_verified_email(
+    *,
+    bot_id: str,
+    args: dict[str, Any] | None,
+    session_id: str | None,
+    relayed: dict[str, str] | None,
+) -> str | None:
+    """The website visitor typed the code emailed to them (the app checked it): the email
+    is proven theirs, so this conversation becomes trusted and joins that customer."""
+    email = args.get("email") if isinstance(args, dict) else None
+    if not isinstance(email, str) or not email.strip() or not session_id:
+        return None
+    channel = ((relayed or {}).get("channel") or "web").lower()
+    identities = [Identity(EMAIL, email, "email_code", verified=True)]
+    if relayed:
+        identities += app_turn_identities(channel, relayed.get("threadId") or "", "")
+    return await _remember(
+        external_bot_id=bot_id, identities=identities, session_id=session_id,
+        channel=channel, trusted=True, create=True,
+        visitor=(relayed or {}).get("visitorId") or "",
     )

@@ -146,6 +146,7 @@ async def resolve_customer(
     session_id: str | None = None,
     channel: str = "",
     trusted: bool = False,
+    visitor: str = "",
     now: datetime | None = None,
 ) -> Customer | None:
     """Return the one live customer these identities belong to, creating or merging as needed.
@@ -243,6 +244,7 @@ async def resolve_customer(
                 CustomerSession(
                     domain_id=domain_id, customer_id=customer.id, session_id=session_id[:64],
                     channel=channel[:32], trusted=trusted, first_at=now, last_at=now,
+                    visitor=visitor[:64],
                 )
             )
         else:
@@ -251,6 +253,8 @@ async def resolve_customer(
             link.trusted = link.trusted or trusted
             if channel and not link.channel:
                 link.channel = channel[:32]
+            if visitor and not link.visitor:
+                link.visitor = visitor[:64]
     await session.flush()
     return customer
 

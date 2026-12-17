@@ -443,6 +443,9 @@ class AppTurnRequest(BaseModel):
     channel: str = Field(default="web", max_length=32)
     verified_phone: str = Field(default="", max_length=32)
     """Phone the app's channel vouches for (its WhatsApp sender) — never typed text."""
+    visitor_id: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9-]*$")
+    """Website widget only: a random id the widget keeps in the visitor's browser. Links
+    that browser's chats for continuity; never proof of who is writing."""
 
 
 def app_session_id(bot_id: str, thread_id: str) -> str:
@@ -467,8 +470,12 @@ async def app_turn(
     if (body.message is None) == (body.decision is None):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "send exactly one of message or decision")
     domain = await _bot_domain(session, bot_id)
+    visitor_id = body.visitor_id if (body.channel or "web").lower() == "web" else ""
     set_app_turn_identity(
-        thread_id=body.thread_id, channel=body.channel, verified_phone=body.verified_phone
+        thread_id=body.thread_id,
+        channel=body.channel,
+        verified_phone=body.verified_phone,
+        visitor_id=visitor_id,
     )
     if body.message is not None:
         from src.services.customer_capture import capture_app_turn
@@ -479,6 +486,7 @@ async def app_turn(
             thread_id=body.thread_id,
             verified_phone=body.verified_phone,
             session_id=app_session_id(bot_id, body.thread_id),
+            visitor_id=visitor_id,
         )
     chat_request = ChatRequest(
         message=body.message,

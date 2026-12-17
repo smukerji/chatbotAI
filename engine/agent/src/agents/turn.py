@@ -290,7 +290,7 @@ async def build_turn_context(
             # channel proves it and we know them from before (customer memory).
             from src.services.customer_memory import brief_for_session
 
-            brief = await brief_for_session(session_id)
+            brief = await brief_for_session(session_id, request.domain or "")
             if brief:
                 turn_messages.append(SystemMessage(content=brief))
         from src.domains.concierge import date_note

@@ -66,6 +66,27 @@ import WebSearchIcon from "@/assets/svg/WebSearchIcon";
 import Sources from "../Sources/Sources";
 import MessageContent from "@/app/_components/MessageContent/MessageContent";
 
+/**
+ * A random id this browser keeps per assistant, so the assistant can link this
+ * visitor's earlier website chats. It identifies a browser, not a person, and is
+ * never treated as proof of who is writing. Returns undefined when storage is
+ * blocked (private mode, strict cookie settings).
+ */
+function visitorIdFor(chatbotId?: string): string | undefined {
+  if (!chatbotId || typeof window === "undefined") return undefined;
+  const key = `torri_visitor_${chatbotId}`;
+  try {
+    const known = window.localStorage.getItem(key);
+    if (known && /^[A-Za-z0-9-]{16,64}$/.test(known)) return known;
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const fresh = Array.from(bytes, (b: number) => b.toString(16).padStart(2, "0")).join("");
+    window.localStorage.setItem(key, fresh);
+    return fresh;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Fetches the real pending-approval doc (with its real Mongo _id) for this
  * conversation once a message's agentMeta.pendingApprovalId comes back
  * truthy — that value itself is just a `${chatbotId}:${threadId}` marker
@@ -914,6 +935,8 @@ function ChatV2({
         body: JSON.stringify({
           content: text,
           assistantId: chatbot?.id,
+          // Only the embedded widget: lets the assistant link this browser's earlier chats.
+          visitorId: isPopUp ? visitorIdFor(chatbot?.id) : undefined,
         }),
       }
     );

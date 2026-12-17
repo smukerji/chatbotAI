@@ -63,7 +63,10 @@ const SSE_HEADERS = {
  * threadId is the widget's local session id.
  */
 export async function POST(request: any, { params: { threadId } }: any) {
-  const { content, assistantId } = await request.json();
+  const { content, assistantId, visitorId: rawVisitorId } = await request.json();
+  // The widget's per-browser id: only a well-formed random id is passed on.
+  const visitorId =
+    typeof rawVisitorId === "string" && /^[A-Za-z0-9-]{16,64}$/.test(rawVisitorId) ? rawVisitorId : undefined;
 
   // Landing-page demo agents have no bot record; they run on their own light path.
   const persona = demoPersona(assistantId);
@@ -111,6 +114,7 @@ export async function POST(request: any, { params: { threadId } }: any) {
       model: settings?.model,
       baseInstruction: settings?.instruction ?? "",
       channel: "web",
+      visitorId,
     });
     // Count only answered messages (failures above never reach here).
     if (agentResult.text) {

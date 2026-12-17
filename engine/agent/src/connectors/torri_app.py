@@ -154,17 +154,27 @@ def _json(response: httpx.Response) -> dict[str, Any]:
 _app_turn: ContextVar[dict[str, str] | None] = ContextVar("torri_app_turn", default=None)
 
 
-def set_app_turn_identity(*, thread_id: str, channel: str, verified_phone: str) -> None:
+def set_app_turn_identity(
+    *, thread_id: str, channel: str, verified_phone: str, visitor_id: str = ""
+) -> None:
     """For a turn the Torri app relays (POST /engine/bots/{id}/chat): the app's own
-    conversation id, its channel and the phone *the app's channel* vouches for.
-    Tool calls in this turn inherit it (contextvars copy into child tasks)."""
+    conversation id, its channel, the phone *the app's channel* vouches for and, on the
+    website, the widget's per-browser visitor id. Tool calls in this turn inherit it
+    (contextvars copy into child tasks)."""
     _app_turn.set(
         {
             "threadId": thread_id,
             "channel": channel or "web",
             "verifiedPhone": "".join(ch for ch in verified_phone if ch.isdigit()),
+            "visitorId": visitor_id,
         }
     )
+
+
+def current_visitor_id() -> str:
+    """The website widget's visitor id for the turn the app is relaying ("" otherwise)."""
+    relayed = _app_turn.get()
+    return (relayed or {}).get("visitorId") or ""
 
 
 async def _turn_identity() -> dict[str, str]:

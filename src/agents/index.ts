@@ -119,6 +119,8 @@ export type CallAgentParams = {
   /** Identity the CHANNEL vouches for — the WhatsApp sender's number. Never
    * pass something the customer typed; that is a claim, not proof. */
   knownContact?: { phone?: string };
+  /** Website widget: this browser's random visitor id (continuity only, never proof). */
+  visitorId?: string;
 };
 
 export type CallAgentResult = {
@@ -445,6 +447,7 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
     threadId: params.threadId,
     channel: params.channel,
     verifiedPhone: asVerifiedPhone(params.knownContact?.phone),
+    visitorId: params.channel === "web" ? params.visitorId : undefined,
   });
 
   // Owner has taken this conversation over: the bot stays silent.
@@ -616,6 +619,7 @@ async function runOnEngine(
     decision: turn.decision,
     channel: ctx.channel,
     verifiedPhone: ctx.verifiedPhone,
+    visitorId: ctx.visitorId,
   });
   if (!r) return null;
   if (turn.message) {
