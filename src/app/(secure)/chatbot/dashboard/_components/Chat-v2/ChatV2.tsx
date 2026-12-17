@@ -68,7 +68,7 @@ import MessageContent from "@/app/_components/MessageContent/MessageContent";
 import VoiceInputMarker, { isSpoken } from "@/app/_components/VoiceInputMarker/VoiceInputMarker";
 import { AudioLines, Square } from "lucide-react";
 import { useVoiceMode } from "@/voice/browser/useVoiceMode";
-import { voiceOrDefault } from "@/voice/voices";
+import { voiceModeSetting } from "@/voice/settings";
 import type { InputMode } from "@/voice/input-mode";
 import "./voice-mode.scss";
 
@@ -171,6 +171,10 @@ function ChatV2({
   // instead of its normal always-open default. The existing manual toggle
   // still works the same way once collapsed.
   isAgenticView = false,
+
+  // The bot's voice-mode block, as the embedded widget loads it (it has no
+  // settings context). The dashboard preview reads the settings context instead.
+  voiceMode: widgetVoiceMode,
 }: any) {
   let tempRef: any = useRef<HTMLDivElement>();
   const router = useRouter();
@@ -455,10 +459,13 @@ function ChatV2({
   }: any = useMicrophone();
 
   /// Voice mode (spec #104): talk to the bot hands-free in this same thread.
-  /// Dashboard preview only for now; the embedded widget comes with #110.
+  /// The dashboard preview always offers it, so the owner can try it; the
+  /// embedded widget only when the owner turned it on (#110).
+  const voiceSetting = voiceModeSetting(isPopUp ? widgetVoiceMode : botSettings?.voiceMode);
+  const voiceModeOffered = !isPopUp || voiceSetting.enabled;
   const voice = useVoiceMode({
     chatbotId: chatbot.id,
-    voiceId: voiceOrDefault(botSettings?.voiceMode?.voice),
+    voiceId: voiceSetting.voice,
     sendMessage: (text, inputMode) => {
       if (loading) return Promise.resolve(false); // a reply is still on its way
       return submitMessage(text, inputMode);
@@ -478,6 +485,18 @@ function ChatV2({
     },
     notify: (text) => message.warning(text),
   });
+
+  /// Closing or minimising the widget turns voice mode off. The host page
+  /// hides the iframe without the page inside noticing, so embed-bot.js tells
+  /// us; our own close button stops it directly.
+  useEffect(() => {
+    if (!isPopUp) return;
+    const onParentMessage = (event: MessageEvent) => {
+      if (event.source === window.parent && event.data === "torri-widget-hidden") voice.stop();
+    };
+    window.addEventListener("message", onParentMessage);
+    return () => window.removeEventListener("message", onParentMessage);
+  }, [isPopUp, voice.stop]);
 
   /// deep gram action states
   const [recordingDuration, setRecordingDuration] = useState("0:00");
@@ -1651,6 +1670,7 @@ function ChatV2({
                   Icon={CloseEmbedBotIcon}
                   click={() => {
                     const btn = document.getElementById("chat-frame-widget");
+                    voice.stop(); // closing the widget turns voice mode off
                     // Send a message to the parent
                     window.parent.postMessage("disable-iframe", "*");
                   }}
@@ -2111,7 +2131,7 @@ function ChatV2({
               ? "Powered by Creole Studios"
               : "Powered by Torri.AI"}
           </a>
-          {!isPopUp && voice.active && (
+          {voice.active && (
             <div
               className="voice-status-strip"
               data-status={voice.starting ? "starting" : voice.status}
@@ -2214,7 +2234,7 @@ function ChatV2({
               />
             )}
  */}
-                {!isPopUp && (
+                {voiceModeOffered && (
                   <button
                     type="button"
                     className="icon voice-mode-btn"
