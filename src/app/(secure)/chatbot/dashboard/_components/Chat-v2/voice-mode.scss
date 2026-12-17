@@ -1,7 +1,9 @@
 /* Voice mode (spec #104): the toggle, the status strip, the live caption and the cut-off label. */
 
 .chat-container {
-  .send-record-container button.voice-mode-btn {
+  /* Same path as chat.scss's `.send-record-container button` (solid blue), plus
+     the class: it must outrank that rule or the icon is blue on blue. */
+  .messages-section .action-btns .send-record-container button.voice-mode-btn {
     background: #e8edfb;
     color: #335df3;
 

@@ -2224,7 +2224,7 @@ function ChatV2({
                     onClick={() => (voice.active ? voice.stop() : voice.start())}
                     disabled={!threadID}
                   >
-                    <AudioLines size={20} aria-hidden="true" />
+                    <AudioLines size={24} aria-hidden="true" />
                   </button>
                 )}
                 <button
