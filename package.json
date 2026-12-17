@@ -79,6 +79,7 @@
     "next-swagger-doc": "^0.4.0",
     "node-cron": "^3.0.3",
     "node-html-parser": "^6.1.10",
+    "nodemailer": "^10.6.7",
     "npm": "^10.4.0",
     "openai": "^6.47.0",
     "pdf-parse": "^1.1.1",

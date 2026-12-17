@@ -2,6 +2,7 @@ import { createHmac, randomInt, timingSafeEqual } from "crypto";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import * as postmark from "postmark";
+import nodemailer from "nodemailer";
 import clientPromise from "../../db";
 import type { SharedContext } from "../shared-context";
 
@@ -39,20 +40,46 @@ async function businessName(chatbotId: string): Promise<string> {
   return String(settings?.chatbotDisplayName || bot?.chatbotName || "").trim();
 }
 
+/**
+ * Sends through SMTP when SMTP_HOST, SMTP_USER and SMTP_PASS are all set (e.g. smtp.gmail.com with a Google
+ * Workspace app password), otherwise through Postmark.
+ *
+ * SMTP env: SMTP_HOST, SMTP_PORT (default 465), SMTP_USER, SMTP_PASS,
+ * SMTP_FROM (optional, defaults to SMTP_USER; may be "Name <addr>").
+ */
 async function mailCode(to: string, code: string, business: string) {
+  const who = business || "the assistant you're chatting with";
+  const subject = `Your code: ${code}`;
+  const text =
+    `Your code is ${code}\n\n` +
+    `Type it into the chat with ${who} to confirm this email address. ` +
+    `It works for 10 minutes.\n\n` +
+    `If you didn't ask for this, you can ignore this email.`;
+
+  const smtpHost = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  // SMTP only when fully configured; a half-set config keeps using Postmark.
+  if (smtpHost && user && pass) {
+    const port = Number(process.env.SMTP_PORT || 465);
+    const transport = nodemailer.createTransport({
+      host: smtpHost,
+      port,
+      secure: port === 465,
+      auth: { user, pass },
+    });
+    await transport.sendMail({ from: process.env.SMTP_FROM || user, to, subject, text });
+    return;
+  }
+
   const token = process.env.POST_MARK_TOKEN;
   const from = process.env.SENDERS_EMAIL;
   if (!token || !from) throw new Error("email sending is not configured");
-  const who = business || "the assistant you're chatting with";
   await new postmark.ServerClient(token).sendEmail({
     From: from,
     To: to,
-    Subject: `Your code: ${code}`,
-    TextBody:
-      `Your code is ${code}\n\n` +
-      `Type it into the chat with ${who} to confirm this email address. ` +
-      `It works for 10 minutes.\n\n` +
-      `If you didn't ask for this, you can ignore this email.`,
+    Subject: subject,
+    TextBody: text,
     MessageStream: "outbound",
   });
 }
