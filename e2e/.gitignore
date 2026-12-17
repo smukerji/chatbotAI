@@ -1,0 +1,6 @@
+node_modules/
+# Your logged-in dev session (cookies). Never commit.
+auth/
+report/
+test-results*/
+run-*.txt
