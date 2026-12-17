@@ -69,28 +69,14 @@
     }
   }
 
-  /* Live caption (#109): a faded user bubble that becomes the sent message. */
-  .user-message-container.voice-caption {
-    .user-message {
-      opacity: 0.55;
-      font-style: italic;
-    }
-    .time {
-      font-style: italic;
-    }
+  /* Live captions: faded bubbles for what the visitor or the bot is saying right now. */
+  .user-message-container.voice-caption .user-message,
+  .assistant-message-container.voice-caption .assistant-message {
+    opacity: 0.55;
+    font-style: italic;
   }
-
-  /* A reply whose speech was talked or typed over (#109); its text stays in full. */
-  .voice-cut-off {
-    width: fit-content;
-    align-self: flex-start;
-    margin-top: 4px;
-    padding: 1px 8px;
-    border-radius: 999px;
-    background: #f3f4f7;
-    color: #6b7280;
-    font-size: 11px;
-    font-weight: 600;
+  .voice-caption .time {
+    font-style: italic;
   }
 }
 

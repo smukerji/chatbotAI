@@ -463,28 +463,47 @@ function ChatV2({
   /// embedded widget only when the owner turned it on (#110).
   const voiceSetting = voiceModeSetting(isPopUp ? widgetVoiceMode : botSettings?.voiceMode);
   const voiceModeOffered = !isPopUp || voiceSetting.enabled;
+  /// voice lines (greetings, small talk) added since history was last saved
+  const voiceLinesUnsaved = useRef(false);
   const voice = useVoiceMode({
     chatbotId: chatbot.id,
-    voiceId: voiceSetting.voice,
+    /// a spoken request the voice handed to the bot, or a typed message in
+    /// voice mode: the normal send path, so history, plan limits and lead
+    /// capture work as for typed chat. The core sends one at a time.
     sendMessage: (text, inputMode) => {
       if (loading) return Promise.resolve(false); // a reply is still on its way
       return submitMessage(text, inputMode);
     },
-    /// the reply being spoken was talked or typed over: label it "cut off"
-    /// (its full text stays). Set on messagesTime too, so history keeps it.
-    markReplyInterrupted: () => {
-      const markLastReply = (prev: any[]) => {
-        const i = prev.map((m: any) => m?.role).lastIndexOf("assistant");
-        if (i < 0) return prev;
-        const next = [...prev];
-        next[i] = { ...next[i], interrupted: true };
-        return next;
-      };
-      setMessages(markLastReply);
-      setMessagesTime(markLastReply);
+    /// greetings and small talk the voice answered by itself: shown in the
+    /// thread (on messagesTime too, so the next history save keeps them)
+    addExchange: (question, answer) => {
+      const time = getDate();
+      const lines: any[] = [
+        ...(question ? [{ role: "user", content: question, inputMode: "voice" }] : []),
+        ...(answer ? [{ role: "assistant", content: answer }] : []),
+      ];
+      setMessages((prev: any) => [...prev, ...lines]);
+      setMessagesTime((prev: any) => [...prev, ...lines.map((line) => ({ ...line, messageTime: time }))]);
+      voiceLinesUnsaved.current = true;
     },
+    recentMessages: () =>
+      messages
+        .filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m?.content === "string")
+        .slice(-12)
+        .map((m: any) => ({ role: m.role, content: m.content })),
     notify: (text) => message.warning(text),
   });
+
+  /// Voice lines added after the last chat reply would otherwise be saved only
+  /// with the next one: save them when voice mode turns off.
+  useEffect(() => {
+    if (voice.status !== "idle" || !voiceLinesUnsaved.current || !threadID) return;
+    setMessagesTime((prev: any) => {
+      storeHistory(prev, { countMessage: false });
+      return prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice.status]);
 
   /// Closing or minimising the widget turns voice mode off. The host page
   /// hides the iframe without the page inside noticing, so embed-bot.js tells
@@ -566,9 +585,11 @@ function ChatV2({
     }
   }, [response, messages, loading, voice.caption]);
 
-  async function storeHistory(prevMessages: any) {
+  /// `countMessage`: false when saving voice lines only (no message was sent)
+  async function storeHistory(prevMessages: any, { countMessage = true } = {}) {
+    voiceLinesUnsaved.current = false;
     /// update the message count
-    if (!isPopUp) {
+    if (!isPopUp && countMessage) {
       userDetailContext?.handleChange("totalMessageCount")(
         userDetails?.totalMessageCount + 1
       );
@@ -663,7 +684,6 @@ function ChatV2({
     };
 
     stream.on("textCreated", () => {
-      voice.replyStarted();
       handleTextCreated();
     });
     stream.on("textDelta", (delta: any) => {
@@ -1765,11 +1785,6 @@ function ChatV2({
                         }}
                         content={message.content}
                       />
-                      {(message.interrupted || messagesTime[index]?.interrupted) && (
-                        <div className="voice-cut-off" title="Voice mode stopped speaking this reply when you interrupted">
-                          Cut off
-                        </div>
-                      )}
                       {messagesTime[index]?.messageType !== "initial" && (
                         <div className="time">
                           {messagesTime[index]?.messageTime}
@@ -1841,9 +1856,20 @@ function ChatV2({
                   </div>
                 );
             })}
+            {/* Voice mode live caption: what the bot is saying right now. Its
+                turn is added to the thread (or is already there as the
+                chat's answer) when it finishes. */}
+            {voice.caption?.who === "bot" && (
+              <div className="assistant-message-container voice-caption">
+                <div className="assistant-message" aria-live="polite">
+                  {voice.caption.text}
+                </div>
+                <div className="time">Speaking…</div>
+              </div>
+            )}
             {/* Voice mode live caption: what the person is saying right now.
-                Cleared just before the utterance is sent as a normal message. */}
-            {voice.caption && (
+                Cleared when it is sent as a message or the bot answers. */}
+            {voice.caption?.who === "visitor" && (
               <div className="user-message-container voice-caption">
                 <div
                   className="user-message"
@@ -1855,7 +1881,7 @@ function ChatV2({
                   }}
                 >
                   <VoiceInputMarker />
-                  {voice.caption}
+                  {voice.caption.text}
                 </div>
                 <div className="time">You&apos;re speaking…</div>
               </div>

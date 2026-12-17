@@ -9,10 +9,10 @@ import assert from "node:assert/strict";
 import { VOICES, DEFAULT_VOICE_ID, voiceOrDefault } from "../src/voice/voices.ts";
 import { parseInputMode } from "../src/voice/input-mode.ts";
 
-test("the voice list is about six Aura-2 English voices, male and female, with unique IDs", () => {
+test("the voice list is about six OpenAI Live voices, male and female, with unique IDs", () => {
   assert.ok(VOICES.length >= 5 && VOICES.length <= 8);
   assert.equal(new Set(VOICES.map((v) => v.id)).size, VOICES.length);
-  for (const v of VOICES) assert.match(v.id, /^aura-2-[a-z]+-en$/);
+  for (const v of VOICES) assert.match(v.id, /^[a-z]+$/);
   assert.ok(VOICES.some((v) => v.gender === "female"));
   assert.ok(VOICES.some((v) => v.gender === "male"));
 });
@@ -23,9 +23,9 @@ test("the default voice is one of the listed voices", () => {
 
 test("an unknown or missing voice falls back to the default", () => {
   assert.equal(voiceOrDefault(undefined), DEFAULT_VOICE_ID);
-  assert.equal(voiceOrDefault("aura-asteria-en"), DEFAULT_VOICE_ID);
+  assert.equal(voiceOrDefault("aura-2-zeus-en"), DEFAULT_VOICE_ID); // an Aura voice from before duplex
   assert.equal(voiceOrDefault(42), DEFAULT_VOICE_ID);
-  assert.equal(voiceOrDefault("aura-2-zeus-en"), "aura-2-zeus-en");
+  assert.equal(voiceOrDefault("cedar"), "cedar");
 });
 
 test("inputMode is voice only when it says exactly voice; everything else is text", () => {
