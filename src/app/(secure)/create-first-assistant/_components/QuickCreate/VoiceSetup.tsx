@@ -55,7 +55,7 @@ const TOPICS: { key: keyof VoiceProfile; label: string }[] = [
   { key: "hours", label: "Opening hours" },
   { key: "bookings", label: "Bookings" },
   { key: "tone", label: "How it should sound" },
-  { key: "neverDo", label: "Things it must never say" },
+  { key: "neverDo", label: "House rules" },
 ];
 
 function covered(p: VoiceProfile, key: keyof VoiceProfile) {
@@ -460,8 +460,8 @@ export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }
             <textarea rows={2} maxLength={300} value={profile.tone} onChange={(e) => set({ tone: e.target.value })} placeholder="e.g. Warm and calm, short answers" />
           </label>
           <label className="vs-field vs-field--wide vs-field--warn">
-            <span>Never does (one per line)</span>
-            <textarea rows={3} value={profile.neverDo.join("\n")} onChange={(e) => set({ neverDo: lines(e.target.value).slice(0, 10) })} placeholder="e.g. Never quotes treatment prices" />
+            <span>House rules (one per line)</span>
+            <textarea rows={3} value={profile.neverDo.join("\n")} onChange={(e) => set({ neverDo: lines(e.target.value).slice(0, 10) })} placeholder="e.g. Never quotes treatment prices. For bulk orders, takes a phone number for a callback" />
           </label>
           {profile.otherFacts.length > 0 && (
             <label className="vs-field vs-field--wide">

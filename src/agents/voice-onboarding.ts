@@ -81,7 +81,7 @@ Fields:
 - bookings: how bookings work (what can be booked, notice needed, anything else said).
 - bookingNeedsApproval: true if bookings must wait for the owner's OK, false if the assistant may confirm straight away, null if not said.
 - tone: how the assistant should sound, including languages.
-- neverDo: things the assistant must never say or do, and any other strict rule the owner gave, one per item, each written as a complete instruction (e.g. "Never quote prices", "Only answer from what the owner provided").
+- neverDo: the owner's house rules: things the assistant must never say or do AND things it must always do in a given situation, one per item, each written as a complete instruction (e.g. "Never quote prices", "For bulk orders, take the customer's phone number and say the team will call back").
 - otherFacts: other lasting facts customers may ask about (location, parking, payment methods...), one each.
 Leave a field "" (or [] / null) when the owner hasn't covered it.`;
 
