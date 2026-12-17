@@ -138,10 +138,6 @@ def parse_facts(raw: str) -> list[str]:
     return out
 
 
-async def extract_facts(message: str, existing: list[str]) -> list[str]:
-    return (await extract_profile(message, existing))[1]
-
-
 async def extract_profile(message: str, existing: list[str]) -> tuple[str, list[str]]:
     """(name the customer gave, lasting facts) from one message."""
     spec = _model_spec()
@@ -217,6 +213,7 @@ async def save_facts_from_message(session: AsyncSession, session_id: str, messag
         return []
     found = await customer_for_session(session, session_id)
     first_pass: list[str] | None = None
+    name = ""
     if found is None:
         contacts = contacts_in(text)
         if not contacts:
@@ -238,7 +235,13 @@ async def save_facts_from_message(session: AsyncSession, session_id: str, messag
             )
         ).scalars()
     )
-    facts = first_pass if first_pass is not None else await extract_facts(text, existing)
+    if first_pass is None:
+        name, first_pass = await extract_profile(text, existing)
+    facts = first_pass
+    # A name the customer gives ("I'm Neel") fills a blank name; it never overwrites one
+    # the owner or an earlier conversation already set.
+    if name and not found.customer.display_name:
+        found.customer.display_name = name[:255]
     from src.services.fact_review import NEW, REPLACE, save_fact
 
     known = {_norm(f) for f in existing}

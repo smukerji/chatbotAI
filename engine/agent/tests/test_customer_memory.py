@@ -241,9 +241,9 @@ async def test_auto_facts_only_on_proven_chats_and_without_repeats(mk, monkeypat
 
     async def fake_extract(message, existing):
         seen["existing"] = list(existing)
-        return ["Can only come after 6pm.", "Is vegetarian."]
+        return "", ["Can only come after 6pm.", "Is vegetarian."]
 
-    monkeypatch.setattr(customer_facts, "extract_facts", fake_extract)
+    monkeypatch.setattr(customer_facts, "extract_profile", fake_extract)
     await capture_channel_message(WA, JANE, "s1")
     async with mk() as s:
         assert await customer_facts.save_facts_from_message(s, "s1", "hi") == []  # too short
@@ -264,15 +264,39 @@ async def test_auto_facts_only_on_proven_chats_and_without_repeats(mk, monkeypat
     )
 
     async def nut_extract(message, existing):
-        return ["Is allergic to nuts."]
+        return "", ["Is allergic to nuts."]
 
-    monkeypatch.setattr(customer_facts, "extract_facts", nut_extract)
+    monkeypatch.setattr(customer_facts, "extract_profile", nut_extract)
     async with mk() as s:
         assert await customer_facts.save_facts_from_message(s, "w1", "I am allergic to nuts, remember it") == [
             "Is allergic to nuts."
         ]
         nut = (await s.execute(select(CustomerNote).where(CustomerNote.text == "Is allergic to nuts."))).scalar_one()
         assert not nut.verified
+
+
+async def test_name_given_in_chat_fills_a_blank_customer_name_only(mk, monkeypatch):
+    from src.services import customer_facts
+
+    names = iter(["Ravi QA", "Someone Else"])
+
+    async def fake_profile(message, existing):
+        return next(names), []
+
+    monkeypatch.setattr(customer_facts, "extract_profile", fake_profile)
+    await capture_channel_message(WA, JANE, "s9")  # known customer (by WhatsApp number)
+    async with mk() as s:
+        cust = (await s.execute(select(Customer))).scalar_one()
+        cust.display_name = ""
+        await s.commit()
+    async with mk() as s:
+        await customer_facts.save_facts_from_message(s, "s9", "Hi, I'm Ravi QA, looking for a 1BHK")
+    async with mk() as s:
+        assert (await s.execute(select(Customer))).scalar_one().display_name == "Ravi QA"
+    async with mk() as s:  # a later name never overwrites the one already set
+        await customer_facts.save_facts_from_message(s, "s9", "This is Someone Else writing now")
+    async with mk() as s:
+        assert (await s.execute(select(Customer))).scalar_one().display_name == "Ravi QA"
 
 
 async def test_contact_in_message_is_saved_even_when_agent_skipped_it(mk, monkeypatch):
