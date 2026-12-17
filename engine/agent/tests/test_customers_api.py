@@ -172,3 +172,35 @@ async def test_delete_keeps_chats_unless_asked(env):
         left = (await s.execute(select(ChatMessage.session_id))).scalars().all()
     assert left == ["s1"]
     assert (await env.client.delete(f"/engine/bots/bot-1/customers/{cid}", headers=KEY)).status_code == 404
+
+
+async def test_owner_marks_open_item_done(env):
+    from datetime import datetime
+
+    from src.models.customer import FACT, OPEN_ITEM
+
+    cid = await _jane(env)
+    async with env.mk() as s:
+        item = CustomerNote(domain_id="d1", customer_id=cid, kind=OPEN_ITEM, text="Send the class timetable",
+                            source="summary", verified=True, session_id="s1", created_at=datetime(2026, 12, 1))
+        fact = CustomerNote(domain_id="d1", customer_id=cid, kind=FACT, text="Likes mornings",
+                            source="agent", verified=True, created_at=datetime(2026, 12, 1))
+        s.add_all([item, fact])
+        await s.commit()
+    base = f"/engine/bots/bot-1/customers/{cid}"
+    assert [o["text"] for o in (await env.client.get(base, headers=KEY)).json()["open_items"]] == [
+        "Send the class timetable"
+    ]
+
+    r = await env.client.post(f"{base}/open-items/{item.id}/resolve", headers=KEY)
+    assert r.status_code == 200 and r.json()["resolved_at"]
+    first = r.json()["resolved_at"]
+    detail = (await env.client.get(base, headers=KEY)).json()
+    assert detail["open_items"] == []
+    done = next(e for e in detail["timeline"] if e.get("id") == item.id)
+    assert done["resolved_at"] == first
+    # resolving again keeps the first time; a fact or another business's bot can't be resolved
+    assert (await env.client.post(f"{base}/open-items/{item.id}/resolve", headers=KEY)).json()["resolved_at"] == first
+    assert (await env.client.post(f"{base}/open-items/{fact.id}/resolve", headers=KEY)).status_code == 404
+    other = f"/engine/bots/bot-2/customers/{cid}/open-items/{item.id}/resolve"
+    assert (await env.client.post(other, headers=KEY)).status_code == 404

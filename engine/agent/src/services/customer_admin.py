@@ -6,6 +6,7 @@ exactly like an id that doesn't exist.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, func, or_, select
@@ -13,6 +14,7 @@ from sqlalchemy import delete, func, or_, select
 from src.models.chat_message import ChatMessage
 from src.models.customer import (
     FACT,
+    OPEN_ITEM,
     Customer,
     CustomerIdentity,
     CustomerMergeLog,
@@ -24,8 +26,6 @@ from src.services.customer_memory import add_note, timeline
 from src.services.customers import CustomerError, delete_customer, get_customer, merge_customers
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_TAGS = 20
@@ -216,6 +216,22 @@ async def edit_note(session: AsyncSession, domain_id: str, customer_id: str, not
     note.text = " ".join(text.split())[:300]
     note.source, note.verified = "owner", True  # the owner vouches for it now
     await session.flush()
+    return note
+
+
+async def resolve_open_item(
+    session: AsyncSession, domain_id: str, customer_id: str, note_id: str
+) -> CustomerNote | None:
+    """The owner marks a follow-up as done; it then drops out of the agent's brief.
+
+    Only open items can be resolved; resolving one twice keeps the first time.
+    """
+    note = await _note(session, domain_id, customer_id, note_id)
+    if note is None or note.kind != OPEN_ITEM:
+        return None
+    if note.resolved_at is None:
+        note.resolved_at = datetime.utcnow()
+        await session.flush()
     return note
 
 

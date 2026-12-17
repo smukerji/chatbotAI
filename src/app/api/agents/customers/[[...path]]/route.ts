@@ -11,7 +11,11 @@ const ID = "[A-Za-z0-9_-]{1,64}";
 const ALLOWED: Record<Method, RegExp[]> = {
   GET: [new RegExp(`^$`), new RegExp(`^${ID}$`)],
   PATCH: [new RegExp(`^${ID}$`), new RegExp(`^${ID}/notes/${ID}$`)],
-  POST: [new RegExp(`^${ID}/notes$`), new RegExp(`^merges/${ID}/undo$`)],
+  POST: [
+    new RegExp(`^${ID}/notes$`),
+    new RegExp(`^${ID}/open-items/${ID}/resolve$`),
+    new RegExp(`^merges/${ID}/undo$`),
+  ],
   DELETE: [new RegExp(`^${ID}$`), new RegExp(`^${ID}/notes/${ID}$`), new RegExp(`^${ID}/identities/${ID}$`)],
 };
 /** Query parameters passed through to the engine. */
