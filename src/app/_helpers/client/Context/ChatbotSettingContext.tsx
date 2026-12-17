@@ -61,9 +61,12 @@ export const ChatbotSettingDataProvider = ({ children }: any) => {
     }));
   };
 
-  /// handle the loading  of data
+  /// handle the loading of data: a bot's saved settings over the defaults,
+  /// never over the bot opened before it, or a field this bot lacks (e.g. one
+  /// added after it was saved, like voiceMode) would keep the other bot's value
+  /// and the next save would copy it here
   const loadData = (obj: any) => {
-    setChatbotSettings({ ...chatbotSettings, ...obj });
+    setChatbotSettings({ ...initialChatbotSettings, ...obj });
   };
 
   const resetChatbotSettings = () => {

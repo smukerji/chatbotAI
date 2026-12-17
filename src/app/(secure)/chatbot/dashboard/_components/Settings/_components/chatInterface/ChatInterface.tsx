@@ -566,7 +566,7 @@ function ChatInterface({ chatbotId }: any) {
           </section>
           <VoiceModeSettings
             value={botSettings?.voiceMode}
-            onChange={botSettingContext?.handleChange("voiceMode")}
+            onChange={(next) => botSettingContext?.handleChange("voiceMode")(next)}
           />
           <section className="st-card st-ci-sec">
           <h2 className="st-h">Behaviour</h2>

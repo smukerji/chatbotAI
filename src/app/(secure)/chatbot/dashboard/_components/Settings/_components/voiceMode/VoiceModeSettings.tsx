@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Switch } from "antd";
 import { VOICES, voicePreviewUrl } from "@/voice/voices";
 import { voiceModeSetting, type VoiceModeSetting } from "@/voice/settings";
@@ -20,6 +20,7 @@ export default function VoiceModeSettings({
   const setting = voiceModeSetting(value);
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const labelId = useId();
 
   const stopPreview = () => {
     audio.current?.pause();
@@ -54,7 +55,7 @@ export default function VoiceModeSettings({
         <div>
           <div className="st-toggle-row__title">Voice mode on website widget</div>
           <div className="st-help">
-            Adds a voice button to the chat on your website. You can always try voice mode in this dashboard&apos;s preview.
+            Adds a voice button to the chat on your website; this dashboard&apos;s preview always has one.
           </div>
         </div>
         <Switch
@@ -65,19 +66,18 @@ export default function VoiceModeSettings({
       </div>
 
       <div>
-        <div className="st-toggle-row__title" id="st-voice-label">
+        <div className="st-toggle-row__title" id={labelId}>
           Voice
         </div>
-        <div className="st-voices" role="radiogroup" aria-labelledby="st-voice-label">
+        <div className="st-voices" role="group" aria-labelledby={labelId}>
           {VOICES.map((v) => {
-            const on = setting.voice === v.id;
+            const selected = setting.voice === v.id;
             const isPlaying = playing === v.id;
             return (
-              <div key={v.id} className={`st-voice${on ? " is-on" : ""}`}>
+              <div key={v.id} className={`st-voice${selected ? " is-on" : ""}`}>
                 <button
                   type="button"
-                  role="radio"
-                  aria-checked={on}
+                  aria-pressed={selected}
                   className="st-voice__pick"
                   onClick={() => onChange({ ...setting, voice: v.id })}
                 >

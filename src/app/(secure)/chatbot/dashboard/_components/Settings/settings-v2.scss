@@ -288,17 +288,17 @@
     color: #141416;
     font-size: 14.5px;
   }
+  &--first {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 .ant-switch.ant-switch-checked {
   background: #1f3fae;
 }
 
 /* voice mode (#115) */
-.st-toggle-row--first {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
 .st-voices {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

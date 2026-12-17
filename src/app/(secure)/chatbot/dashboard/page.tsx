@@ -428,9 +428,7 @@ function Dashboard() {
         );
 
         /// set all the chatbot setting
-        /// voiceMode first: a bot saved before voice mode has none, and it must
-        /// not keep the block of a bot opened earlier, or saving would copy it
-        chatbotSettingContext?.loadData({ voiceMode: undefined, ...content?.chatbotSetting });
+        chatbotSettingContext?.loadData(content?.chatbotSetting);
         content?.chatbotSetting?.initialMessage?.map(
           (message: string, index: number) => {
             // setMessages((prev): any => {
