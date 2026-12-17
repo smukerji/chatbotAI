@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { InputMode } from "../input-mode";
 import { idleVoiceState, voiceStep, type VoiceCommand, type VoiceEvent, type VoiceStatus } from "../session";
 import { openMicrophone, openSpeechToText, type SpeechToText } from "./speech-to-text";
 import { openTextToSpeech, type TextToSpeech } from "./text-to-speech";
@@ -14,8 +15,10 @@ import { openTextToSpeech, type TextToSpeech } from "./text-to-speech";
 type Options = {
   chatbotId: string;
   voiceId: string;
-  /** Sends a spoken message through the chat's normal send path. Resolves false if it wasn't sent. */
-  sendMessage: (text: string) => Promise<boolean>;
+  /** Sends a message (spoken, or typed in voice mode) through the chat's normal send path. Resolves false if it wasn't sent. */
+  sendMessage: (text: string, inputMode: InputMode) => Promise<boolean>;
+  /** Marks the reply being spoken as cut off (barge-in or a typed send). */
+  markReplyInterrupted: () => void;
   /** Shows a one-line notice (start failures, dropped connections). */
   notify: (text: string) => void;
 };
@@ -47,8 +50,10 @@ function startFailureNotice(err: any): string {
   return `Voice mode couldn't start: ${err?.message || "please try again"}.`;
 }
 
-export function useVoiceMode({ chatbotId, voiceId, sendMessage, notify }: Options) {
+export function useVoiceMode({ chatbotId, voiceId, sendMessage, markReplyInterrupted, notify }: Options) {
   const [status, setStatus] = useState<VoiceStatus>("idle");
+  /** What the person is saying right now, or null when no caption is showing. */
+  const [caption, setCaption] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
   const state = useRef(idleVoiceState);
@@ -59,8 +64,8 @@ export function useVoiceMode({ chatbotId, voiceId, sendMessage, notify }: Option
   const draining = useRef(false);
 
   // Latest callbacks, so the stable dispatch below never calls a stale closure.
-  const latest = useRef({ sendMessage, notify });
-  latest.current = { sendMessage, notify };
+  const latest = useRef({ sendMessage, markReplyInterrupted, notify });
+  latest.current = { sendMessage, markReplyInterrupted, notify };
 
   const release = useCallback(() => {
     const { audio, mic, stt, tts } = res.current;
@@ -89,12 +94,21 @@ export function useVoiceMode({ chatbotId, voiceId, sendMessage, notify }: Option
       switch (command.type) {
         case "sendMessage":
           latest.current
-            .sendMessage(command.text)
+            .sendMessage(command.text, command.inputMode)
             .catch(() => false)
             .then((sent) => {
               // Not sent (plan limit, still connecting...): go back to listening.
               if (!sent) dispatch({ type: "replyDone", text: "" });
             });
+          return;
+        case "showCaption":
+          setCaption(command.text);
+          return;
+        case "clearCaption":
+          setCaption(null);
+          return;
+        case "markReplyInterrupted":
+          latest.current.markReplyInterrupted();
           return;
         case "speak":
           res.current.tts?.speak(command.text);
@@ -106,6 +120,7 @@ export function useVoiceMode({ chatbotId, voiceId, sendMessage, notify }: Option
           setStatus(command.status);
           return;
         case "turnOff":
+          setCaption(null);
           session.current++;
           release();
           if (command.notice) latest.current.notify(command.notice);
@@ -152,6 +167,7 @@ export function useVoiceMode({ chatbotId, voiceId, sendMessage, notify }: Option
       if (cancelled()) return mic.getTracks().forEach((track) => track.stop());
 
       const stt = await openSpeechToText(key, mic, {
+        onInterim: (text) => dispatch({ type: "transcriptInterim", text }),
         onFinal: (text) => dispatch({ type: "transcriptFinal", text }),
         onUtteranceEnd: () => dispatch({ type: "utteranceEnd" }),
         onFailure: dropped,
@@ -202,10 +218,18 @@ export function useVoiceMode({ chatbotId, voiceId, sendMessage, notify }: Option
   return {
     status,
     starting,
+    caption,
     /** Voice mode is on, or turning on. */
     active: starting || status !== "idle",
     start,
     stop,
+    /**
+     * Sends a typed message while voice mode is on: stops the bot speaking and
+     * speaks the reply. Use only when `running` is true.
+     */
+    typedSend: useCallback((text: string) => dispatch({ type: "typedSend", text }), [dispatch]),
+    /** Voice mode is running (not off, not still connecting): typed sends go through typedSend. */
+    running: status !== "idle",
     /** The chat stream began a reply. */
     replyStarted: useCallback(() => dispatch({ type: "replyStarted" }), [dispatch]),
     /** The chat stream finished a reply; `text` is the whole reply shown. */

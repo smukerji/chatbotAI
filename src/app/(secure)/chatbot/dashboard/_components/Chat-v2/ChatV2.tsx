@@ -459,9 +459,22 @@ function ChatV2({
   const voice = useVoiceMode({
     chatbotId: chatbot.id,
     voiceId: voiceOrDefault(botSettings?.voiceMode?.voice),
-    sendMessage: (text) => {
+    sendMessage: (text, inputMode) => {
       if (loading) return Promise.resolve(false); // a reply is still on its way
-      return submitMessage(text, "voice");
+      return submitMessage(text, inputMode);
+    },
+    /// the reply being spoken was talked or typed over: label it "cut off"
+    /// (its full text stays). Set on messagesTime too, so history keeps it.
+    markReplyInterrupted: () => {
+      const markLastReply = (prev: any[]) => {
+        const i = prev.map((m: any) => m?.role).lastIndexOf("assistant");
+        if (i < 0) return prev;
+        const next = [...prev];
+        next[i] = { ...next[i], interrupted: true };
+        return next;
+      };
+      setMessages(markLastReply);
+      setMessagesTime(markLastReply);
     },
     notify: (text) => message.warning(text),
   });
@@ -532,7 +545,7 @@ function ChatV2({
         chatWindowRef.current?.scrollTo(0, chatWindowRef.current.scrollHeight);
       }, 50);
     }
-  }, [response, messages, loading]);
+  }, [response, messages, loading, voice.caption]);
 
   async function storeHistory(prevMessages: any) {
     /// update the message count
@@ -1052,7 +1065,9 @@ function ChatV2({
       }
       /// clear the response
       setUserQuery("");
-      await submitMessage(userQuery, "text");
+      /// in voice mode a typed send stops the bot speaking and its reply is spoken
+      if (voice.running) voice.typedSend(userQuery);
+      else await submitMessage(userQuery, "text");
     }
   }
 
@@ -1730,6 +1745,11 @@ function ChatV2({
                         }}
                         content={message.content}
                       />
+                      {(message.interrupted || messagesTime[index]?.interrupted) && (
+                        <div className="voice-cut-off" title="Voice mode stopped speaking this reply when you interrupted">
+                          Cut off
+                        </div>
+                      )}
                       {messagesTime[index]?.messageType !== "initial" && (
                         <div className="time">
                           {messagesTime[index]?.messageTime}
@@ -1801,6 +1821,25 @@ function ChatV2({
                   </div>
                 );
             })}
+            {/* Voice mode live caption: what the person is saying right now.
+                Cleared just before the utterance is sent as a normal message. */}
+            {voice.caption && (
+              <div className="user-message-container voice-caption">
+                <div
+                  className="user-message"
+                  aria-live="polite"
+                  style={{
+                    backgroundColor: botSettings?.userMessageColor
+                      ? botSettings?.userMessageColor
+                      : userMessageColor,
+                  }}
+                >
+                  <VoiceInputMarker />
+                  {voice.caption}
+                </div>
+                <div className="time">You&apos;re speaking…</div>
+              </div>
+            )}
             {loading == false &&
               // isPopUp &&
               !isLeadFormSubmitted &&

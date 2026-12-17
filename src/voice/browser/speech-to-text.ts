@@ -4,8 +4,9 @@ import { createClient, LiveTranscriptionEvents, type LiveSchema } from "@deepgra
 
 /**
  * Voice mode's microphone and speech-to-text adapter (spec #104). No voice
- * logic: it turns Deepgram events into the core's `transcriptFinal` and
- * `utteranceEnd` events.
+ * logic: it turns Deepgram events into the core's `transcriptInterim`,
+ * `transcriptFinal` and `utteranceEnd` events. Only transcripts with words
+ * reach the core, so raw sound (a cough, a door) can never barge in.
  *
  * It opens its own live connection rather than the dictation one in
  * DeepgramContext: dictation keeps its nova-2 / 3 s settings and its single
@@ -33,6 +34,7 @@ export function openMicrophone(): Promise<MediaStream> {
 }
 
 export type SpeechToTextHandlers = {
+  onInterim: (text: string) => void;
   onFinal: (text: string) => void;
   onUtteranceEnd: () => void;
   /** The connection dropped without close() being called. */
@@ -63,7 +65,9 @@ export function openSpeechToText(
 
   connection.on(LiveTranscriptionEvents.Transcript, (data: any) => {
     const text: string = data?.channel?.alternatives?.[0]?.transcript ?? "";
-    if (data?.is_final && text.trim()) handlers.onFinal(text);
+    if (!text.trim()) return;
+    if (data?.is_final) handlers.onFinal(text);
+    else handlers.onInterim(text);
   });
   connection.on(LiveTranscriptionEvents.UtteranceEnd, () => handlers.onUtteranceEnd());
 
