@@ -5,6 +5,7 @@ import clientPromise from "../../db";
 import type { MongoClient } from "mongodb";
 import { sanitizeTableFilter } from "../rules";
 import { allowsOpenWebSearch } from "../skills";
+import { formatKnowledgeResults } from "./format-knowledge";
 
 type SpreadsheetTable = { table: string; file: string; columns: Record<string, string>; sampleRows: unknown[] };
 
@@ -99,7 +100,8 @@ export function buildKnowledgeTools(ctx: SharedContext) {
         body: JSON.stringify({ userQuery, chatbotId: ctx.chatbotId, userId: ctx.userId }),
       });
       if (!r.ok) return JSON.stringify({ success: false, message: "Knowledge base search failed" });
-      return JSON.stringify({ success: true, note: RESULT_NOTE, data: await r.json() });
+      const data = await r.json();
+      return formatKnowledgeResults(Array.isArray(data) ? data : [], RESULT_NOTE);
     },
     {
       name: "search_knowledge_base",
