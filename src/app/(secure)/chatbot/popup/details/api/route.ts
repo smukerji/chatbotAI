@@ -50,6 +50,8 @@ export async function GET(request: NextRequest) {
 							messagePlaceholder: 1,
 							chatbotBubbleAlignment: 1,
 							botType: 1,
+							/// voice mode on the widget, and its voice (spec #104, #110)
+							voiceMode: 1,
 						},
 					},
 				],

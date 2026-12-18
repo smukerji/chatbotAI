@@ -26,6 +26,7 @@ function EmbedSite({ chatbotId, chatbotName, isPlanNotification, setIsPlanNotifi
   width="100%"
   style="height: 100%; min-height: 700px"
   frameborder="0"
+  allow="microphone; autoplay"
 ></iframe>`;
 
   const shareLink = `${base}embed-bot?chatbotID=${chatbotId}&source=web`;

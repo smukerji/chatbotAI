@@ -19,7 +19,8 @@ import { buildLeadTools } from "./tools/lead-tools";
 import { StepRecorder, type AgentStep } from "./step-recorder";
 import { findContactInText } from "./rules";
 import { recordTurn } from "./activity-log";
-import { engineTurn } from "./engine-client";
+import { engineTurn, engineTurnStream } from "./engine-client";
+import { engineReplyText, HOLDING_SENTENCE } from "./engine-stream";
 import { LEGACY_TOOL_NOTE, mentionsLegacyTools, typeSkill } from "./skills";
 import {
   bookingApprovalRequired,
@@ -119,6 +120,13 @@ export type CallAgentParams = {
   /** Identity the CHANNEL vouches for — the WhatsApp sender's number. Never
    * pass something the customer typed; that is a claim, not proof. */
   knownContact?: { phone?: string };
+  /** Streaming form (voice mode, spec #104): reply text is passed here as it is
+   * written. `text` in the result always equals every chunk joined, with
+   * anything added after the model finished sent as a last chunk; a path that
+   * can't stream sends nothing here, and its caller sends `text` whole. Turns
+   * whose reply already partly reached the customer never fall back to the
+   * in-app agent: they throw. Callers that leave this out are unchanged. */
+  onChunk?: (text: string) => void;
   /** Website widget: this browser's random visitor id (continuity only, never proof). */
   visitorId?: string;
 };
@@ -466,9 +474,14 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
   }
 
   // Bot runs on the agent engine: same channels, same approvals, engine agent.
-  const viaEngine = await runOnEngine(ctx, params, {
-    message: params.userQuery,
-  });
+  const viaEngine = await runOnEngine(
+    ctx,
+    params,
+    {
+      message: params.userQuery,
+    },
+    params.onChunk
+  );
   if (viaEngine) return viaEngine;
 
   ctx.bookingApprovalRequired = await bookingApprovalRequired(params.chatbotId);
@@ -508,7 +521,7 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
       baseInstruction: params.baseInstruction,
     });
     return {
-      text: "Let me check on that and get back to you shortly.",
+      text: HOLDING_SENTENCE,
       trace: [...extractTrace(result, sinceIndex), ...safetyNetTrace],
       pendingApprovalId: `${params.chatbotId}:${params.threadId}`,
       leadChangeId: ctx.lastLeadChangeId,
@@ -565,7 +578,7 @@ async function resumeAgentInner(params: ResumeAgentParams): Promise<CallAgentRes
       baseInstruction: params.baseInstruction,
     });
     return {
-      text: "Let me check on that and get back to you shortly.",
+      text: HOLDING_SENTENCE,
       trace: extractTrace(result, sinceIndex),
       pendingApprovalId: `${params.chatbotId}:${params.threadId}`,
       leadChangeId: ctx.lastLeadChangeId,
@@ -606,36 +619,38 @@ function logTurn(kind: string, chatbotId: string, threadId: string, r: CallAgent
  * app's own approval queue: a paused engine turn is saved as a pending
  * approval exactly like an in-app one, and the owner's decision comes back
  * through resumeAgent. Returns null when the bot is not on the engine.
+ *
+ * With `onChunk` the reply is streamed from the engine; see engineTurnStream
+ * for when that falls back to a whole reply.
  */
 async function runOnEngine(
   ctx: SharedContext,
   params: { model?: string; baseInstruction?: string },
-  turn: { message?: string; decision?: ResumeAgentParams["decision"] }
+  turn: { message?: string; decision?: ResumeAgentParams["decision"] },
+  onChunk?: (text: string) => void
 ): Promise<CallAgentResult | null> {
   const started = Date.now();
-  const r = await engineTurn(ctx.chatbotId, {
+  const engineParams = {
     threadId: ctx.threadId,
     message: turn.message,
     decision: turn.decision,
     channel: ctx.channel,
     verifiedPhone: ctx.verifiedPhone,
     visitorId: ctx.visitorId,
-  });
+  };
+  const r = onChunk
+    ? await engineTurnStream(ctx.chatbotId, engineParams, onChunk)
+    : await engineTurn(ctx.chatbotId, engineParams);
   if (!r) return null;
   if (turn.message) {
     // The engine already cancelled any approval still pending on this thread.
     await supersedePendingApprovals(ctx.chatbotId, ctx.threadId).catch(() => "");
   }
   const base = { trace: r.trace, steps: r.steps, ms: Date.now() - started, viaEngine: true };
-  if (r.pendingActions.length) {
-    await persistPendingApproval(ctx, { actionRequests: r.pendingActions }, params);
-    return {
-      ...base,
-      text: "Let me check on that and get back to you shortly.",
-      pendingApprovalId: `${ctx.chatbotId}:${ctx.threadId}`,
-    };
-  }
-  return { ...base, text: r.reply };
+  const paused = r.pendingActions.length > 0;
+  if (paused) await persistPendingApproval(ctx, { actionRequests: r.pendingActions }, params);
+  const text = engineReplyText({ reply: r.reply, paused, streamed: !!r.streamed }, onChunk);
+  return { ...base, text, ...(paused ? { pendingApprovalId: `${ctx.chatbotId}:${ctx.threadId}` } : {}) };
 }
 
 export async function callAgent(params: CallAgentParams): Promise<CallAgentResult> {

@@ -186,12 +186,12 @@ async def execute_prepared_chat_turn(
         domain=request.domain,
         content_blocks=content_blocks,
         tool_calls=tool_calls if request.debug else None,
-        timeline=await _latest_timeline(session, prepared.session_id),
+        timeline=await latest_timeline(session, prepared.session_id),
         pending_actions=interrupt_requests if had_interrupt else None,
     )
 
 
-async def _latest_timeline(session: AsyncSession, session_id: str) -> list[dict[str, Any]]:
+async def latest_timeline(session: AsyncSession, session_id: str) -> list[dict[str, Any]]:
     from sqlalchemy import select
 
     from src.agents.timeline import build_timeline

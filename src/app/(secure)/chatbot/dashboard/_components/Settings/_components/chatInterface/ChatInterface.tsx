@@ -19,6 +19,7 @@ import {
   initialMessage,
 } from "../../../../../../../_helpers/constant";
 import { useCookies } from "react-cookie";
+import VoiceModeSettings from "../voiceMode/VoiceModeSettings";
 function ChatInterface({ chatbotId }: any) {
   const [cookies, setCookies] = useCookies(["userId"]);
   /// get the bot settings context
@@ -563,6 +564,10 @@ function ChatInterface({ chatbotId }: any) {
           </div>
 
           </section>
+          <VoiceModeSettings
+            value={botSettings?.voiceMode}
+            onChange={(next) => botSettingContext?.handleChange("voiceMode")(next)}
+          />
           <section className="st-card st-ci-sec">
           <h2 className="st-h">Behaviour</h2>
           {/* ----------auto show container */}
