@@ -1,6 +1,6 @@
 import { createDeepAgent, type SubAgent } from "deepagents";
 import { ChatOpenAI } from "@langchain/openai";
-import { HumanMessage } from "@langchain/core/messages";
+import { HumanMessage, RemoveMessage } from "@langchain/core/messages";
 import { Command } from "@langchain/langgraph";
 import clientPromise from "../db";
 import { getCheckpointer } from "./checkpointer";
@@ -16,6 +16,8 @@ import { buildCommerceAgent } from "./subagents/commerce-agent";
 import { buildBookingAgent } from "./subagents/booking-agent";
 import { buildLeadAgent } from "./subagents/lead-agent";
 import { buildLeadTools } from "./tools/lead-tools";
+import { buildKnowledgeTools } from "./tools/knowledge-tools";
+import { needsSearchRetry, SEARCH_GUARD_NOTE } from "./search-guard";
 import { StepRecorder, type AgentStep } from "./step-recorder";
 import { findContactInText } from "./rules";
 import { recordTurn } from "./activity-log";
@@ -36,9 +38,16 @@ subagent's tool results.
 </role>
 
 <tools>
-Delegate every substantive request to exactly one of:
-- knowledge-agent: questions about the business itself (services, pricing, hours, policies), and
-  lists or figures from its uploaded spreadsheets (listings, price lists, product/service tables).
+Your own tool:
+- search_knowledge_base(userQuery): searches this business's own website, documents and Q&A. Call it
+  YOURSELF for any question about a fact of the business — a price, hours, a policy, contact
+  details, location, what a program or package includes. Write userQuery as a standalone question:
+  resolve "it", "that", "and check-out?" from the conversation ("hotel check-out time").
+
+Delegate every other substantive request to exactly one of:
+- knowledge-agent: lists, filters or figures from the business's uploaded spreadsheets (listings,
+  price lists, product/service tables), or a fact question your own search_knowledge_base call
+  found nothing relevant for (it also checks the spreadsheets and the business's live website).
   When relaying its answer, keep its distinction between this business and other companies it names,
   and keep every item it listed (do not shorten a list of matching rows).
 - commerce-agent: product or past-order lookups in the connected store.
@@ -54,7 +63,8 @@ to write. The task tool (delegating to a subagent above) is the only way to touc
 </tools>
 
 <rules>
-- Pick exactly one subagent for the customer's actual request. Don't call knowledge-agent for a
+- Pick exactly one subagent for the customer's actual request. search_knowledge_base is your own
+  tool, not a subagent: call it whenever the reply needs a business fact, alongside any subagent. Don't call knowledge-agent for a
   booking question or booking-agent for a pricing question. A booking request is complete on its
   own — never also call knowledge-agent "to verify" a service name or availability first;
   booking-agent's own tools are the only real source of truth for that.
@@ -72,8 +82,9 @@ to write. The task tool (delegating to a subagent above) is the only way to touc
   booking ID and the date/time exactly as booking-agent reported them.
 - Never describe what this business offers (services, products, packages, prices) unless it is in a
   subagent result this turn or written in the business instructions below. For any question about
-  what the business offers or charges, delegate to knowledge-agent first (an earlier answer in this
-  conversation does not cover a new price or option). If knowledge-agent finds nothing, answer from
+  what the business offers or charges, search this turn first (search_knowledge_base, or
+  knowledge-agent for spreadsheet lists); an earlier answer in this conversation does not cover a
+  new price or option. If the search finds nothing, answer from
   the owner's "About this business (from the owner's setup)" section below when it covers the
   question; otherwise say you don't have that detail and offer to pass the request on. Never fill
   the gap with what a business of this kind usually offers.
@@ -82,7 +93,19 @@ to write. The task tool (delegating to a subagent above) is the only way to touc
   booking — including "I couldn't find that booking" style conclusions — MUST go through
   booking-agent. Never answer a cancellation/reschedule/booking request yourself, even if it
   sounds like it will fail; that conclusion is booking-agent's to reach, not yours.
-- When knowledge-agent reports it found nothing, your reply says you don't have that detail and
+- Never tell the customer you don't have, can't find or can't confirm a detail unless you searched
+  for it in THIS turn. Search first, then decide.
+- A complaint or problem (charged twice, a refund, something went wrong, wants a manager) still
+  needs facts: search for the matching policy — refund or processing times, who handles it, how it
+  is escalated — and tell the customer what it says, then offer to pass the issue to the team (and
+  delegate to lead-agent when they share contact details). Never answer a complaint with only
+  "I'll pass this on" when the knowledge base says how it is handled.
+- Answering from your own search results: use only what they say. Not everything in them is this
+  business's own offering — other companies, partners or brands named there are third parties;
+  never present them as this business's services. When several programs, plans or options match a
+  question that doesn't say which ("how much is a session?"), give each one with its own price or
+  detail, or ask which one they mean — never pick one silently.
+- When the search or knowledge-agent finds nothing, your reply says you don't have that detail and
   offers to pass the question to the team — nothing more. Do not add what the business "typically"
   or "usually" offers. The business-specific instructions below set tone and rules and are not a
   source of facts about services, prices or hours, with one exception: the section headed
@@ -318,6 +341,9 @@ async function buildAgent(
     // src/app/openai.ts), so an explicit instance is required here.
     model: new ChatOpenAI({ model: model || "gpt-4o", apiKey: process.env.NEXT_PUBLIC_OPENAI_KEY }),
     systemPrompt,
+    // Single-fact lookups skip the knowledge-agent hop (one LLM call fewer
+    // per question); knowledge-agent stays for spreadsheets and the website.
+    tools: [buildKnowledgeTools(ctx)[0]],
     subagents: [
       buildKnowledgeAgent(ctx),
       caps.commerce
@@ -370,6 +396,9 @@ function extractTrace(result: any, sinceIndex = 0): AgentTraceEntry[] {
     for (const tc of toolCalls) {
       if (tc?.name === "task" && tc?.args?.subagent_type) {
         trace.push({ subagent: tc.args.subagent_type, task: tc.args.description ?? tc.args.task ?? "" });
+      } else if (tc?.name === "search_knowledge_base") {
+        // Same chip as before the direct tool existed: it is a knowledge lookup.
+        trace.push({ subagent: "knowledge-agent", task: `Search: ${tc?.args?.userQuery ?? ""}` });
       }
     }
   }
@@ -440,6 +469,43 @@ async function saveMissedContact(
   }
 }
 
+/**
+ * If the reply says the information isn't available and nothing searched this
+ * turn, drop that reply, have the agent search and answer again, then drop the
+ * instruction too so the thread history reads as one normal turn. Any failure
+ * keeps the original result.
+ */
+async function applySearchGuard(
+  agent: any,
+  config: any,
+  result: any,
+  sinceIndex: number,
+  recorder: StepRecorder
+): Promise<any> {
+  const messages = result?.messages ?? [];
+  const last = messages[messages.length - 1];
+  if (!last?.id || !needsSearchRetry(extractFinalText(result), messages.slice(sinceIndex))) return result;
+  const started = Date.now();
+  try {
+    await agent.updateState(config, { messages: [new RemoveMessage({ id: last.id })] });
+    const note = new HumanMessage({ id: `search-guard-${Date.now()}`, content: SEARCH_GUARD_NOTE });
+    const retry = await agent.invoke({ messages: [note] }, { ...config, callbacks: [recorder] });
+    await agent.updateState(config, { messages: [new RemoveMessage({ id: note.id! })] });
+    recorder.steps.push({
+      tool: "search_guard",
+      ok: true,
+      ms: Date.now() - started,
+      note: "replied 'no information' without searching; searched and answered again",
+    });
+    const kept = (retry?.messages ?? []).filter((m: any) => m?.id !== note.id);
+    return { ...retry, messages: kept };
+  } catch (err) {
+    console.error("[agents] search guard failed:", err);
+    recorder.steps.push({ tool: "search_guard", ok: false, ms: Date.now() - started, note: String(err) });
+    return result;
+  }
+}
+
 async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult> {
   const ctx = createInitialContext({
     chatbotId: params.chatbotId,
@@ -489,10 +555,13 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
 
   const recorder = new StepRecorder();
   const started = Date.now();
-  const result: any = await agent.invoke(
+  const first: any = await agent.invoke(
     { messages: [new HumanMessage(params.userQuery)] },
     { ...config, callbacks: [recorder] }
   );
+  const result: any = first?.__interrupt__?.length
+    ? first
+    : await applySearchGuard(agent, config, first, sinceIndex, recorder);
 
   const safetyNetTrace = await saveMissedContact(ctx, params.userQuery, result, sinceIndex);
 
