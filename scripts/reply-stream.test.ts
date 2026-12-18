@@ -6,7 +6,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { replyEventStream } from "../src/agents/reply-stream.ts";
+import { agentReplyStream, replyEventStream } from "../src/agents/reply-stream.ts";
 
 const ID = "deepagents_1700000000000";
 
@@ -46,6 +46,7 @@ test("a single chunk produces today's exact byte sequence", async () => {
         pendingApprovalId: "appr_1",
         leadChangeId: "lead_9",
         ms: 840,
+        viaEngine: true,
       },
       ID
     )
@@ -56,7 +57,7 @@ test("a single chunk produces today's exact byte sequence", async () => {
     `data: {"type":"response.output_item.added","item":{"type":"message"}}\n\n` +
     `data: {"type":"response.output_text.delta","delta":"Hello! How can I help?"}\n\n` +
     `data: {"type":"torri.agent_meta","trace":[{"subagent":"knowledge","task":"look up hours"}],` +
-    `"pendingApprovalId":"appr_1","leadChangeId":"lead_9","steps":[{"tool":"search","ok":true,"ms":12}],"ms":840}\n\n` +
+    `"pendingApprovalId":"appr_1","leadChangeId":"lead_9","steps":[{"tool":"search","ok":true,"ms":12}],"ms":840,"engine":true}\n\n` +
     `data: {"type":"response.completed","response":{"id":"${ID}","output":[]}}\n\n` +
     `data: [DONE]\n\n`;
   assert.equal(sse, expected);
@@ -68,7 +69,7 @@ test("a single chunk with no final details matches today's fixed-sentence replie
     `data: {"type":"response.created","response":{"id":"${ID}"}}\n\n` +
     `data: {"type":"response.output_item.added","item":{"type":"message"}}\n\n` +
     `data: {"type":"response.output_text.delta","delta":"This assistant is not available right now."}\n\n` +
-    `data: {"type":"torri.agent_meta","trace":[],"pendingApprovalId":null,"leadChangeId":null,"steps":[],"ms":null}\n\n` +
+    `data: {"type":"torri.agent_meta","trace":[],"pendingApprovalId":null,"leadChangeId":null,"steps":[],"ms":null,"engine":null}\n\n` +
     `data: {"type":"response.completed","response":{"id":"${ID}","output":[]}}\n\n` +
     `data: [DONE]\n\n`;
   assert.equal(sse, expected);
@@ -123,4 +124,13 @@ test("an empty reply still produces a well-formed sequence ending with [DONE]", 
     ["response.created", "response.output_item.added", "torri.agent_meta", "response.completed", "[DONE]"]
   );
   assert.ok(sse.endsWith("data: [DONE]\n\n"));
+});
+
+test("the meta says whether an agent turn ran on the engine, and is null when no agent answered", async () => {
+  const engineOf = async (run: () => Promise<any>) =>
+    events(await readAll(agentReplyStream(run, { failText: "Sorry.", id: ID }))).find((e) => e.type === "torri.agent_meta")
+      .engine;
+  assert.equal(await engineOf(async () => ({ text: "From the engine.", viaEngine: true })), true);
+  assert.equal(await engineOf(async () => ({ text: "From the in-app agent." })), false);
+  assert.equal(await engineOf(async () => Promise.reject(new Error("crashed"))), null);
 });

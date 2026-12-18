@@ -467,6 +467,7 @@ function ChatV2({
   const voiceLinesUnsaved = useRef(false);
   const voice = useVoiceMode({
     chatbotId: chatbot.id,
+    threadId: threadID,
     /// a spoken request the voice handed to the bot, or a typed message in
     /// voice mode: the normal send path, so history, plan limits and lead
     /// capture work as for typed chat. The core sends one at a time.
@@ -676,11 +677,12 @@ function ChatV2({
     // Voice mode hears about each reply once: "completed" can fire twice
     // (response.completed, then [DONE]). Ignored while voice mode is off.
     let replyText = "";
+    let replyEngine: boolean | null = null; // for voice mode's latency log (#116)
     let voiceToldDone = false;
     const voiceReplyDone = (text: string) => {
       if (voiceToldDone) return;
       voiceToldDone = true;
-      voice.replyDone(text);
+      voice.replyDone(text, replyEngine);
     };
 
     // The reply's bubble appears with its first words. The stream announces
@@ -710,6 +712,7 @@ function ChatV2({
 
     stream.on("agentMeta", (meta) => {
       currentAgentMeta.current = meta;
+      replyEngine = meta.engine ?? null;
     });
 
     stream.on("requiresAction", ({ responseId, toolCalls }) => {

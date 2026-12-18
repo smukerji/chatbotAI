@@ -12,6 +12,8 @@
 
 /** Audible when the bot's audio level (RMS) is above this. */
 const AUDIBLE_RMS = 0.01;
+/** The visitor counts as speaking when their mic level (RMS, after noise suppression) is above this. */
+const MIC_SPEECH_RMS = 0.02;
 /** Quiet for this long before the bot counts as done speaking (pauses between sentences don't end a turn). */
 const QUIET_MS = 700;
 const LEVEL_POLL_MS = 50;
@@ -24,6 +26,8 @@ export type LiveHandlers = {
   onOutputTranscript: (delta: string) => void;
   onDelegation: (id: string) => void;
   onBotAudio: (playing: boolean) => void;
+  /** The visitor's mic was loud just now (about every 50 ms while they speak); for the latency log. */
+  onMicLoud: () => void;
   /** The session ended without close() being called. `reason` is from OpenAI when it said why. */
   onEnded: (reason: string | null) => void;
 };
@@ -60,7 +64,7 @@ export async function openLiveConnection({
   player.autoplay = true;
   let closing = false;
   let started = false;
-  let levelTimer: ReturnType<typeof setInterval> | null = null;
+  const levelTimers: ReturnType<typeof setInterval>[] = [];
   let disconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   let markStarted: () => void = () => {};
@@ -77,8 +81,7 @@ export async function openLiveConnection({
   };
 
   const teardown = () => {
-    if (levelTimer) clearInterval(levelTimer);
-    levelTimer = null;
+    levelTimers.splice(0).forEach(clearInterval);
     if (disconnectTimer) clearTimeout(disconnectTimer);
     disconnectTimer = null;
     try {
@@ -106,27 +109,35 @@ export async function openLiveConnection({
     else failStart(new VoiceStartError("the voice connection closed"));
   };
 
-  /** Watches the bot's audio level, so the core knows when it is talking. */
-  const watchLevel = (stream: MediaStream) => {
+  /** Samples a stream's level (RMS) every LEVEL_POLL_MS. */
+  const meter = (stream: MediaStream, onLevel: (rms: number, now: number) => void) => {
     const analyser = audio.createAnalyser();
     analyser.fftSize = 512;
     audio.createMediaStreamSource(stream).connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
+    levelTimers.push(
+      setInterval(() => {
+        analyser.getFloatTimeDomainData(samples);
+        let sum = 0;
+        for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+        onLevel(Math.sqrt(sum / samples.length), performance.now());
+      }, LEVEL_POLL_MS)
+    );
+  };
+
+  /** Watches the bot's audio level, so the core knows when it is talking. */
+  const watchLevel = (stream: MediaStream) => {
     let playing = false;
     let lastLoud = 0;
-    levelTimer = setInterval(() => {
-      analyser.getFloatTimeDomainData(samples);
-      let sum = 0;
-      for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
-      const loud = Math.sqrt(sum / samples.length) > AUDIBLE_RMS;
-      const now = performance.now();
+    meter(stream, (rms, now) => {
+      const loud = rms > AUDIBLE_RMS;
       if (loud) lastLoud = now;
       const next = loud || (playing && now - lastLoud < QUIET_MS);
       if (next !== playing) {
         playing = next;
         handlers.onBotAudio(playing);
       }
-    }, LEVEL_POLL_MS);
+    });
   };
 
   pc.addEventListener("track", (e) => {
@@ -147,6 +158,10 @@ export async function openLiveConnection({
     }
   });
   for (const track of mic.getAudioTracks()) pc.addTrack(track, mic);
+  // The same meter on the mic: the end of the visitor's speech, for the latency log (#116).
+  meter(mic, (rms) => {
+    if (rms > MIC_SPEECH_RMS) handlers.onMicLoud();
+  });
 
 
   channel.addEventListener("message", ({ data }) => {

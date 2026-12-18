@@ -40,6 +40,8 @@ type EventMap = {
     leadChangeId?: string | null;
     steps?: { tool: string; ok: boolean; ms: number; note?: string }[];
     ms?: number | null;
+    /** The turn ran on the agent engine (false: the in-app agent; null: unknown). */
+    engine?: boolean | null;
   };
 };
 
@@ -197,6 +199,7 @@ export class ResponseStream {
               leadChangeId: event.leadChangeId ?? null,
               steps: event.steps ?? [],
               ms: event.ms ?? null,
+              engine: typeof event.engine === "boolean" ? event.engine : null,
             });
           }
 

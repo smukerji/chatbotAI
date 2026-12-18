@@ -11,6 +11,7 @@ import {
   type VoiceEvent,
   type VoiceStatus,
 } from "../session";
+import { idleTiming, timingStep, type TimingEvent, type TurnTiming } from "../turn-timing";
 import { openLiveConnection, VoiceStartError, type LiveConnection } from "./live-connection";
 
 /**
@@ -18,10 +19,15 @@ import { openLiveConnection, VoiceStartError, type LiveConnection } from "./live
  * #104): the OpenAI Live connection and the chat stream become core events,
  * and the core's commands are carried out here. All voice decisions live in
  * ../session.ts.
+ *
+ * It also times each answered turn (../turn-timing.ts) and posts the result
+ * to /api/voice/latency, which logs it (#116).
  */
 
 type Options = {
   chatbotId: string;
+  /** The chat thread, for the latency log ("" while it is still being created). */
+  threadId: string;
   /** Sends a message (a spoken request, or typed in voice mode) through the chat's normal send path. Resolves false if it wasn't sent. */
   sendMessage: (text: string, inputMode: InputMode) => Promise<boolean>;
   /** Adds a turn the voice model handled itself (greeting, small talk) to the thread. `question` is "" for a bot-only line. */
@@ -58,7 +64,21 @@ function endedNotice(reason: string | null): string {
   return "Voice mode stopped: the voice connection dropped.";
 }
 
-export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessages, notify }: Options) {
+/** Posts one turn's timing; best effort, and sent even if the page is closing. */
+function reportTiming(chatbotId: string, threadId: string, timing: TurnTiming) {
+  if (!threadId) return;
+  fetch("/api/voice/latency", {
+    method: "POST",
+    keepalive: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chatbotId, threadId, ...timing }),
+  }).catch(() => {});
+}
+
+/** A chat reply as the hook gets it: the core's event, plus where the answer came from (only timed). */
+type HookEvent = VoiceEvent | { type: "replyDone"; text: string; engine: boolean | null };
+
+export function useVoiceMode({ chatbotId, threadId, sendMessage, addExchange, recentMessages, notify }: Options) {
   const [status, setStatus] = useState<VoiceStatus>("idle");
   /** Live captions of what is being said right now, in the order they appeared (visitor and/or bot). */
   const [captions, setCaptions] = useState<VoiceCaption[]>([]);
@@ -68,12 +88,20 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
   const res = useRef<Resources>({});
   /** Bumped by every start and stop, so a start that is still connecting knows it was cancelled. */
   const session = useRef(0);
-  const queue = useRef<VoiceEvent[]>([]);
+  const queue = useRef<HookEvent[]>([]);
   const draining = useRef(false);
 
   // Latest callbacks, so the stable dispatch below never calls a stale closure.
-  const latest = useRef({ sendMessage, addExchange, recentMessages, notify });
-  latest.current = { sendMessage, addExchange, recentMessages, notify };
+  const latest = useRef({ chatbotId, threadId, sendMessage, addExchange, recentMessages, notify });
+  latest.current = { chatbotId, threadId, sendMessage, addExchange, recentMessages, notify };
+
+  const timing = useRef(idleTiming);
+  /** Feeds the turn timing and posts each finished measurement. */
+  const time = useCallback((event: TimingEvent) => {
+    const step = timingStep(timing.current, event);
+    timing.current = step.state;
+    for (const measured of step.measured) reportTiming(latest.current.chatbotId, latest.current.threadId, measured);
+  }, []);
 
   const release = useCallback(() => {
     const { audio, mic, live } = res.current;
@@ -83,13 +111,20 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
     audio?.close().catch(() => {});
   }, []);
 
-  const dispatch = useCallback((event: VoiceEvent) => {
+  const dispatch = useCallback((event: HookEvent) => {
     queue.current.push(event);
     if (draining.current) return; // a command raised an event; it runs after this one
     draining.current = true;
     try {
       while (queue.current.length) {
-        const step = voiceStep(state.current, queue.current.shift()!);
+        const next = queue.current.shift()!;
+        // A reply to a delegation is handed back to the voice in this step.
+        const working = state.current.working;
+        if (next.type === "replyDone" && state.current.status !== "idle" && working?.kind === "delegation") {
+          const engine = "engine" in next ? next.engine : null;
+          time({ type: "handedBack", delegationId: working.id, atMs: performance.now(), engine });
+        }
+        const step = voiceStep(state.current, next);
         state.current = step.state;
         step.commands.forEach(run);
       }
@@ -134,6 +169,7 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
           setStatus(command.status);
           return;
         case "turnOff":
+          time({ type: "stop" });
           setCaptions([]);
           session.current++;
           release();
@@ -141,7 +177,7 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
           return;
       }
     }
-  }, [release]);
+  }, [release, time]);
 
   const start = useCallback(async () => {
     if (state.current.status !== "idle" || res.current.audio) return;
@@ -172,8 +208,15 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
         handlers: {
           onInputTranscript: (delta) => dispatch({ type: "inputTranscript", delta }),
           onOutputTranscript: (delta) => dispatch({ type: "outputTranscript", delta }),
-          onDelegation: (id) => dispatch({ type: "delegation", id }),
-          onBotAudio: (playing) => dispatch({ type: "botAudio", playing }),
+          onDelegation: (id) => {
+            time({ type: "delegation", id, atMs: performance.now() });
+            dispatch({ type: "delegation", id });
+          },
+          onBotAudio: (playing) => {
+            time({ type: "botAudio", playing, atMs: performance.now() });
+            dispatch({ type: "botAudio", playing });
+          },
+          onMicLoud: () => time({ type: "micLoud", atMs: performance.now() }),
           onEnded: (reason) => {
             if (cancelled()) return;
             console.warn("[voice] session ended:", reason ?? "connection lost");
@@ -185,6 +228,7 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
       res.current.live = live;
 
       setStarting(false);
+      time({ type: "start" });
       dispatch({ type: "start", nowMs: performance.now() });
     } catch (err: any) {
       if (cancelled()) return; // stop() already cleaned up
@@ -193,7 +237,7 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
       setStarting(false);
       latest.current.notify(startFailureNotice(err));
     }
-  }, [chatbotId, dispatch, release]);
+  }, [chatbotId, dispatch, release, time]);
 
   const stop = useCallback(() => {
     setStarting(false);
@@ -236,9 +280,10 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
     () => () => {
       session.current++;
       state.current = idleVoiceState;
+      time({ type: "stop" }); // turns already answered are still logged
       release();
     },
-    [release]
+    [release, time]
   );
 
   return {
@@ -253,7 +298,10 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
     typedSend: useCallback((text: string) => dispatch({ type: "typedSend", text }), [dispatch]),
     /** Voice mode is running (not off, not still connecting): typed sends go through typedSend. */
     running,
-    /** The chat stream finished a reply; `text` is the whole reply shown ("" if it failed). */
-    replyDone: useCallback((text: string) => dispatch({ type: "replyDone", text }), [dispatch]),
+    /** The chat stream finished a reply; `text` is the whole reply shown ("" if it failed). `engine`: it came from the agent engine (false: the in-app agent; null: unknown). */
+    replyDone: useCallback(
+      (text: string, engine: boolean | null = null) => dispatch({ type: "replyDone", text, engine }),
+      [dispatch]
+    ),
   };
 }

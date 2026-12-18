@@ -23,6 +23,8 @@ export type ReplyFinal = {
   pendingApprovalId?: string;
   leadChangeId?: string;
   ms?: number;
+  /** The turn ran on the agent engine; false for the in-app agent. Sent as `engine` (null when no agent answered). */
+  viaEngine?: boolean;
 };
 
 /** What a streamed agent turn resolves to: the whole reply text plus its final details. */
@@ -50,7 +52,7 @@ export function agentReplyStream(
     .then(
       (result) => {
         chunks.push(unsentTail(chunks.sent, result.text));
-        return result;
+        return { ...result, viaEngine: result.viaEngine === true };
       },
       (err): ReplyFinal => {
         // Sent as normal text so every widget shows it; an SSE error event only
@@ -127,6 +129,7 @@ export function replyEventStream(
         leadChangeId: result.leadChangeId ?? null,
         steps: result.steps ?? [],
         ms: result.ms ?? null,
+        engine: result.viaEngine ?? null,
       });
       send({ type: "response.completed", response: { id, output: [] } });
       controller.enqueue(encoder.encode("data: [DONE]\n\n"));
