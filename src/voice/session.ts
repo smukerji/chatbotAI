@@ -25,10 +25,13 @@
  *    so the last words of a question often arrive after the bot has started
  *    answering. Everything heard by then is the turn's question.
  *  - A turn the bot handled by itself (greeting, small talk) is added to the
- *    thread. A delegated turn ("let me check") and the spoken version of an
- *    answer already in the chat are not, so nothing shows twice. A turn with
- *    nothing new heard continues the one before (a pause mid-sentence splits
- *    a turn in two), so it is kept or left out like that one.
+ *    thread, and so is a delegated turn's acknowledgement ("let me check")
+ *    as a bot line. The spoken version of an answer already in the chat is
+ *    not, and shows no caption: the voice says the answer word for word
+ *    from its start, so the answer's bubble already shows what is being
+ *    said. A turn with nothing new heard continues the one before (a pause
+ *    mid-sentence splits a turn in two), so it is kept or left out like
+ *    that one.
  *  - Status: speaking while the bot's audio plays, thinking while the chat
  *    is working on an answer, listening otherwise.
  *  - Voice mode turns itself off (a Live session is billed per minute, and a
@@ -132,14 +135,16 @@ export const MAX_LENGTH_NOTICE = `Voice mode turned off after ${MAX_SESSION_MS /
 
 /** A commentary append is limited to 500 tokens; this stays well under it. */
 export const MAX_ANSWER_CHARS = 1500;
+/** How much of a chat answer the voice reads out (about 40 s); the rest is left to the chat. */
+export const SPOKEN_ANSWER_CHARS = 600;
 
 export const GREETING =
   "The visitor just turned on voice mode. Greet them in one short sentence and ask how you can help.";
 
 type Step = { state: VoiceState; commands: VoiceCommand[] };
 
-/** Markdown and links as words worth saying; links stay in the chat. */
-export function speakable(text: string): string {
+/** Markdown and links as words worth saying; links stay in the chat. Lines end as sentences, so list items are said with a pause. */
+export function speakable(text: string, maxChars = MAX_ANSWER_CHARS): string {
   let out = text
     .replace(/```[\s\S]*?```/g, " (code is in the chat) ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
@@ -147,24 +152,29 @@ export function speakable(text: string): string {
     .replace(/\bhttps?:\/\/\S+/g, "(link in the chat)")
     .replace(/[*_`#>]+/g, "")
     .replace(/^\s*[-•]\s+/gm, "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, i, lines) => (i < lines.length - 1 && !/[.?!:;,)]$/.test(line) ? `${line}.` : line))
+    .join(" ")
     .replace(/\s+/g, " ")
     .trim();
-  if (out.length > MAX_ANSWER_CHARS) {
-    const cut = out.slice(0, MAX_ANSWER_CHARS);
+  if (out.length > maxChars) {
+    const cut = out.slice(0, maxChars);
     const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
-    out = (end > MAX_ANSWER_CHARS / 2 ? cut.slice(0, end + 1) : cut) + " (The rest is in the chat.)";
+    out = (end > maxChars / 2 ? cut.slice(0, end + 1) : cut) + " (The rest is in the chat.)";
   }
   return out;
 }
 
 function answerCommentary(job: Job, reply: string): VoiceCommand | null {
-  const answer = speakable(reply);
+  const answer = speakable(reply, SPOKEN_ANSWER_CHARS);
   if (job.kind === "delegation") {
     return {
       type: "appendCommentary",
       delegationId: job.id,
       content: answer
-        ? `The business's answer (also shown to the visitor in the chat): ${answer}`
+        ? `The business's answer, shown to the visitor in the chat. Say it to them word for word, exactly as written, without adding to it or rephrasing it: ${answer}`
         : "The answer couldn't be found just now. Tell the visitor briefly and suggest they try again or type the question.",
     };
   }
@@ -172,7 +182,7 @@ function answerCommentary(job: Job, reply: string): VoiceCommand | null {
   return {
     type: "appendCommentary",
     delegationId: null,
-    content: `The visitor typed in the chat: "${job.text.slice(0, 300)}". The answer they were shown: ${answer}`,
+    content: `The visitor typed in the chat: "${job.text.slice(0, 300)}". The answer they were shown, to say to them word for word, exactly as written: ${answer}`,
   };
 }
 
@@ -202,8 +212,9 @@ function clearCaption(state: VoiceState, commands: VoiceCommand[], who?: Caption
 /** Ends the bot turn being spoken, adding it to the thread if the voice model handled it itself. */
 function closeTurn(state: VoiceState, commands: VoiceCommand[]): VoiceState {
   if (!state.said.trim()) return state;
-  const question = state.turnReason === "answer" ? "" : state.heard.trim();
-  const inChat = state.turnReason !== null || (!question && state.lastInChat);
+  // An acknowledgement's question is already in the chat (sent as a voice message): it is a bot line.
+  const question = state.turnReason === null ? state.heard.trim() : "";
+  const inChat = state.turnReason === "answer" || (state.turnReason === null && !question && state.lastInChat);
   if (!inChat) commands.push({ type: "addExchange", question, answer: state.said.trim() });
   // Words heard by the end of an acknowledgement are the tail of the question
   // just sent to the chat: dropped with it. Words heard while an answer is
@@ -311,17 +322,21 @@ function stepOnce(state: VoiceState, event: VoiceEvent): Step {
       if (!event.delta) return { state, commands };
       let next = state;
       if (!next.said) {
-        const reason: InChatReason = next.ackDue ? "ack" : next.answerDue > 0 ? "answer" : null;
+        // Nothing new heard after a spoken answer (and none due): the rest of it, after a pause.
+        const answerStarts = !next.ackDue && next.answerDue > 0;
+        const continuesAnswer = !next.ackDue && !answerStarts && next.lastInChat && !next.heard.trim();
+        const reason: InChatReason = next.ackDue ? "ack" : answerStarts || continuesAnswer ? "answer" : null;
         next = {
           ...next,
           turnReason: reason,
           ackDue: false,
-          answerDue: reason === "answer" ? next.answerDue - 1 : next.answerDue,
+          answerDue: answerStarts ? next.answerDue - 1 : next.answerDue,
         };
       }
       const said = next.said + event.delta;
       next = { ...next, said };
-      if (said.trim()) next = showCaption(next, commands, "bot", said.trim());
+      // A spoken answer's words are in its chat bubble already.
+      if (said.trim() && next.turnReason !== "answer") next = showCaption(next, commands, "bot", said.trim());
       return settle(next, commands);
     }
 
@@ -360,8 +375,8 @@ function stepOnce(state: VoiceState, event: VoiceEvent): Step {
       let next: VoiceState = { ...state, working: null };
       if (commentary) {
         commands.push(commentary);
-        // With no acknowledgement spoken yet, the answer takes the turn ackDue already covers.
-        next = next.ackDue ? next : { ...next, answerDue: next.answerDue + 1 };
+        // With no acknowledgement spoken yet, the next bot turn is this answer, not one.
+        next = { ...next, ackDue: false, answerDue: next.answerDue + 1 };
       }
       next = pump(next, commands);
       return settle(next, commands);

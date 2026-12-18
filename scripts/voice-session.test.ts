@@ -14,6 +14,7 @@ import {
   MAX_LENGTH_NOTICE,
   QUIET_NOTICE,
   SILENCE_MS,
+  SPOKEN_ANSWER_CHARS,
   idleVoiceState,
   speakable,
   voiceStep,
@@ -126,17 +127,20 @@ test("a delegated question goes through the chat as a voice message, and its ans
   assert.deepEqual(statuses(asked), ["thinking"]);
 
   const ack = s.speak("Let me check that.");
-  assert.deepEqual(exchanges(ack), [], "the acknowledgement isn't a chat line");
+  assert.deepEqual(exchanges(ack), [["", "Let me check that."]], "the acknowledgement stays in the thread as a bot line");
   assert.deepEqual(statuses(ack), ["speaking", "thinking"]);
 
   const answered = s.send({ type: "replyDone", text: "We're open **9am to 5pm**, Monday to Friday." });
   const [commentary] = ofType(answered, "appendCommentary");
   assert.equal(commentary.delegationId, "d1");
+  assert.match(commentary.content, /word for word/);
   assert.match(commentary.content, /We're open 9am to 5pm, Monday to Friday\./);
   assert.deepEqual(statuses(answered), ["listening"]);
 
-  const said = s.speak("We're open nine to five on weekdays.");
+  const said = s.speak("We're open 9am to 5pm, Monday to Friday.");
   assert.deepEqual(exchanges(said), [], "the chat already shows the answer");
+  assert.deepEqual(ofType(said, "showCaption"), [], "no caption: the answer's bubble shows the words being said");
+  assert.deepEqual(statuses(said), ["speaking", "listening"]);
 });
 
 test("a delegation after the bot has started its acknowledgement still sends what the visitor asked", () => {
@@ -145,7 +149,7 @@ test("a delegation after the bot has started its acknowledgement still sends wha
   s.send({ type: "botAudio", playing: true }, { type: "outputTranscript", delta: "Sure, one moment." });
   const out = s.send({ type: "delegation", id: "d1" }, { type: "botAudio", playing: false });
   assert.deepEqual(sends(out), [["Can I book a table?", "voice"]]);
-  assert.deepEqual(exchanges(out), []);
+  assert.deepEqual(exchanges(out), [["", "Sure, one moment."]]);
 });
 
 test("with no acknowledgement spoken, the answer's spoken version is still kept out, and later small talk isn't", () => {
@@ -206,6 +210,7 @@ test("a typed message in voice mode goes through the chat as text, and its answe
   const [commentary] = ofType(done, "appendCommentary");
   assert.equal(commentary.delegationId, null);
   assert.match(commentary.content, /typed in the chat: "my email is a@b.co"/);
+  assert.match(commentary.content, /word for word/);
   assert.match(commentary.content, /Thanks, noted\./);
   assert.deepEqual(exchanges(s.speak("Got it, thanks!")), []);
 });
@@ -241,7 +246,7 @@ test("words the visitor says over a spoken answer start the next turn", () => {
   s.send({ type: "replyDone", text: "9 to 5." });
   s.send({ type: "botAudio", playing: true }, { type: "outputTranscript", delta: "We're open nine to five." });
   const over = s.hear("Okay");
-  assert.deepEqual(ofType(over, "showCaption"), [], "while the answer is spoken, its caption has the screen");
+  assert.deepEqual(ofType(over, "showCaption"), [], "nothing new shows while the answer is spoken");
   const answered = s.send({ type: "botAudio", playing: false });
   assert.deepEqual(exchanges(answered), []);
   assert.deepEqual(
@@ -263,14 +268,18 @@ test("the late tail of a question already sent to the chat never shows as a capt
   const done = s.send({ type: "botAudio", playing: false });
   assert.deepEqual(ofType(done, "showCaption"), []);
   assert.deepEqual(cleared(done), ["bot"]);
+  assert.deepEqual(exchanges(done), [["", "Let me check."]], "the acknowledgement alone, without the tail");
 });
 
 test("a pause mid-turn splits it, and the second part is treated like the first", () => {
   const s = session();
-  // A delegated turn's acknowledgement, spoken in two goes: neither part is a chat line.
+  // A delegated turn's acknowledgement, spoken in two goes: both parts are bot lines.
   s.hear("What are your hours?");
   s.send({ type: "delegation", id: "d1" });
-  assert.deepEqual(exchanges([...s.speak("Sure —"), ...s.speak(" let me check our hours.")]), []);
+  assert.deepEqual(exchanges([...s.speak("Sure —"), ...s.speak(" let me check our hours.")]), [
+    ["", "Sure —"],
+    ["", "let me check our hours."],
+  ]);
   // Small talk in two goes: both parts are kept.
   s.send({ type: "replyDone", text: "9 to 5." });
   s.speak("Nine to five.");
@@ -416,7 +425,7 @@ test("after an automatic turn-off, a late answer does nothing and voice mode can
 test("speakable turns markdown into words and leaves links and code to the chat", () => {
   assert.equal(speakable("**Bold** and _it_ [our menu](https://x.co/menu)."), "Bold and it our menu.");
   assert.equal(speakable("See https://x.co/a?b=1 now"), "See (link in the chat) now");
-  assert.equal(speakable("# Title\n- one\n- two"), "Title one two");
+  assert.equal(speakable("# Title\n- one\n- two"), "Title. one. two");
   assert.match(speakable("Run:\n```js\nx()\n```"), /code is in the chat/);
 });
 
@@ -425,4 +434,40 @@ test("speakable cuts a long answer at a sentence and says the rest is in the cha
   const out = speakable(long);
   assert.ok(out.length <= MAX_ANSWER_CHARS + 40);
   assert.match(out, /sentence\. \(The rest is in the chat\.\)$/);
+});
+
+test("a long answer is said word for word from its start, then points to the chat", () => {
+  const s = session();
+  s.hear("What products do you sell?");
+  s.send({ type: "delegation", id: "d1" });
+  const items = Array.from({ length: 12 }, (_, i) =>
+    `${i + 1}. **Item ${i + 1}**\n   - Price: ${50 + i}.00 HKD\n   - Description: A fresh dish made today.`
+  ).join("\n");
+  const [commentary] = ofType(
+    s.send({ type: "replyDone", text: `Here are the products available in the store:\n\n${items}` }),
+    "appendCommentary"
+  );
+  assert.match(commentary.content, /word for word/);
+  assert.match(
+    commentary.content,
+    /Here are the products available in the store: 1\. Item 1\. Price: 50\.00 HKD\. Description: A fresh dish made today\. 2\. Item 2\./
+  );
+  const spoken = commentary.content.slice(commentary.content.indexOf("Here are"));
+  assert.ok(spoken.length <= SPOKEN_ANSWER_CHARS + 40, `${spoken.length} chars`);
+  assert.match(spoken, /\. \(The rest is in the chat\.\)$/);
+});
+
+test("a spoken answer split by pauses shows no caption for any part, and adds nothing", () => {
+  const s = session();
+  s.hear("What products do you sell?");
+  s.send({ type: "delegation", id: "d1" });
+  s.speak("Sure, let me check.");
+  s.send({ type: "replyDone", text: "Here are our products: a Buddha Bowl. A quiche." });
+  const parts = [...s.speak("Here are our products:"), ...s.speak(" a Buddha Bowl."), ...s.speak(" A quiche.")];
+  assert.deepEqual(ofType(parts, "showCaption"), []);
+  assert.deepEqual(exchanges(parts), []);
+  s.hear("Thanks");
+  const next = s.speak("You're welcome!");
+  assert.deepEqual(ofType(next, "showCaption").map((c) => c.who), ["bot"], "the next small talk is captioned again");
+  assert.deepEqual(exchanges(next), [["Thanks", "You're welcome!"]]);
 });

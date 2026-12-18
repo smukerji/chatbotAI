@@ -465,6 +465,8 @@ function ChatV2({
   const voiceModeOffered = !isPopUp || voiceSetting.enabled;
   /// voice lines (greetings, small talk) added since history was last saved
   const voiceLinesUnsaved = useRef(false);
+  /// a reply's bubble is on screen and its text is still arriving
+  const replyBubbleOpen = useRef(false);
   const voice = useVoiceMode({
     chatbotId: chatbot.id,
     threadId: threadID,
@@ -475,16 +477,21 @@ function ChatV2({
       if (loading) return Promise.resolve(false); // a reply is still on its way
       return submitMessage(text, inputMode);
     },
-    /// greetings and small talk the voice answered by itself: shown in the
-    /// thread (on messagesTime too, so the next history save keeps them)
+    /// greetings, small talk and "let me check" lines the voice said itself:
+    /// shown in the thread (on messagesTime too, so the next history save
+    /// keeps them). While a reply's bubble is still filling, they go just
+    /// before it: its text is added to the last message.
     addExchange: (question, answer) => {
       const time = getDate();
       const lines: any[] = [
         ...(question ? [{ role: "user", content: question, inputMode: "voice" }] : []),
         ...(answer ? [{ role: "assistant", content: answer }] : []),
       ];
-      setMessages((prev: any) => [...prev, ...lines]);
-      setMessagesTime((prev: any) => [...prev, ...lines.map((line) => ({ ...line, messageTime: time }))]);
+      const beforeLast = replyBubbleOpen.current;
+      const add = (prev: any[], added: any[]) =>
+        beforeLast ? [...prev.slice(0, -1), ...added, ...prev.slice(-1)] : [...prev, ...added];
+      setMessages((prev: any) => add(prev, lines));
+      setMessagesTime((prev: any) => add(prev, lines.map((line) => ({ ...line, messageTime: time }))));
       voiceLinesUnsaved.current = true;
     },
     recentMessages: () =>
@@ -709,6 +716,9 @@ function ChatV2({
     stream.on("completed", showBubble);
     stream.on("completed", () => voiceReplyDone(replyText));
     stream.on("error", () => voiceReplyDone(""));
+    // Registered after the handlers above, so a bubble shown on "completed" is closed too.
+    stream.on("completed", () => (replyBubbleOpen.current = false));
+    stream.on("error", () => (replyBubbleOpen.current = false));
 
     stream.on("agentMeta", (meta) => {
       currentAgentMeta.current = meta;
@@ -901,6 +911,7 @@ function ChatV2({
   const handleTextCreated = () => {
     setLoading(false);
     appendMessage("assistant", "");
+    replyBubbleOpen.current = true;
   };
 
   // textDelta - append text to last assistant message
