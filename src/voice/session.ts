@@ -14,6 +14,8 @@
  *
  *  - Visitor speech builds up `heard` and shows as a live caption.
  *  - Bot speech builds up `said` for the current bot turn, captioned too.
+ *    The visitor's caption stays up while the bot answers (still taking
+ *    their late words), and both become thread lines when the turn closes.
  *  - A delegation sends what was heard as a voice message. One chat message
  *    at a time: others wait in line.
  *  - A typed message in voice mode goes the same way, and its answer is
@@ -64,7 +66,7 @@ export type VoiceCommand =
   | { type: "sendMessage"; text: string; inputMode: InputMode }
   | { type: "appendCommentary"; delegationId: string | null; content: string }
   | { type: "showCaption"; who: CaptionSpeaker; text: string }
-  | { type: "clearCaption" }
+  | { type: "clearCaption"; who: CaptionSpeaker }
   /** A turn the voice model handled itself, for the chat thread. `question` is "" for a bot-only line, `answer` "" for a visitor-only one. */
   | { type: "addExchange"; question: string; answer: string }
   | { type: "setStatus"; status: VoiceStatus }
@@ -90,7 +92,8 @@ export type VoiceState = {
   readonly answerDue: number;
   /** The visitor's last question, for a delegation that comes after it was answered. */
   readonly lastQuestion: string;
-  readonly caption: CaptionSpeaker | null;
+  /** Captions on screen, in the order they appeared. */
+  readonly captions: readonly CaptionSpeaker[];
   readonly botAudible: boolean;
   /** Sent to the chat, waiting for its reply. */
   readonly working: Job | null;
@@ -110,7 +113,7 @@ export const idleVoiceState: VoiceState = {
   ackDue: false,
   answerDue: 0,
   lastQuestion: "",
-  caption: null,
+  captions: [],
   botAudible: false,
   working: null,
   queue: [],
@@ -183,10 +186,17 @@ function settle(state: VoiceState, commands: VoiceCommand[]): Step {
   return { state: { ...state, status }, commands: [...commands, { type: "setStatus", status }] };
 }
 
-function clearCaption(state: VoiceState, commands: VoiceCommand[]): VoiceState {
-  if (!state.caption) return state;
-  commands.push({ type: "clearCaption" });
-  return { ...state, caption: null };
+function showCaption(state: VoiceState, commands: VoiceCommand[], who: CaptionSpeaker, text: string): VoiceState {
+  commands.push({ type: "showCaption", who, text });
+  return state.captions.includes(who) ? state : { ...state, captions: [...state.captions, who] };
+}
+
+/** Clears one caption, or all of them. */
+function clearCaption(state: VoiceState, commands: VoiceCommand[], who?: CaptionSpeaker): VoiceState {
+  const gone = state.captions.filter((c) => !who || c === who);
+  if (!gone.length) return state;
+  for (const c of gone) commands.push({ type: "clearCaption", who: c });
+  return { ...state, captions: state.captions.filter((c) => !gone.includes(c)) };
 }
 
 /** Ends the bot turn being spoken, adding it to the thread if the voice model handled it itself. */
@@ -206,6 +216,9 @@ function closeTurn(state: VoiceState, commands: VoiceCommand[]): VoiceState {
     lastInChat: inChat,
     lastQuestion: question && !inChat ? question : state.lastQuestion,
   };
+  // What the visitor said over a spoken answer is the next turn's start: it shows now.
+  const kept = next.heard.trim();
+  if (kept) return showCaption(clearCaption(next, commands, "bot"), commands, "visitor", kept);
   return clearCaption(next, commands);
 }
 
@@ -285,11 +298,12 @@ function stepOnce(state: VoiceState, event: VoiceEvent): Step {
       if (!event.delta) return { state, commands };
       const heard = state.heard + event.delta;
       let next: VoiceState = { ...state, heard };
-      // While the bot talks its caption stays; late words of the question still count.
-      if (!state.said && heard.trim()) {
-        commands.push({ type: "showCaption", who: "visitor", text: heard.trim() });
-        next = { ...next, caption: "visitor" };
-      }
+      // A caption already up keeps growing (late words of the question). One
+      // doesn't start while the bot talks: those words are either the tail of
+      // a question already sent to the chat, or said over an answer (shown
+      // when it ends).
+      const showing = state.captions.includes("visitor");
+      if (heard.trim() && (showing || !state.said)) next = showCaption(next, commands, "visitor", heard.trim());
       return settle(next, commands);
     }
 
@@ -306,8 +320,9 @@ function stepOnce(state: VoiceState, event: VoiceEvent): Step {
         };
       }
       const said = next.said + event.delta;
-      if (said.trim()) commands.push({ type: "showCaption", who: "bot", text: said.trim() });
-      return settle({ ...next, said, caption: said.trim() ? "bot" : next.caption }, commands);
+      next = { ...next, said };
+      if (said.trim()) next = showCaption(next, commands, "bot", said.trim());
+      return settle(next, commands);
     }
 
     case "delegation": {
@@ -319,7 +334,7 @@ function stepOnce(state: VoiceState, event: VoiceEvent): Step {
         lastQuestion: text,
         ...(state.said ? { turnReason: state.turnReason ?? "ack" } : { ackDue: true }),
       };
-      if (next.caption === "visitor") next = clearCaption(next, commands);
+      next = clearCaption(next, commands, "visitor");
       if (!text) {
         commands.push({
           type: "appendCommentary",

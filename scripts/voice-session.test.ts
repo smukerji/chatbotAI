@@ -59,6 +59,7 @@ const ofType = <T extends VoiceCommand["type"]>(cmds: VoiceCommand[], type: T) =
 
 const statuses = (cmds: VoiceCommand[]) => ofType(cmds, "setStatus").map((c) => c.status);
 const sends = (cmds: VoiceCommand[]) => ofType(cmds, "sendMessage").map((c) => [c.text, c.inputMode]);
+const cleared = (cmds: VoiceCommand[]) => ofType(cmds, "clearCaption").map((c) => c.who).sort();
 const exchanges = (cmds: VoiceCommand[]) => ofType(cmds, "addExchange").map((c) => [c.question, c.answer]);
 
 test("start listens and asks the voice to greet the visitor", () => {
@@ -109,9 +110,10 @@ test("small talk the voice answers itself goes into the thread when the bot fini
   const during = s.send({ type: "botAudio", playing: true }, { type: "outputTranscript", delta: "You're welcome!" });
   assert.deepEqual(ofType(during, "showCaption").map((c) => [c.who, c.text]), [["bot", "You're welcome!"]]);
   assert.deepEqual(exchanges(during), []);
+  assert.deepEqual(cleared(during), [], "the visitor's words stay on screen while the bot answers");
   const done = s.send({ type: "botAudio", playing: false });
   assert.deepEqual(exchanges(done), [["Thanks so much!", "You're welcome!"]]);
-  assert.equal(ofType(done, "clearCaption").length, 1);
+  assert.deepEqual(cleared(done), ["bot", "visitor"], "both captions become thread lines together");
   assert.deepEqual(statuses(done), ["listening"]);
 });
 
@@ -120,7 +122,7 @@ test("a delegated question goes through the chat as a voice message, and its ans
   s.hear("What are", " your hours?");
   const asked = s.send({ type: "delegation", id: "d1" });
   assert.deepEqual(sends(asked), [["What are your hours?", "voice"]]);
-  assert.equal(ofType(asked, "clearCaption").length, 1, "the question now shows as a chat message");
+  assert.deepEqual(cleared(asked), ["visitor"], "the question now shows as a chat message");
   assert.deepEqual(statuses(asked), ["thinking"]);
 
   const ack = s.speak("Let me check that.");
@@ -221,7 +223,12 @@ test("the last words of a question can arrive after the bot starts answering; th
   s.hear("Okay,", " thank you", " so");
   s.send({ type: "botAudio", playing: true }, { type: "outputTranscript", delta: "You're" });
   const late = s.hear(" much");
-  assert.deepEqual(ofType(late, "showCaption"), [], "the bot's caption stays while it talks");
+  assert.deepEqual(
+    ofType(late, "showCaption").map((c) => [c.who, c.text]),
+    [["visitor", "Okay, thank you so much"]],
+    "the visitor's caption stays up and keeps their late words"
+  );
+  assert.deepEqual(cleared(late), []);
   const out = s.send({ type: "outputTranscript", delta: " welcome." }, { type: "botAudio", playing: false });
   assert.deepEqual(exchanges(out), [["Okay, thank you so much", "You're welcome."]]);
 });
@@ -233,11 +240,29 @@ test("words the visitor says over a spoken answer start the next turn", () => {
   s.speak("Let me check.");
   s.send({ type: "replyDone", text: "9 to 5." });
   s.send({ type: "botAudio", playing: true }, { type: "outputTranscript", delta: "We're open nine to five." });
-  s.hear("Okay");
+  const over = s.hear("Okay");
+  assert.deepEqual(ofType(over, "showCaption"), [], "while the answer is spoken, its caption has the screen");
   const answered = s.send({ type: "botAudio", playing: false });
   assert.deepEqual(exchanges(answered), []);
+  assert.deepEqual(
+    ofType(answered, "showCaption").map((c) => [c.who, c.text]),
+    [["visitor", "Okay"]],
+    "what they said over the answer shows once it ends"
+  );
   s.hear(", thanks");
   assert.deepEqual(exchanges(s.speak("You're welcome!")), [["Okay, thanks", "You're welcome!"]]);
+});
+
+test("the late tail of a question already sent to the chat never shows as a caption", () => {
+  const s = session();
+  s.hear("What are your");
+  s.send({ type: "delegation", id: "d1" });
+  s.send({ type: "botAudio", playing: true }, { type: "outputTranscript", delta: "Let me check." });
+  const tail = s.hear(" hours?");
+  assert.deepEqual(ofType(tail, "showCaption"), []);
+  const done = s.send({ type: "botAudio", playing: false });
+  assert.deepEqual(ofType(done, "showCaption"), []);
+  assert.deepEqual(cleared(done), ["bot"]);
 });
 
 test("a pause mid-turn splits it, and the second part is treated like the first", () => {
@@ -271,7 +296,7 @@ test("stop keeps the turn in progress, clears the caption, and turns off with th
   s.send({ type: "botAudio", playing: true }, { type: "outputTranscript", delta: "Hello!" });
   const out = s.send({ type: "stop", notice: "Voice mode ended." });
   assert.deepEqual(exchanges(out), [["Hi", "Hello!"]]);
-  assert.equal(ofType(out, "clearCaption").length, 1);
+  assert.deepEqual(cleared(out), ["bot", "visitor"]);
   assert.deepEqual(statuses(out), ["idle"]);
   assert.deepEqual(ofType(out, "turnOff"), [{ type: "turnOff", notice: "Voice mode ended." }]);
 });
@@ -280,7 +305,7 @@ test("stop clears a visitor caption that is showing, and keeps what the bot neve
   const s = session();
   s.hear("one more thing");
   const out = s.send({ type: "stop" });
-  assert.equal(ofType(out, "clearCaption").length, 1);
+  assert.deepEqual(cleared(out), ["visitor"]);
   assert.deepEqual(exchanges(out), [["one more thing", ""]]);
 });
 

@@ -60,8 +60,8 @@ function endedNotice(reason: string | null): string {
 
 export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessages, notify }: Options) {
   const [status, setStatus] = useState<VoiceStatus>("idle");
-  /** Who is talking right now and what they've said, or null when no caption is showing. */
-  const [caption, setCaption] = useState<VoiceCaption | null>(null);
+  /** Live captions of what is being said right now, in the order they appeared (visitor and/or bot). */
+  const [captions, setCaptions] = useState<VoiceCaption[]>([]);
   const [starting, setStarting] = useState(false);
 
   const state = useRef(idleVoiceState);
@@ -115,11 +115,17 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
             content: command.content,
           });
           return;
-        case "showCaption":
-          setCaption({ who: command.who, text: command.text });
+        case "showCaption": {
+          const { who, text } = command;
+          setCaptions((prev) =>
+            prev.some((c) => c.who === who)
+              ? prev.map((c) => (c.who === who ? { who, text } : c))
+              : [...prev, { who, text }]
+          );
           return;
+        }
         case "clearCaption":
-          setCaption(null);
+          setCaptions((prev) => prev.filter((c) => c.who !== command.who));
           return;
         case "addExchange":
           latest.current.addExchange(command.question, command.answer);
@@ -128,7 +134,7 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
           setStatus(command.status);
           return;
         case "turnOff":
-          setCaption(null);
+          setCaptions([]);
           session.current++;
           release();
           if (command.notice) latest.current.notify(command.notice);
@@ -238,7 +244,7 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
   return {
     status,
     starting,
-    caption,
+    captions,
     /** Voice mode is on, or turning on. */
     active: starting || status !== "idle",
     start,

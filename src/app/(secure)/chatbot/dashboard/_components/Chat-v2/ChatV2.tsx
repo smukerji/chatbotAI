@@ -583,7 +583,7 @@ function ChatV2({
         chatWindowRef.current?.scrollTo(0, chatWindowRef.current.scrollHeight);
       }, 50);
     }
-  }, [response, messages, loading, voice.caption]);
+  }, [response, messages, loading, voice.captions]);
 
   /// `countMessage`: false when saving voice lines only (no message was sent)
   async function storeHistory(prevMessages: any, { countMessage = true } = {}) {
@@ -683,13 +683,28 @@ function ChatV2({
       voice.replyDone(text);
     };
 
-    stream.on("textCreated", () => {
+    // The reply's bubble appears with its first words. The stream announces
+    // the message as soon as the turn starts, often seconds before any text
+    // (the agent is still looking things up); until then the typing dots stay.
+    let bubbleDue = false;
+    const showBubble = () => {
+      if (!bubbleDue) return;
+      bubbleDue = false;
       handleTextCreated();
+    };
+
+    stream.on("textCreated", () => {
+      bubbleDue = true;
     });
     stream.on("textDelta", (delta: any) => {
       if (delta?.value != null) replyText += delta.value;
+      if (delta?.value) showBubble();
+      if (bubbleDue) return; // nothing to show yet
       handleTextDelta(delta);
     });
+    // A reply with no text (e.g. only an agent trace) still gets its message,
+    // before the handlers below attach sources and metadata to it.
+    stream.on("completed", showBubble);
     stream.on("completed", () => voiceReplyDone(replyText));
     stream.on("error", () => voiceReplyDone(""));
 
@@ -1637,13 +1652,16 @@ function ChatV2({
         <div
           className={`messages-section ${iframeLoaded ? "iframe" : ""} ${
             innerWidth && "embed-messages-section"
-          }`}
+          } ${voice.active ? "voice-on" : ""}`}
+          data-voice-status={voice.active ? (voice.starting ? "starting" : voice.status) : undefined}
           style={{
             backgroundColor: botSettings?.theme === "dark" ? "black" : "",
             // When showChatbotDetails is false, force 30% width; otherwise let SCSS handle sizing
             ...(!showChatbotDetails && !isMobileDevice ? { width: "30%" } : {}),
           }}
         >
+          {/* Voice mode's ambient glow, behind everything; it follows the status (voice-mode.scss). */}
+          {voice.active && <div className="voice-ambient" aria-hidden="true" />}
           <div className="header">
             <div className="chatbot-name-container">
               <Image
@@ -1736,7 +1754,7 @@ function ChatV2({
                         marginTop:
                           `${messagesTime[index]?.messageType}` === "initial"
                             ? "10px"
-                            : "0",
+                            : undefined, // voice-mode.scss spaces back-to-back bot bubbles
 
                         position:
                           messagesTime[index]?.messageType === "initial"
@@ -1856,35 +1874,33 @@ function ChatV2({
                   </div>
                 );
             })}
-            {/* Voice mode live caption: what the bot is saying right now. Its
-                turn is added to the thread (or is already there as the
-                chat's answer) when it finishes. */}
-            {voice.caption?.who === "bot" && (
-              <div className="assistant-message-container voice-caption">
-                <div className="assistant-message" aria-live="polite">
-                  {voice.caption.text}
+            {/* Voice mode live captions: what the visitor and the bot are
+                saying right now, in the order they started. The visitor's
+                stays up while the bot answers; both become thread lines when
+                the turn ends (a spoken request leaves sooner, as a message). */}
+            {voice.captions.map((caption) =>
+              caption.who === "bot" ? (
+                <div key="bot" className="assistant-message-container voice-caption">
+                  <div className="assistant-message" aria-live="polite">
+                    {caption.text}
+                  </div>
                 </div>
-                <div className="time">Speaking…</div>
-              </div>
-            )}
-            {/* Voice mode live caption: what the person is saying right now.
-                Cleared when it is sent as a message or the bot answers. */}
-            {voice.caption?.who === "visitor" && (
-              <div className="user-message-container voice-caption">
-                <div
-                  className="user-message"
-                  aria-live="polite"
-                  style={{
-                    backgroundColor: botSettings?.userMessageColor
-                      ? botSettings?.userMessageColor
-                      : userMessageColor,
-                  }}
-                >
-                  <VoiceInputMarker />
-                  {voice.caption.text}
+              ) : (
+                <div key="visitor" className="user-message-container voice-caption">
+                  <div
+                    className="user-message"
+                    aria-live="polite"
+                    style={{
+                      backgroundColor: botSettings?.userMessageColor
+                        ? botSettings?.userMessageColor
+                        : userMessageColor,
+                    }}
+                  >
+                    <VoiceInputMarker />
+                    {caption.text}
+                  </div>
                 </div>
-                <div className="time">You&apos;re speaking…</div>
-              </div>
+              )
             )}
             {loading == false &&
               // isPopUp &&
@@ -2164,20 +2180,18 @@ function ChatV2({
               role="status"
               aria-live="polite"
             >
-              <span className="voice-status-dot" aria-hidden="true" />
+              <span className="voice-wave" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
               <span className="voice-status-label">
                 {voice.starting
                   ? "Starting voice mode…"
                   : VOICE_STATUS_LABEL[voice.status]}
               </span>
-              <button
-                type="button"
-                className="voice-stop-btn"
-                onClick={voice.stop}
-              >
-                <Square size={10} fill="currentColor" aria-hidden="true" />
-                Stop
-              </button>
             </div>
           )}
           <div
@@ -2265,12 +2279,19 @@ function ChatV2({
                     type="button"
                     className="icon voice-mode-btn"
                     aria-pressed={voice.active}
-                    aria-label={voice.active ? "Stop voice mode" : "Start voice mode"}
-                    title={voice.active ? "Stop voice mode" : "Talk to your assistant (voice mode)"}
+                    aria-label={voice.active ? "End voice mode" : "Start voice mode"}
+                    title={voice.active ? "End voice mode" : "Talk to your assistant (voice mode)"}
                     onClick={() => (voice.active ? voice.stop() : voice.start())}
                     disabled={!threadID}
                   >
-                    <AudioLines size={24} aria-hidden="true" />
+                    {voice.active ? (
+                      <>
+                        <Square size={12} fill="currentColor" aria-hidden="true" />
+                        <span className="voice-end-label">End</span>
+                      </>
+                    ) : (
+                      <AudioLines size={24} aria-hidden="true" />
+                    )}
                   </button>
                 )}
                 <button
