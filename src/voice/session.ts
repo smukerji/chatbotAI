@@ -29,6 +29,11 @@
  *    a turn in two), so it is kept or left out like that one.
  *  - Status: speaking while the bot's audio plays, thinking while the chat
  *    is working on an answer, listening otherwise.
+ *  - Voice mode turns itself off (a Live session is billed per minute, and a
+ *    mic must never be left open): after SILENCE_MS in which nobody spoke
+ *    (the bot speaking and the chat working don't count as silence), when
+ *    the page is hidden, and after MAX_SESSION_MS. The browser sends a tick
+ *    about once a second with the time; every other event is timeless.
  */
 
 import type { InputMode } from "./input-mode";
@@ -38,8 +43,8 @@ export type VoiceStatus = "idle" | "listening" | "thinking" | "speaking";
 export type CaptionSpeaker = "visitor" | "bot";
 
 export type VoiceEvent =
-  /** The Live session started. */
-  | { type: "start" }
+  /** The Live session started. `nowMs` is on the same clock as tick's. */
+  | { type: "start"; nowMs: number }
   | { type: "stop"; notice?: string }
   | { type: "inputTranscript"; delta: string }
   | { type: "outputTranscript"; delta: string }
@@ -49,7 +54,11 @@ export type VoiceEvent =
   /** The chat finished answering the message we sent; "" when it failed or wasn't sent. */
   | { type: "replyDone"; text: string }
   /** The bot's audio started or stopped being audible. */
-  | { type: "botAudio"; playing: boolean };
+  | { type: "botAudio"; playing: boolean }
+  /** The time now, about once a second while voice mode is on. */
+  | { type: "tick"; nowMs: number }
+  /** The page (or the tab holding the widget) was hidden. */
+  | { type: "visibilityHidden" };
 
 export type VoiceCommand =
   | { type: "sendMessage"; text: string; inputMode: InputMode }
@@ -86,6 +95,10 @@ export type VoiceState = {
   /** Sent to the chat, waiting for its reply. */
   readonly working: Job | null;
   readonly queue: readonly Job[];
+  /** When this session started (tick clock). */
+  readonly startedAt: number;
+  /** When the current silence began; null when something happened since the last tick (the next tick starts it again). */
+  readonly quietSince: number | null;
 };
 
 export const idleVoiceState: VoiceState = {
@@ -101,7 +114,18 @@ export const idleVoiceState: VoiceState = {
   botAudible: false,
   working: null,
   queue: [],
+  startedAt: 0,
+  quietSince: null,
 };
+
+/** Voice mode turns off after this long with nobody speaking and no answer on its way. */
+export const SILENCE_MS = 60_000;
+/** The longest one voice session runs (each is billed per minute). */
+export const MAX_SESSION_MS = 10 * 60_000;
+
+export const QUIET_NOTICE = "Voice mode turned off because it went quiet.";
+export const HIDDEN_NOTICE = "Voice mode turned off while this page was in the background.";
+export const MAX_LENGTH_NOTICE = `Voice mode turned off after ${MAX_SESSION_MS / 60_000} minutes. Tap the voice button to start again.`;
 
 /** A commentary append is limited to 500 tokens; this stays well under it. */
 export const MAX_ANSWER_CHARS = 1500;
@@ -193,10 +217,34 @@ function pump(state: VoiceState, commands: VoiceCommand[]): VoiceState {
   return { ...state, working: job, queue };
 }
 
+/** Someone spoke, or the chat was asked or answered: the quiet period starts again. */
+function isActivity(event: VoiceEvent): boolean {
+  switch (event.type) {
+    case "inputTranscript":
+    case "outputTranscript":
+      return event.delta !== "";
+    case "typedSend":
+      return event.text.trim() !== "";
+    case "delegation":
+    case "replyDone":
+    case "botAudio":
+      return true;
+    default:
+      return false;
+  }
+}
+
 export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
+  const step = stepOnce(state, event);
+  if (step.state.status === "idle" || step.state.quietSince === null || !isActivity(event)) return step;
+  return { ...step, state: { ...step.state, quietSince: null } };
+}
+
+function stepOnce(state: VoiceState, event: VoiceEvent): Step {
   if (state.status === "idle") {
     if (event.type !== "start") return { state, commands: [] };
-    return settle({ ...idleVoiceState, status: "listening" }, [
+    const started = { ...idleVoiceState, status: "listening" as const, startedAt: event.nowMs, quietSince: event.nowMs };
+    return settle(started, [
       { type: "setStatus", status: "listening" },
       { type: "appendCommentary", delegationId: null, content: GREETING },
     ]);
@@ -206,6 +254,22 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
   switch (event.type) {
     case "start":
       return { state, commands };
+
+    case "tick": {
+      if (event.nowMs - state.startedAt >= MAX_SESSION_MS) {
+        return stepOnce(state, { type: "stop", notice: MAX_LENGTH_NOTICE });
+      }
+      const busy = state.botAudible || state.working !== null || state.queue.length > 0;
+      if (busy) return { state: { ...state, quietSince: null }, commands };
+      if (state.quietSince === null) return { state: { ...state, quietSince: event.nowMs }, commands };
+      if (event.nowMs - state.quietSince >= SILENCE_MS) {
+        return stepOnce(state, { type: "stop", notice: QUIET_NOTICE });
+      }
+      return { state, commands };
+    }
+
+    case "visibilityHidden":
+      return stepOnce(state, { type: "stop", notice: HIDDEN_NOTICE });
 
     case "stop": {
       let next = closeTurn(state, commands);

@@ -16,6 +16,8 @@ const AUDIBLE_RMS = 0.01;
 const QUIET_MS = 700;
 const LEVEL_POLL_MS = 50;
 const START_TIMEOUT_MS = 15_000;
+/** A connection "disconnected" this long counts as dropped; "failed" alone can take much longer to arrive. */
+const DISCONNECTED_MS = 5_000;
 
 export type LiveHandlers = {
   onInputTranscript: (delta: string) => void;
@@ -59,6 +61,7 @@ export async function openLiveConnection({
   let closing = false;
   let started = false;
   let levelTimer: ReturnType<typeof setInterval> | null = null;
+  let disconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   let markStarted: () => void = () => {};
   let failStart: (err: Error) => void = () => {};
@@ -76,6 +79,8 @@ export async function openLiveConnection({
   const teardown = () => {
     if (levelTimer) clearInterval(levelTimer);
     levelTimer = null;
+    if (disconnectTimer) clearTimeout(disconnectTimer);
+    disconnectTimer = null;
     try {
       channel.close();
     } catch {
@@ -131,7 +136,15 @@ export async function openLiveConnection({
     watchLevel(stream);
   });
   pc.addEventListener("connectionstatechange", () => {
-    if (pc.connectionState === "failed") ended(null);
+    const state = pc.connectionState;
+    if (state === "failed") return ended(null);
+    if (state === "disconnected") {
+      // Often a blip that recovers by itself; if it doesn't, the session is gone.
+      disconnectTimer ??= setTimeout(() => ended(null), DISCONNECTED_MS);
+    } else if (disconnectTimer) {
+      clearTimeout(disconnectTimer);
+      disconnectTimer = null;
+    }
   });
   for (const track of mic.getAudioTracks()) pc.addTrack(track, mic);
 

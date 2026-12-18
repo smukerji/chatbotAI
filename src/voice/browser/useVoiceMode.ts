@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InputMode } from "../input-mode";
 import {
+  HIDDEN_NOTICE,
   idleVoiceState,
   voiceStep,
   type CaptionSpeaker,
@@ -30,6 +31,9 @@ type Options = {
   /** Shows a one-line notice (start failures, dropped connections). */
   notify: (text: string) => void;
 };
+
+/** How often the core is told the time (for the silence and maximum-length limits). */
+const TICK_MS = 1_000;
 
 type Resources = {
   audio?: AudioContext;
@@ -175,7 +179,7 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
       res.current.live = live;
 
       setStarting(false);
-      dispatch({ type: "start" });
+      dispatch({ type: "start", nowMs: performance.now() });
     } catch (err: any) {
       if (cancelled()) return; // stop() already cleaned up
       session.current++;
@@ -194,6 +198,31 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
       return;
     }
     dispatch({ type: "stop" });
+  }, [dispatch, release]);
+
+  // The core decides when it has been quiet or running too long; it needs the time.
+  const running = status !== "idle";
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => dispatch({ type: "tick", nowMs: performance.now() }), TICK_MS);
+    return () => clearInterval(timer);
+  }, [running, dispatch]);
+
+  // A hidden page (another tab, minimised window, locked phone) turns voice
+  // mode off, and cancels a start that is still connecting. In the widget the
+  // iframe's document is hidden along with the host page.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== "hidden") return;
+      if (state.current.status !== "idle") return dispatch({ type: "visibilityHidden" });
+      if (!res.current.audio) return; // voice mode is off
+      session.current++;
+      release();
+      setStarting(false);
+      latest.current.notify(HIDDEN_NOTICE);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [dispatch, release]);
 
   // Leaving the page or chat ends the session and releases the mic.
@@ -217,7 +246,7 @@ export function useVoiceMode({ chatbotId, sendMessage, addExchange, recentMessag
     /** Sends a typed message while voice mode is on; its answer is spoken. Use only when `running` is true. */
     typedSend: useCallback((text: string) => dispatch({ type: "typedSend", text }), [dispatch]),
     /** Voice mode is running (not off, not still connecting): typed sends go through typedSend. */
-    running: status !== "idle",
+    running,
     /** The chat stream finished a reply; `text` is the whole reply shown ("" if it failed). */
     replyDone: useCallback((text: string) => dispatch({ type: "replyDone", text }), [dispatch]),
   };

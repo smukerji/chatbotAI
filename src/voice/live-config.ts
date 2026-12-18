@@ -92,6 +92,10 @@ export function liveSessionConfig({
     // The browser answers delegations. Default acknowledgement delay (0) lets
     // the model say "let me check" at once, which hides the backend's wait.
     delegation: { type: "client" as const },
+    // No idle_timeout_s / wake_policy (#114): standby is still billed (at a
+    // lower rate), only speech is documented to wake it, so a slow answer
+    // handed back during standby could go unspoken. Voice mode's own silence
+    // limit (SILENCE_MS in session.ts) closes the session instead.
     client: { data_channel: { allowed_client_events: ALLOWED_CLIENT_EVENTS } },
     ...(input.length ? { input } : {}),
     ...(safetyId ? { safety_identifier: safetyId } : {}),

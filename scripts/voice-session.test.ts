@@ -8,7 +8,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   GREETING,
+  HIDDEN_NOTICE,
   MAX_ANSWER_CHARS,
+  MAX_SESSION_MS,
+  MAX_LENGTH_NOTICE,
+  QUIET_NOTICE,
+  SILENCE_MS,
   idleVoiceState,
   speakable,
   voiceStep,
@@ -45,7 +50,7 @@ function session(started = true) {
       return state;
     },
   };
-  if (started) s.send({ type: "start" });
+  if (started) s.send({ type: "start", nowMs: 0 });
   return s;
 }
 
@@ -58,7 +63,7 @@ const exchanges = (cmds: VoiceCommand[]) => ofType(cmds, "addExchange").map((c) 
 
 test("start listens and asks the voice to greet the visitor", () => {
   const s = session(false);
-  const out = s.send({ type: "start" });
+  const out = s.send({ type: "start", nowMs: 0 });
   assert.deepEqual(statuses(out), ["listening"]);
   assert.deepEqual(ofType(out, "appendCommentary"), [{ type: "appendCommentary", delegationId: null, content: GREETING }]);
 });
@@ -71,6 +76,8 @@ test("events before start do nothing", () => {
     { type: "typedSend", text: "hi" },
     { type: "replyDone", text: "x" },
     { type: "botAudio", playing: true },
+    { type: "tick", nowMs: SILENCE_MS * 10 },
+    { type: "visibilityHidden" },
     { type: "stop" }
   );
   assert.deepEqual(out, []);
@@ -282,6 +289,103 @@ test("after stop, a late answer or speech does nothing", () => {
   s.hear("Hours?");
   s.send({ type: "delegation", id: "d1" }, { type: "stop" });
   assert.deepEqual(s.send({ type: "replyDone", text: "9 to 5" }, { type: "outputTranscript", delta: "x" }), []);
+});
+
+// Automatic off (#114). Ticks come about once a second from the browser; times are ms since start.
+
+const tick = (nowMs: number): VoiceEvent => ({ type: "tick", nowMs });
+const turnOffs = (cmds: VoiceCommand[]) => ofType(cmds, "turnOff");
+
+test("voice mode turns off after 60 s in which nobody spoke", () => {
+  const s = session();
+  assert.equal(SILENCE_MS, 60_000);
+  assert.deepEqual(s.send(tick(1_000), tick(30_000), tick(SILENCE_MS - 1)), []);
+  const out = s.send(tick(SILENCE_MS));
+  assert.deepEqual(turnOffs(out), [{ type: "turnOff", notice: QUIET_NOTICE }]);
+  assert.deepEqual(statuses(out), ["idle"]);
+  assert.equal(s.state.status, "idle");
+});
+
+test("the visitor speaking starts the quiet period again", () => {
+  const s = session();
+  s.send(tick(50_000));
+  s.hear("Hello?");
+  // Counted from the first tick after the speech, so never early.
+  assert.deepEqual(s.send(tick(51_000), tick(51_000 + SILENCE_MS - 1)), []);
+  assert.equal(turnOffs(s.send(tick(51_000 + SILENCE_MS))).length, 1);
+});
+
+test("time the bot spends speaking doesn't count as silence", () => {
+  const s = session();
+  s.send({ type: "botAudio", playing: true }, { type: "outputTranscript", delta: "A long story..." });
+  assert.deepEqual(turnOffs(s.send(tick(10_000), tick(90_000), tick(200_000))), []);
+  s.send({ type: "botAudio", playing: false });
+  assert.deepEqual(turnOffs(s.send(tick(201_000), tick(201_000 + SILENCE_MS - 1))), []);
+  assert.equal(turnOffs(s.send(tick(201_000 + SILENCE_MS))).length, 1);
+});
+
+test("time the chat spends working on an answer doesn't count as silence", () => {
+  const s = session();
+  s.hear("What are your hours?");
+  s.send({ type: "delegation", id: "d1" });
+  assert.deepEqual(turnOffs(s.send(tick(1_000), tick(70_000), tick(150_000))), []);
+  s.send({ type: "replyDone", text: "9 to 5." });
+  s.send(tick(151_000));
+  assert.deepEqual(turnOffs(s.send(tick(151_000 + SILENCE_MS - 1))), []);
+  assert.equal(turnOffs(s.send(tick(151_000 + SILENCE_MS))).length, 1);
+});
+
+test("a typed message waiting in line keeps voice mode on too", () => {
+  const s = session();
+  s.send({ type: "typedSend", text: "first" }, { type: "typedSend", text: "second" });
+  s.send({ type: "replyDone", text: "One." });
+  assert.deepEqual(turnOffs(s.send(tick(1_000), tick(100_000))), []);
+});
+
+test("turning off for silence still keeps what was said in the thread", () => {
+  const s = session();
+  s.hear("um");
+  s.send(tick(1_000));
+  const out = s.send(tick(1_000 + SILENCE_MS));
+  assert.deepEqual(exchanges(out), [["um", ""]]);
+  assert.equal(turnOffs(out).length, 1);
+});
+
+test("voice mode turns off when the page is hidden", () => {
+  const s = session();
+  s.hear("Hi");
+  const out = s.send({ type: "visibilityHidden" });
+  assert.deepEqual(turnOffs(out), [{ type: "turnOff", notice: HIDDEN_NOTICE }]);
+  assert.deepEqual(statuses(out), ["idle"]);
+});
+
+test("voice mode turns off at the maximum length, even mid-conversation, and says how to start again", () => {
+  const s = session();
+  assert.equal(MAX_SESSION_MS, 10 * 60_000);
+  assert.match(MAX_LENGTH_NOTICE, /10 minutes/);
+  assert.match(MAX_LENGTH_NOTICE, /voice button/);
+  s.send({ type: "botAudio", playing: true }, { type: "outputTranscript", delta: "Talking" });
+  assert.deepEqual(s.send(tick(MAX_SESSION_MS - 1)), []);
+  const out = s.send(tick(MAX_SESSION_MS));
+  assert.deepEqual(turnOffs(out), [{ type: "turnOff", notice: MAX_LENGTH_NOTICE }]);
+});
+
+test("the maximum length counts from when this session started", () => {
+  const s = session(false);
+  s.send({ type: "start", nowMs: 5_000 }, { type: "botAudio", playing: true });
+  assert.deepEqual(s.send(tick(5_000 + MAX_SESSION_MS - 1)), []);
+  assert.equal(turnOffs(s.send(tick(5_000 + MAX_SESSION_MS))).length, 1);
+});
+
+test("after an automatic turn-off, a late answer does nothing and voice mode can start again", () => {
+  const s = session();
+  s.hear("Hours?");
+  s.send({ type: "delegation", id: "d1" }, { type: "visibilityHidden" });
+  assert.deepEqual(s.send({ type: "replyDone", text: "9 to 5" }, tick(SILENCE_MS * 3)), []);
+  const again = s.send({ type: "start", nowMs: 1_000_000 });
+  assert.deepEqual(statuses(again), ["listening"]);
+  assert.deepEqual(s.send(tick(1_000_000 + SILENCE_MS - 1)), []);
+  assert.equal(turnOffs(s.send(tick(1_000_000 + SILENCE_MS))).length, 1);
 });
 
 test("speakable turns markdown into words and leaves links and code to the chat", () => {
