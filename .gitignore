@@ -75,3 +75,4 @@ evals-deepeval/*.log
 
 # DeepEval run outputs
 evals-deepeval/hybrid-rag/results/
+evals-deepeval/agent-e2e/results/
