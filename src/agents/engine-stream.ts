@@ -54,7 +54,7 @@ function framePayloads(frame: string): EngineEvent[] {
 }
 
 /** The engine's events, parsed, however the bytes were split. */
-async function* engineEvents(body: AsyncIterable<Uint8Array>): AsyncGenerator<EngineEvent> {
+async function* engineEvents(body: AsyncIterable<Uint8Array>): AsyncGenerator<EngineEvent, void, undefined> {
   const decoder = new TextDecoder();
   let buffer = "";
   for await (const bytes of body) {
