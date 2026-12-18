@@ -6,7 +6,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { needsSearchRetry, saysNoInformation, turnActivity } from "../src/agents/search-guard.ts";
+import { looksLikeQuestion, needsSearchRetry, saysNoInformation, turnActivity } from "../src/agents/search-guard.ts";
 
 const noSearch = [{ tool_calls: [] }];
 const directSearch = [{ tool_calls: [{ name: "search_knowledge_base", args: { userQuery: "email" } }] }];
@@ -56,4 +56,24 @@ test("retry only when nothing searched and no booking/store action ran", () => {
 test("turnActivity reads direct searches and subagent tasks", () => {
   assert.deepEqual(turnActivity([...directSearch, ...booking]), { searched: true, action: true });
   assert.deepEqual(turnActivity([{}]), { searched: false, action: false });
+});
+
+test("unsearched answers to questions are retried, even when they sound confident", () => {
+  // Real replies from the e2e run: neither admits missing information.
+  const askForBooking =
+    "Let me check that detail for you. Could you please provide your booking details or the name of the package you booked?";
+  const generic =
+    "If the issue can't be resolved by the Front Desk, it is typically escalated to the hotel's management.";
+  assert.equal(needsSearchRetry(askForBooking, noSearch, "Great. Is breakfast included in my rate?"), true);
+  assert.equal(needsSearchRetry(generic, noSearch, "What if the front desk can't fix it, who handles it then?"), true);
+  assert.equal(needsSearchRetry(generic, noSearch, "ok thanks"), true, "hedged reply even without a question");
+  assert.equal(needsSearchRetry("Check-out is 11:00 AM.", noSearch, "extra bed kitna hai"), true, "Hinglish question");
+  assert.equal(needsSearchRetry("Check-out is 11:00 AM.", directSearch, "And check-out?"), false, "searched already");
+});
+
+test("greetings, thanks and shared details are not retried", () => {
+  assert.equal(needsSearchRetry("Hello! How can I help?", noSearch, "Hi there"), false);
+  assert.equal(needsSearchRetry("You're welcome!", noSearch, "Thanks a lot"), false);
+  assert.equal(needsSearchRetry("Thanks, noted.", leadOnly, "My email is a@b.com"), false);
+  assert.equal(looksLikeQuestion("My son is 14, do you have programs for teens?"), true);
 });

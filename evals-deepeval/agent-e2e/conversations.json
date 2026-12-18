@@ -427,10 +427,13 @@
         "user": "How much is a session?",
         "facts": [
           [
+            "495"
+          ],
+          [
             "385"
           ]
         ],
-        "note": "Youth FIRE is $385/hr ($700/2hr); $495 is casual Kids Sports sessions, a different program."
+        "note": "Two Youth FIRE versions: Semester Program casual session $495; Holiday Program 1hr $385 / 2hr $700. Unspecified, so both are expected."
       },
       {
         "user": "Any discount if his sister joins too?",

@@ -24,6 +24,7 @@ import {
 } from "../doc-facts";
 import { MULTI_QUERY_PROMPT_TEMPLATE } from "../multi-query-prompt";
 import { parseQueryVariations, type IntentRule, type KnowledgeChunk, type Match } from "./fusion";
+import { retryingFetch } from "./retrying-fetch";
 import {
   DEFAULT_RETRIEVER_CONFIG,
   retrieveKnowledge,
@@ -75,21 +76,8 @@ function pineconeClient(): Pinecone {
   if (!pinecone) {
     pinecone = new Pinecone({
       apiKey: getPineconeApiKey(),
-      // The first connection from a cold runtime can stall for ~10s and then
-      // fail; a retry lands on a warm connection (measured in pinecone.js).
-      // Only transport errors are retried; HTTP responses pass through.
-      fetchApi: async (input: any, init: any) => {
-        let lastError: unknown;
-        for (let attempt = 1; attempt <= 3; attempt++) {
-          try {
-            return await fetch(input, init);
-          } catch (error) {
-            lastError = error;
-            if (attempt < 3) await new Promise((r) => setTimeout(r, 300 * attempt));
-          }
-        }
-        throw lastError;
-      },
+      // Retries transport errors and stalled attempts; see retrying-fetch.ts.
+      fetchApi: retryingFetch({ attemptTimeoutMs: envNumber("RAG_PINECONE_ATTEMPT_MS", 4000, 500, 30_000) }) as any,
     });
   }
   return pinecone;

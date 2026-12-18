@@ -79,6 +79,16 @@ const NO_WEB_ANSWER =
   "No information found on this business's own website. Do not fill the gap with general or industry " +
   "knowledge: tell the customer you don't have that information and offer to pass the question to the team.";
 
+/**
+ * Sent with every search result, next to the data: in the e2e tests the agent
+ * read "$495 per casual session" (semester program) and "$385 per hour"
+ * (holiday program) for the same program name and reported only the first.
+ */
+const RESULT_NOTE =
+  "Several results can describe different versions of the same program, plan or product (for example a " +
+  "semester course and a holiday camp, a casual session and a package). If they give different prices, " +
+  "times or terms, report each one with the version it belongs to; do not keep only the first.";
+
 /** Wraps the exact routes whatsapp-server.js's own Responses-API loop calls — same business logic, no duplication. */
 export function buildKnowledgeTools(ctx: SharedContext) {
   const searchKnowledgeBase = tool(
@@ -89,15 +99,17 @@ export function buildKnowledgeTools(ctx: SharedContext) {
         body: JSON.stringify({ userQuery, chatbotId: ctx.chatbotId, userId: ctx.userId }),
       });
       if (!r.ok) return JSON.stringify({ success: false, message: "Knowledge base search failed" });
-      return JSON.stringify({ success: true, data: await r.json() });
+      return JSON.stringify({ success: true, note: RESULT_NOTE, data: await r.json() });
     },
     {
       name: "search_knowledge_base",
       description:
         "Search this business's own knowledge base (website content, uploaded documents, Q&A) for an answer. " +
-        "userQuery must be a standalone question — resolve pronouns/references from the conversation first.",
+        "userQuery must be a standalone question — resolve pronouns/references from the conversation first. " +
+        "Do not add the business's own name: everything searched already belongs to it, and the name matches " +
+        "title pages instead of the answer (\"What time is check-out?\", not \"check-out time at <Business> hotels\").",
       schema: z.object({
-        userQuery: z.string().describe("Standalone search query, no pronouns or unresolved references"),
+        userQuery: z.string().describe("Standalone search query, no pronouns or unresolved references, without the business's own name"),
       }),
     }
   );

@@ -321,3 +321,34 @@ test("repeat questions are served from cache until invalidated; empty answers ar
   const again = await retrieveKnowledge(e, empty.deps);
   assert.equal(again.cached, false);
 });
+
+test("a stalled Pinecone request is cut off and retried on a fresh attempt", async () => {
+  const { retryingFetch } = await import("../src/app/_helpers/server/rag/retrying-fetch.ts");
+  let calls = 0;
+  const fetchFn = (async (_input: unknown, init: { signal: AbortSignal }) => {
+    calls++;
+    if (calls === 1) {
+      // Hangs until aborted, like the 27s queries seen in the e2e run.
+      return new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(new Error("aborted"))));
+    }
+    return new Response("ok");
+  }) as unknown as typeof fetch;
+  const started = Date.now();
+  const r = await retryingFetch({ attemptTimeoutMs: 50, backoffMs: 1, fetchFn })("https://x", {});
+  assert.equal(await r.text(), "ok");
+  assert.equal(calls, 2);
+  assert.ok(Date.now() - started < 1000);
+});
+
+test("a request the caller cancelled is not retried", async () => {
+  const { retryingFetch } = await import("../src/app/_helpers/server/rag/retrying-fetch.ts");
+  let calls = 0;
+  const fetchFn = (async () => {
+    calls++;
+    throw new Error("aborted by caller");
+  }) as unknown as typeof fetch;
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(retryingFetch({ fetchFn })("https://x", { signal: controller.signal }));
+  assert.equal(calls, 1);
+});

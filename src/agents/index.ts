@@ -1,6 +1,7 @@
 import { createDeepAgent, type SubAgent } from "deepagents";
 import { ChatOpenAI } from "@langchain/openai";
 import { HumanMessage, RemoveMessage } from "@langchain/core/messages";
+import { createMiddleware } from "langchain";
 import { Command } from "@langchain/langgraph";
 import clientPromise from "../db";
 import { getCheckpointer } from "./checkpointer";
@@ -17,7 +18,31 @@ import { buildBookingAgent } from "./subagents/booking-agent";
 import { buildLeadAgent } from "./subagents/lead-agent";
 import { buildLeadTools } from "./tools/lead-tools";
 import { buildKnowledgeTools } from "./tools/knowledge-tools";
-import { needsSearchRetry, SEARCH_GUARD_NOTE } from "./search-guard";
+import { looksLikeQuestion, needsSearchRetry, SEARCH_GUARD_NOTE } from "./search-guard";
+
+/**
+ * When the customer asks a question, the first model call of the turn must
+ * call a tool (search, or a subagent for bookings and orders) instead of
+ * answering from the conversation. Without it the model answered follow-ups
+ * from memory and the search guard had to throw the reply away and run the
+ * turn again (18-21 times in 49 turns), adding about 2s per reply.
+ */
+const FIRST_CALL_TOOLS = new Set(["search_knowledge_base", "task"]);
+const searchFirst = createMiddleware({
+  name: "SearchFirst",
+  wrapModelCall: (request: any, handler: any) => {
+    const last = request.messages?.[request.messages.length - 1];
+    const type = last?._getType?.() ?? last?.type;
+    const text = typeof last?.content === "string" ? last.content : "";
+    if (type === "human" && looksLikeQuestion(text)) {
+      // Only real lookups/delegation count: the scratch file tools (ls,
+      // read_file...) would otherwise satisfy "required" with nothing.
+      const tools = (request.tools ?? []).filter((t: any) => FIRST_CALL_TOOLS.has(t?.name));
+      if (tools.length) return handler({ ...request, tools, toolChoice: "required" });
+    }
+    return handler(request);
+  },
+});
 import { StepRecorder, type AgentStep } from "./step-recorder";
 import { findContactInText } from "./rules";
 import { recordTurn } from "./activity-log";
@@ -42,7 +67,9 @@ Your own tool:
 - search_knowledge_base(userQuery): searches this business's own website, documents and Q&A. Call it
   YOURSELF for any question about a fact of the business — a price, hours, a policy, contact
   details, location, what a program or package includes. Write userQuery as a standalone question:
-  resolve "it", "that", "and check-out?" from the conversation ("hotel check-out time").
+  resolve "it", "that", "and check-out?" from the conversation ("What time is check-out?"). Leave out
+  the business's own name: every result already belongs to it, and the name pulls in title pages
+  instead of the answer.
 
 Delegate every other substantive request to exactly one of:
 - knowledge-agent: lists, filters or figures from the business's uploaded spreadsheets (listings,
@@ -104,7 +131,14 @@ to write. The task tool (delegating to a subagent above) is the only way to touc
   business's own offering — other companies, partners or brands named there are third parties;
   never present them as this business's services. When several programs, plans or options match a
   question that doesn't say which ("how much is a session?"), give each one with its own price or
-  detail, or ask which one they mean — never pick one silently.
+  detail, or ask which one they mean — never pick one silently. The same program can appear with
+  different prices in different results (a semester course and a holiday camp, a casual session
+  and a package): name each version with its price.
+- A question about "my rate", "my booking" or "my room" is answered with the general rule from the
+  knowledge base first (what is included, and what it costs to add); ask for booking details only
+  after that, and only if the answer really depends on them.
+- Escalation questions ("who handles it if the front desk can't fix it?") are answered with the
+  role or team the knowledge base names, never with who usually handles such things.
 - When the search or knowledge-agent finds nothing, your reply says you don't have that detail and
   offers to pass the question to the team — nothing more. Do not add what the business "typically"
   or "usually" offers. The business-specific instructions below set tone and rules and are not a
@@ -344,6 +378,7 @@ async function buildAgent(
     // Single-fact lookups skip the knowledge-agent hop (one LLM call fewer
     // per question); knowledge-agent stays for spreadsheets and the website.
     tools: [buildKnowledgeTools(ctx)[0]],
+    middleware: [searchFirst],
     subagents: [
       buildKnowledgeAgent(ctx),
       caps.commerce
@@ -480,11 +515,14 @@ async function applySearchGuard(
   config: any,
   result: any,
   sinceIndex: number,
-  recorder: StepRecorder
+  recorder: StepRecorder,
+  customerMessage: string
 ): Promise<any> {
   const messages = result?.messages ?? [];
   const last = messages[messages.length - 1];
-  if (!last?.id || !needsSearchRetry(extractFinalText(result), messages.slice(sinceIndex))) return result;
+  if (!last?.id || !needsSearchRetry(extractFinalText(result), messages.slice(sinceIndex), customerMessage)) {
+    return result;
+  }
   const started = Date.now();
   try {
     await agent.updateState(config, { messages: [new RemoveMessage({ id: last.id })] });
@@ -495,7 +533,7 @@ async function applySearchGuard(
       tool: "search_guard",
       ok: true,
       ms: Date.now() - started,
-      note: "replied 'no information' without searching; searched and answered again",
+      note: "answered without searching; searched and answered again",
     });
     const kept = (retry?.messages ?? []).filter((m: any) => m?.id !== note.id);
     return { ...retry, messages: kept };
@@ -561,7 +599,7 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
   );
   const result: any = first?.__interrupt__?.length
     ? first
-    : await applySearchGuard(agent, config, first, sinceIndex, recorder);
+    : await applySearchGuard(agent, config, first, sinceIndex, recorder, params.userQuery);
 
   const safetyNetTrace = await saveMissedContact(ctx, params.userQuery, result, sinceIndex);
 
