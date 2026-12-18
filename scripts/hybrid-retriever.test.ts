@@ -1,0 +1,271 @@
+/**
+ * Offline tests for the hybrid retriever: fusion, rerank pool, intent
+ * coverage, caching, time budgets and fallbacks. Fake search/embedding
+ * clients, so no network and the same result every run.
+ *
+ *   node --experimental-strip-types --test scripts/hybrid-retriever.test.ts
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  ensureIntentCoverage,
+  fuseRankedLists,
+  parseQueryVariations,
+  selectRerankPool,
+  toKnowledgeChunk,
+  type IntentRule,
+  type KnowledgeChunk,
+  type Match,
+} from "../src/app/_helpers/server/rag/fusion.ts";
+import { TtlCache } from "../src/app/_helpers/server/rag/ttl-cache.ts";
+import {
+  invalidateRetrievalCache,
+  retrieveKnowledge,
+  type RetrieverDeps,
+} from "../src/app/_helpers/server/rag/hybrid-retriever.ts";
+
+const m = (content: string, score: number, extra: Record<string, unknown> = {}): Match => ({
+  score,
+  metadata: { content, source: "file", ...extra },
+});
+
+const chunk = (content: string, extra: Partial<KnowledgeChunk> = {}): KnowledgeChunk => ({
+  ...toKnowledgeChunk({ key: content, match: m(content, 0), rawScore: 0, fusedScore: 0 }),
+  ...extra,
+});
+
+let uniq = 0;
+/** Each test uses its own bot id so the module-level cache never leaks between tests. */
+const input = (query: string) => ({ query, chatbotId: `bot-${++uniq}`, namespace: "ns" });
+
+function fakeDeps(overrides: Partial<RetrieverDeps> = {}) {
+  const calls = { dense: 0, sparse: 0, hybrid: [] as Array<Record<string, unknown>>, legacy: 0, rerank: 0 };
+  const deps: RetrieverDeps = {
+    embedDense: async (t) => {
+      calls.dense++;
+      return [t.length];
+    },
+    embedSparse: async () => {
+      calls.sparse++;
+      return { indices: [1], values: [1] };
+    },
+    queryHybrid: async (args) => {
+      calls.hybrid.push(args.filter);
+      const type = (args.filter.chunk_type as { $eq?: string } | undefined)?.$eq;
+      if (type === "site_fact") return [m("Phone: 5631 8018", 0.2, { chunk_type: "site_fact" })];
+      if (type === "doc_fact") return [];
+      return [m("page about pricing", 0.9), m("page about hours", 0.8), m("page about staff", 0.7)];
+    },
+    queryLegacyDense: async () => {
+      calls.legacy++;
+      return [m("legacy chunk", 0.5)];
+    },
+    rerank: async (_q, docs, topN) => {
+      calls.rerank++;
+      return [...docs].reverse().slice(0, topN);
+    },
+    ...overrides,
+  };
+  return { deps, calls };
+}
+
+test("RRF rewards chunks found by several lists over one high raw score", () => {
+  const fused = fuseRankedLists([
+    [m("A", 0.99), m("B", 0.5)],
+    [m("B", 0.4), m("C", 0.3)],
+    [m("B", 0.1)],
+  ]);
+  assert.equal(fused[0].match.metadata?.content, "B");
+  assert.equal(fused[0].rawScore, 0.5, "keeps the best raw score seen");
+  assert.deepEqual(fused.map((f) => f.match.metadata?.content), ["B", "A", "C"]);
+});
+
+test("fusion drops empty chunks and those keepMatch rejects, and dedupes within a list", () => {
+  const fused = fuseRankedLists(
+    [[m("A", 1), m("A", 0.9), m("", 0.8), m("bad", 0.7)]],
+    { keep: (x) => x.metadata?.content !== "bad" }
+  );
+  assert.deepEqual(fused.map((f) => f.match.metadata?.content), ["A"]);
+  assert.ok(Math.abs(fused[0].fusedScore - 1 / 61) < 1e-12, "a duplicate in one list counts once");
+});
+
+test("the same passage from two uploads takes one slot, not two", () => {
+  const fused = fuseRankedLists([[m("Refunds take 5-7 days.", 0.9, { filename: "a.pdf" }), m("Refunds  take 5-7 days.\n", 0.8, { filename: "b.pdf" })]]);
+  assert.equal(fused.length, 1);
+});
+
+test("toKnowledgeChunk keeps the response shape /api/pinecone always returned", () => {
+  const c = toKnowledgeChunk({
+    key: "k",
+    match: m("hello", 0.4, { link: "https://x.test", image_path: "i.png", dimensions: { w: 1 }, type: "table" }),
+    rawScore: 0.4,
+    fusedScore: 0.01,
+  });
+  assert.equal(c.content, "hello<img src=i.png />");
+  assert.equal(c.source_url, "https://x.test");
+  assert.equal(c.dimensions, '{"w":1}');
+  assert.equal(c.element_type, "table");
+  assert.equal(c.score, 0.4);
+});
+
+test("rerank pool reserves fact slots even when pages fill the candidate limit", () => {
+  const ranked = [
+    ...Array.from({ length: 10 }, (_, i) => chunk(`page ${i}`)),
+    chunk("site fact", { chunk_type: "site_fact" }),
+    chunk("doc fact", { chunk_type: "doc_fact" }),
+  ];
+  const pool = selectRerankPool(ranked, { poolSize: 5, siteFactReserve: 1, docFactReserve: 1 });
+  assert.equal(pool.length, 5);
+  assert.ok(pool.some((c) => c.content === "site fact"));
+  assert.ok(pool.some((c) => c.content === "doc fact"));
+  assert.equal(pool.filter((c) => c.content.startsWith("page")).length, 3);
+});
+
+test("intent coverage injects a matching chunk the reranker dropped", () => {
+  const rule: IntentRule = {
+    name: "escalation",
+    matchesQuery: (q) => /escalat/i.test(q),
+    matchesChunk: (c) => /Escalates to/.test(c.content),
+    max: 2,
+  };
+  const pool = [chunk("a"), chunk("b"), chunk("Escalates to: Duty Manager")];
+  const { chunks, injected } = ensureIntentCoverage([pool[0], pool[1]], pool, [rule], 2);
+  assert.equal(chunks[0].content, "Escalates to: Duty Manager");
+  assert.equal(chunks.length, 2);
+  assert.deepEqual(injected, { escalation: 1 });
+});
+
+test("query variations: parsed, numbered lines cleaned, original and duplicates removed", () => {
+  const out = parseQueryVariations(
+    "<questions>\n1. What time is check-in?\n- what time is check-in\nCheck in hours?\n\n</questions>",
+    "What time is check-in",
+    5
+  );
+  assert.deepEqual(out, ["Check in hours?"]);
+  assert.deepEqual(parseQueryVariations("no tags", "q", 3), []);
+});
+
+test("TtlCache expires entries and evicts the least recently used", () => {
+  let now = 0;
+  const cache = new TtlCache<number>(100, 2, () => now);
+  cache.set("a", 1);
+  cache.set("b", 2);
+  cache.get("a");
+  cache.set("c", 3);
+  assert.equal(cache.get("b"), undefined, "b was least recently used");
+  assert.equal(cache.get("a"), 1);
+  now = 150;
+  assert.equal(cache.get("a"), undefined, "expired");
+});
+
+test("one embedding feeds the main, site-fact and doc-fact searches in parallel", async () => {
+  const { deps, calls } = fakeDeps();
+  const r = await retrieveKnowledge(input("opening hours"), deps, { finalK: 3, cacheTtlMs: 0 });
+  assert.equal(calls.dense, 1);
+  assert.equal(calls.sparse, 1);
+  // dense + keyword page searches, site facts, doc facts
+  assert.equal(calls.hybrid.length, 4);
+  assert.equal(calls.legacy, 0);
+  assert.equal(r.stats.reranked, true);
+  assert.equal(r.chunks.length, 3);
+  assert.ok(calls.hybrid.every((f) => (f.chatbotId as { $eq: string }).$eq.startsWith("bot-")), "always filtered by bot");
+});
+
+test("rrf runs page search as separate dense (alpha 1) and keyword (alpha 0) lists; convex as one", async () => {
+  const alphas: number[] = [];
+  const { deps } = fakeDeps();
+  const record: RetrieverDeps["queryHybrid"] = async (args) => {
+    if (!args.filter.chunk_type) alphas.push(args.alpha);
+    return deps.queryHybrid(args);
+  };
+  await retrieveKnowledge(input("q"), { ...deps, queryHybrid: record }, { cacheTtlMs: 0 });
+  assert.deepEqual([...alphas].sort(), [0, 1]);
+  alphas.length = 0;
+  await retrieveKnowledge(input("q"), { ...deps, queryHybrid: record }, { cacheTtlMs: 0, fusion: "convex", alpha: 0.3 });
+  assert.deepEqual(alphas, [0.3]);
+});
+
+test("a chunk only the dense search finds still reaches the reranker", async () => {
+  let pool: KnowledgeChunk[] = [];
+  const { deps } = fakeDeps({
+    queryHybrid: async (args) => {
+      if (args.filter.chunk_type) return [];
+      if (args.alpha === 1) return [m("refunds take 5-7 business days", 0.8)];
+      return Array.from({ length: 40 }, (_, i) => m(`keyword page ${i}`, 9 - i * 0.1));
+    },
+    rerank: async (_q, docs, topN) => {
+      pool = docs;
+      return docs.filter((d) => d.content.startsWith("refunds")).concat(docs).slice(0, topN);
+    },
+  });
+  const r = await retrieveKnowledge(input("how long do refunds take"), deps, { cacheTtlMs: 0, poolSize: 10 });
+  assert.ok(pool.some((d) => d.content.startsWith("refunds")), "dense rank 1 makes the pool");
+  assert.equal(r.chunks[0].content, "refunds take 5-7 business days");
+});
+
+test("the legacy index is searched only when the hybrid index has nothing for the bot", async () => {
+  const { deps, calls } = fakeDeps({ queryHybrid: async () => [] });
+  const r = await retrieveKnowledge(input("anything"), deps, { cacheTtlMs: 0 });
+  assert.equal(calls.legacy, 1);
+  assert.equal(calls.dense, 1, "legacy search reuses the dense vector");
+  assert.equal(r.stats.usedLegacyIndex, true);
+  assert.equal(r.chunks[0].content, "legacy chunk");
+});
+
+test("a slow reranker falls back to fused order within the time budget", async () => {
+  const { deps } = fakeDeps({ rerank: () => new Promise((resolve) => setTimeout(() => resolve([]), 2000)) });
+  const started = Date.now();
+  const r = await retrieveKnowledge(input("pricing"), deps, { rerankTimeoutMs: 50, finalK: 2, cacheTtlMs: 0 });
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(r.stats.reranked, false);
+  assert.match(r.stats.rerankFallbackReason ?? "", /exceeded/);
+  assert.equal(r.chunks[0].content, "page about pricing");
+});
+
+test("a failing fact search does not sink the request", async () => {
+  const { deps } = fakeDeps({
+    queryHybrid: async (args) => {
+      if (args.filter.chunk_type) throw new Error("boom");
+      return [m("page", 0.5)];
+    },
+  });
+  const r = await retrieveKnowledge(input("q"), deps, { cacheTtlMs: 0 });
+  assert.equal(r.chunks.length, 1);
+});
+
+test("query expansion slower than its budget is skipped, not waited for", async () => {
+  const { deps, calls } = fakeDeps({
+    expandQuery: () => new Promise((resolve) => setTimeout(() => resolve(["late"]), 2000)),
+  });
+  const started = Date.now();
+  const r = await retrieveKnowledge(input("q"), deps, { expansion: true, expansionTimeoutMs: 50 });
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(r.stats.expandedQueries, 0);
+  assert.equal(calls.hybrid.length, 4);
+});
+
+test("expanded queries add searches whose results are fused in", async () => {
+  const { deps, calls } = fakeDeps({ expandQuery: async () => ["v1", "v2", "v3"] });
+  const r = await retrieveKnowledge(input("q"), deps, { expansion: true, maxExpandedQueries: 2 });
+  assert.equal(r.stats.expandedQueries, 2);
+  // 4 for the question, then dense + keyword for each of 2 variations
+  assert.equal(calls.hybrid.length, 8);
+});
+
+test("repeat questions are served from cache until invalidated; empty answers are never cached", async () => {
+  const { deps, calls } = fakeDeps();
+  const i = input("What are your hours?");
+  await retrieveKnowledge(i, deps);
+  const second = await retrieveKnowledge({ ...i, query: "what are your hours" }, deps);
+  assert.equal(second.cached, true, "normalized question hits the cache");
+  assert.equal(calls.dense, 1);
+  invalidateRetrievalCache(i.chatbotId);
+  const third = await retrieveKnowledge(i, deps);
+  assert.equal(third.cached, false);
+
+  const empty = fakeDeps({ queryHybrid: async () => [], queryLegacyDense: undefined });
+  const e = input("nothing");
+  await retrieveKnowledge(e, empty.deps);
+  const again = await retrieveKnowledge(e, empty.deps);
+  assert.equal(again.cached, false);
+});

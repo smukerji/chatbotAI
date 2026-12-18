@@ -1,0 +1,23 @@
+[
+  { "bot": "hotel", "query": "What time is check-in and check-out?", "expect": ["3:00 PM"] },
+  { "bot": "hotel", "query": "Are pets allowed?", "expect": ["Pets are welcome"] },
+  { "bot": "hotel", "query": "How long does a refund take to process?", "expect": ["5-7 business days"] },
+  { "bot": "hotel", "query": "How many points do I need for $10 of stay credit?", "expect": ["1,000 points"] },
+  { "bot": "hotel", "query": "How much does the BF-DLX package cost?", "expect": ["$18"] },
+  { "bot": "hotel", "query": "What is GHG-OPS-014-A?", "expect": ["Group Booking Addendum"] },
+  { "bot": "hotel", "query": "What is the charge for an extra bed?", "expect": ["$25"] },
+  { "bot": "hotel", "query": "Who do reservations agents escalate to?", "expect": ["Duty Manager"] },
+  { "bot": "hotel", "query": "When do GrandCircle Rewards points expire?", "expect": ["24 months"] },
+  { "bot": "hotel", "query": "How much is early check-in before 12 PM?", "expect": ["50% of one night"] },
+  { "bot": "hotel", "query": "I was double-charged on my bill, what should I do?", "expect": ["duplicate charges", "double-charged"] },
+  { "bot": "float", "query": "Since when has Float Co been serving Hong Kong?", "expect": ["2015"] },
+  { "bot": "float", "query": "Do I need to book in advance?", "expect": ["booking in advance", "book in advance"] },
+  { "bot": "float", "query": "Can I pause my membership while I am travelling?", "expect": ["pause"] },
+  { "bot": "float", "query": "What is the Starter Pack?", "expect": ["Starter Pack"] },
+  { "bot": "float", "query": "What rating do customers give Float Co?", "expect": ["4.7"] },
+  { "bot": "float", "query": "Can I buy a gift card?", "expect": ["gift card"] },
+  { "bot": "ept", "query": "What is your phone number?", "expect": ["5631 8018"] },
+  { "bot": "ept", "query": "What is your email address?", "expect": ["info@eliteptstudio.com"] },
+  { "bot": "ept", "query": "What time is the Youth FIRE program on Saturday?", "expect": ["09:30am"] },
+  { "bot": "ept", "query": "What does FIRE stand for in Youth FIRE?", "expect": ["Functional Integrated Resistance Exercise"] }
+]

@@ -16,7 +16,10 @@
     "test:hybrid-query": "node scripts/test-hybrid-query.mjs",
     "hybrid:create-index": "node scripts/create-hybrid-index.mjs",
     "hybrid:backfill": "node scripts/backfill-hybrid-vectors.mjs",
-    "hybrid:backfill-site-facts": "node scripts/backfill-site-facts.mjs"
+    "hybrid:backfill-site-facts": "node scripts/backfill-site-facts.mjs",
+    "test:rag": "node --experimental-strip-types --test scripts/hybrid-retriever.test.ts",
+    "rag:bench": "node scripts/rag-benchmark.mjs",
+    "kb:status": "node --env-file=.env.local scripts/kb-status.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^5.2.6",

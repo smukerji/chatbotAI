@@ -34,6 +34,8 @@ import {
   isUsableDocFactContent,
 } from "../../app/_helpers/server/doc-facts";
 import { MULTI_QUERY_PROMPT_TEMPLATE } from "../../app/_helpers/server/multi-query-prompt";
+import { searchKnowledgeBase } from "../../app/_helpers/server/rag/knowledge-retriever";
+import { invalidateRetrievalCache } from "../../app/_helpers/server/rag/hybrid-retriever";
 
 /// retrieval does 2 LLM calls + pinecone searches; without this it hits the
 /// default limit and returns FUNCTION_INVOCATION_TIMEOUT (504)
@@ -131,7 +133,8 @@ export default async function handler(req, res) {
     const openaiKey = process.env.NEXT_PUBLIC_OPENAI_KEY?.trim();
     const pineconeKey = process.env.NEXT_PUBLIC_PINECONE_KEY?.trim();
     const pineconeIndexName = getPineconeIndexName();
-    const hybridSearchEnabled = isHybridSearchEnabled();
+    let hybridSearchEnabled = isHybridSearchEnabled();
+    let forceLlmFilter = false;
 
     const log = ragLogger();
     log.step("request", {
@@ -169,6 +172,68 @@ export default async function handler(req, res) {
         .status(400)
         .json({ error: "userQuery, chatbotId and userId are required" });
     }
+    /// Which retrieval pipeline answers: "hybrid" (one-pass hybrid retriever,
+    /// the default whenever hybrid search is on), "legacy" (the multi-step
+    /// path below) or "naive" (the legacy path forced to dense-only search
+    /// plus the LLM relevance filter, i.e. what main runs). A per-request
+    /// override exists only for benchmarking, behind its own env flag.
+    const allowOverride =
+      process.env.RAG_ALLOW_PIPELINE_OVERRIDE?.trim() === "1";
+    const pipeline =
+      (allowOverride && ["hybrid", "legacy", "naive"].includes(body?.pipeline)
+        ? body.pipeline
+        : null) ||
+      (hybridSearchEnabled &&
+      process.env.RAG_PIPELINE?.trim().toLowerCase() !== "legacy"
+        ? "hybrid"
+        : "legacy");
+
+    if (pipeline === "hybrid") {
+      try {
+        const result = await searchKnowledgeBase(
+          {
+            query: userQuery,
+            chatbotId,
+            namespace: userId,
+            history: messages,
+          },
+          { log: (step, data) => log.step(`hybrid.${step}`, data) }
+        );
+        log.step("respond", {
+          pipeline,
+          chunks: result.chunks.length,
+          cached: result.cached,
+          totalMs: log.elapsed(),
+        });
+        if (result.chunks.length === 0) {
+          console.error(
+            `[rag] returning EMPTY context for chatbotId=${chatbotId} query="${userQuery?.slice(0, 80)}"`
+          );
+        }
+        if (allowOverride) {
+          res.setHeader("x-rag-pipeline", pipeline);
+          res.setHeader("x-rag-ms", String(log.elapsed()));
+          res.setHeader("x-rag-cached", String(result.cached));
+        }
+        return res.status(200).send(result.chunks);
+      } catch (error) {
+        log.fail(error);
+        return res.status(500).json({
+          error: "similarity search failed",
+          phase: log.phase,
+          name: error?.name,
+          message: error?.message,
+          elapsedMs: log.elapsed(),
+        });
+      }
+    }
+    /// naive keeps the same index, so a benchmark compares pipelines over the
+    /// same data; only the search method changes (dense-only + LLM filter)
+    if (pipeline === "naive") {
+      hybridSearchEnabled = false;
+      forceLlmFilter = true;
+    }
+
     // /// create the embedding of user query
     // const embed = await createEmbedding(userQuery);
 
@@ -325,7 +390,7 @@ export default async function handler(req, res) {
         usedFallback: queries.length === 1,
       });
 
-      const rerankEnabled = isRerankEnabled();
+      const rerankEnabled = !forceLlmFilter && isRerankEnabled();
       const CANDIDATE_K = hybridSearchEnabled
         ? getRerankCandidateLimit()
         : 20;
@@ -1065,6 +1130,7 @@ export default async function handler(req, res) {
     /// (chatbot config lives only in MongoDB)
 
     vectorId = [].concat(...vectorId);
+    invalidateRetrievalCache(chatbotId);
     /// delete the vectors
     await collection.deleteMany({ chatbotId: chatbotId });
     /// delete the chatbot
