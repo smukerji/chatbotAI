@@ -74,13 +74,14 @@ const EXTRACT_PROMPT = `You turn a business owner's setup call into their AI ass
 Use ONLY what the owner (role "user") actually said. Never invent details, prices, hours or rules.
 Lines from "assistant" are the interviewer's questions: use them only to understand the owner's answers.
 If the owner corrected themselves, keep the latest version.
+The call may be in English, Hindi or a mix of both. Always write every field in clear English, translating faithfully; keep names of people, places, products and services as the owner said them.
 Fields:
 - offer: what the business offers and who for, in one or two plain sentences.
 - hours: opening hours or availability exactly as stated.
 - bookings: how bookings work (what can be booked, notice needed, anything else said).
 - bookingNeedsApproval: true if bookings must wait for the owner's OK, false if the assistant may confirm straight away, null if not said.
 - tone: how the assistant should sound, including languages.
-- neverDo: things the assistant must never say or do, and any other strict rule the owner gave, one per item, each written as a complete instruction (e.g. "Never quote prices", "Only answer from what the owner provided").
+- neverDo: the owner's house rules: things the assistant must never say or do AND things it must always do in a given situation, one per item, each written as a complete instruction (e.g. "Never quote prices", "For bulk orders, take the customer's phone number and say the team will call back").
 - otherFacts: other lasting facts customers may ask about (location, parking, payment methods...), one each.
 Leave a field "" (or [] / null) when the owner hasn't covered it.`;
 

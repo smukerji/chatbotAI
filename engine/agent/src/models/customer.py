@@ -115,6 +115,10 @@ class CustomerSession(Base):
     summary_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     summarized_upto: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     """Time of the newest message the summary covers; a newer message makes it due again."""
+    visitor: Mapped[str] = mapped_column(String(64), default="", index=True)
+    """Website widget only: the random id the widget keeps in the visitor's browser. A
+    later chat from the same browser gets a short continuity brief from these sessions'
+    summaries (never facts or contact details; the browser proves nothing)."""
 
 
 # Note kinds.

@@ -1,2 +1,6 @@
 # The Python agent engine is deployed separately to Cloud Run; the Next.js app never needs it.
-engine/
+# Anchored to the root: an unanchored "engine/" also dropped src/app/api/engine (the tool API).
+/engine
+
+# Playwright tests run from a dev machine against the deployed site; not part of the app.
+/e2e

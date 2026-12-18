@@ -26,14 +26,40 @@ type Event = {
   text: string;
   channel?: string;
   id?: string;
+  resolved_at?: string | null;
 };
 type Merge = { id: string; reason: string; can_undo: boolean };
+type Conversation = {
+  session_id: string;
+  channel: string;
+  verified: boolean;
+  last_at: string | null;
+  summary: string | null;
+};
+type OpenItem = { id: string; text: string; session_id: string | null; created_at: string | null };
 type Detail = Omit<Row, "conversations" | "channels" | "facts"> & {
   first_seen_at: string | null;
-  conversations: { session_id: string; channel: string; verified: boolean }[];
+  conversations: Conversation[];
+  open_items: OpenItem[];
   merges: Merge[];
   timeline: Event[];
 };
+
+/** Assistant replies are stored as HTML (<p>, <br>, links); show them as plain text. */
+function plainText(text: string) {
+  return text
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/(p|div|li)>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 const CHANNELS: Record<string, string> = {
   whatsapp: "WhatsApp",
@@ -207,6 +233,9 @@ export default function Customers({ chatbotId }: { chatbotId: string }) {
   const removeContact = async (id: string) => {
     if (detail && (await act(api(chatbotId, `${detail.id}/identities/${id}`), "DELETE", undefined, "Removed"))) refresh();
   };
+  const markDone = async (id: string) => {
+    if (detail && (await act(api(chatbotId, `${detail.id}/open-items/${id}/resolve`), "POST", {}, "Marked done"))) refresh();
+  };
   const undoMerge = async (id: string) => {
     if (await act(api(chatbotId, `merges/${id}/undo`), "POST", {}, "Merge undone. The other customer is back in the list.")) refresh();
   };
@@ -229,6 +258,8 @@ export default function Customers({ chatbotId }: { chatbotId: string }) {
     .filter((e) => e.type === "note" && e.kind === "fact")
     .map((e) => ({ ...(e as unknown as Note), created_at: e.at }));
   const activity = (detail?.timeline ?? []).filter((e) => !(e.type === "note" && e.kind === "fact")).slice(0, 20);
+  const channelOf = (sessionId: string | null) =>
+    detail?.conversations.find((c) => c.session_id === sessionId)?.channel;
 
   if (state === "off") {
     return (
@@ -388,6 +419,31 @@ export default function Customers({ chatbotId }: { chatbotId: string }) {
                 </ul>
               </div>
 
+              <section className="ld-card cu-block" aria-labelledby="cu-open-h">
+                <h3 id="cu-open-h">Still open</h3>
+                <p className="cu-help">Your assistant brings these up next time this customer writes.</p>
+                {(detail.open_items ?? []).length === 0 ? (
+                  <p className="cu-help">Nothing open. When a chat ends with something left to do, it shows here.</p>
+                ) : (
+                  <ul className="cu-open">
+                    {detail.open_items.map((o) => (
+                      <li key={o.id}>
+                        <div className="cu-grow">
+                          <div className="cu-open__text">{o.text}</div>
+                          <div className="cu-open__meta">
+                            {channelOf(o.session_id) ? `From a ${channelName(channelOf(o.session_id))} chat · ` : ""}
+                            {when(o.created_at)}
+                          </div>
+                        </div>
+                        <button className="cu-btn cu-btn--outline" disabled={busy} onClick={() => markDone(o.id)}>
+                          Mark done
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
               <div className="ld-card cu-block">
                 <h3>What your assistant remembers</h3>
                 <p className="cu-help">Your assistant reads these at the start of every confirmed chat with this customer.</p>
@@ -443,22 +499,52 @@ export default function Customers({ chatbotId }: { chatbotId: string }) {
                 </div>
               </div>
 
+              <section className="ld-card cu-block" aria-labelledby="cu-conv-h">
+                <h3 id="cu-conv-h">Past conversations</h3>
+                <p className="cu-help">Short summaries, newest first. Written about 30 minutes after a chat goes quiet.</p>
+                {detail.conversations.length === 0 ? <p className="cu-help">No conversations yet.</p> : null}
+                <ul className="cu-convs">
+                  {detail.conversations.slice(0, 10).map((c) => (
+                    <li key={c.session_id}>
+                      <div className="cu-convs__head">
+                        <b>{channelName(c.channel)}</b>
+                        <span>
+                          {when(c.last_at)} · {c.verified ? "confirmed" : "unconfirmed"}
+                        </span>
+                      </div>
+                      {c.summary ? (
+                        <p>{c.summary}</p>
+                      ) : (
+                        <p className="cu-convs__pending">Summary coming soon</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
               <div className="ld-card cu-block">
                 <h3>Recent activity</h3>
                 {activity.length === 0 ? <p className="cu-help">No activity yet.</p> : null}
                 <ul className="cu-timeline">
                   {activity.map((e, k) => {
                     const merge = e.type === "merge" ? detail.merges.find((m) => m.id === e.id) : undefined;
+                    const followUp = e.type === "note" && e.kind === "open_item";
+                    const done = followUp && !!e.resolved_at;
+                    const variant = followUp ? (done ? "done" : "open") : e.type;
                     return (
-                      <li key={k} className={`cu-t cu-t--${e.type}`}>
+                      <li key={k} className={`cu-t cu-t--${variant}`}>
                         <div className="cu-t__text">
                           {e.type === "message" ? (
                             <>
-                              <b>{e.role === "customer" ? "Customer" : "Assistant"}:</b> {e.text}
+                              <b>{e.role === "customer" ? "Customer" : "Assistant"}:</b> {plainText(e.text)}
                             </>
                           ) : e.type === "merge" ? (
                             <>
                               <b>Records joined</b> ({e.text})
+                            </>
+                          ) : followUp ? (
+                            <>
+                              <b>{done ? "Follow-up done:" : "Follow-up noted:"}</b> {e.text}
                             </>
                           ) : (
                             <b>{e.text}</b>

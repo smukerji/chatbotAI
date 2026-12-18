@@ -16,6 +16,9 @@ export interface SharedContext {
   lastBookingId?: string;
   /** Phone the CHANNEL vouches for (WhatsApp sender). Never a typed claim. */
   verifiedPhone?: string;
+  /** Website widget only: a random id the widget keeps in this browser, so the engine
+   *  can link this browser's earlier chats. Not proof of who is writing. */
+  visitorId?: string;
   /** agent_lead_changes _id of this turn's lead save — lets the owner undo it. */
   lastLeadChangeId?: string;
   /** A save_lead call succeeded during this turn (set by the lead tools). */
@@ -35,6 +38,7 @@ export function createInitialContext(params: {
   threadId: string;
   channel?: SharedContext["channel"];
   verifiedPhone?: string;
+  visitorId?: string;
 }): SharedContext {
   return {
     chatbotId: params.chatbotId,
@@ -42,5 +46,6 @@ export function createInitialContext(params: {
     threadId: params.threadId,
     channel: params.channel,
     verifiedPhone: params.verifiedPhone,
+    visitorId: params.visitorId,
   };
 }

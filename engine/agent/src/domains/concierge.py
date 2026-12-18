@@ -21,6 +21,8 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 BOOKING_WRITE_TOOLS = ["create_booking", "update_booking", "delete_booking"]
+EMAIL_CODE_TOOLS = ["send_email_code", "verify_email_code"]
+"""Website visitors prove an email is theirs (Torri app tools; the app mails the code)."""
 
 _REPORT_RULE = (
     "Report only what the tool result says actually happened. If a result includes "
@@ -90,7 +92,8 @@ You do not hold business data yourself. Delegate with the `task` tool:
 - The customer shares or changes contact details, states a lasting preference (times
   that suit them, dietary needs, accessibility, how to contact them), refers to
   something from before, or you need to know whether this is a returning customer
-  -> customer-agent.
+  -> customer-agent. This includes emailing a confirmation code on the website and
+  checking the code the customer types back (pass the email and the code word for word).
 - Products, stock, orders -> commerce-agent (if available).
 Pass each specialist a complete, standalone task: include names, dates and details the
 customer already gave, and the customer's own words when they matter. Always turn
@@ -187,10 +190,17 @@ def concierge_subagents(*, booking_approval: bool, commerce: bool) -> list[dict[
                 "call remember_customer_fact once per fact, as one short sentence.\n"
                 "5. When they refer to an earlier conversation or booking, call "
                 "get_customer_history. If it says the chat isn't verified, don't reveal or "
-                "guess anything from before.</procedure>\n"
+                "guess anything from before.\n"
+                "6. Website chat only: if a returning customer wants you to recall their "
+                "earlier chats, bookings or details and the chat isn't verified, offer to "
+                "email them a code. With their email, call send_email_code; when they type "
+                "the code, call verify_email_code with the same email and the code. Once it "
+                "succeeds, call get_customer_history. Never send a code to an email the "
+                "customer didn't give in this chat, and never more than twice in a row."
+                "</procedure>\n"
                 f"<rules>{_REPORT_RULE}</rules>"
             ),
-            "tools": ["get_lead", "save_lead"],
+            "tools": ["get_lead", "save_lead", *EMAIL_CODE_TOOLS],
         },
     ]
     if commerce:

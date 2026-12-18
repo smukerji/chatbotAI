@@ -84,6 +84,41 @@ $head: Quicksand, "Nunito Sans", sans-serif;
     flex-wrap: wrap;
   }
 }
+/* Call language: two plain options on the blue call panel. */
+.vs-lang {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  &__opt {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    border: 1px solid #8fa2ee;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    &:hover {
+      background: $blue-mid;
+    }
+    &:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+    &.is-on {
+      background: #fff;
+      color: $blue;
+      border-color: #fff;
+    }
+  }
+  &__note {
+    font-size: 13px;
+    color: #c9d3ff;
+  }
+}
 .vs-timer {
   background: $blue-mid;
   border-radius: 999px;

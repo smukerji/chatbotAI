@@ -229,6 +229,8 @@ type EngineTurnRequest = {
   decision?: { type: "approve" } | { type: "reject"; message?: string };
   channel?: string;
   verifiedPhone?: string;
+  /** Website widget: this browser's random visitor id (continuity only, never proof). */
+  visitorId?: string;
 };
 
 /**
@@ -266,6 +268,7 @@ async function postTurn(
           decision: turn.decision ?? null,
           channel: turn.channel || "web",
           verified_phone: turn.verifiedPhone || "",
+          visitor_id: turn.visitorId || "",
         }),
       });
     } catch (err) {

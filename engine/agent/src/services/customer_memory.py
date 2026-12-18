@@ -236,14 +236,85 @@ async def timeline(
     return out[:limit]
 
 
-async def build_brief(session: AsyncSession, session_id: str) -> str | None:
+_VISITOR_SUMMARIES = 3
+
+
+async def _visitor_brief(
+    session: AsyncSession, session_id: str, visitor: str, domain_name: str
+) -> str | None:
+    """Continuity for an unverified website chat: what earlier chats *from this same
+    browser* were about (their summaries and what was left open). The browser proves
+    nothing about the person, so no facts, contact details or bookings are included."""
+    from src.models.domain import Domain
+
+    if not domain_name:
+        return None
+    domain_id = (
+        await session.execute(select(Domain.id).where(Domain.name == domain_name))
+    ).scalar_one_or_none()
+    if domain_id is None:
+        return None
+    earlier = (
+        await session.execute(
+            select(CustomerSession)
+            .where(
+                CustomerSession.domain_id == domain_id,
+                CustomerSession.visitor == visitor,
+                CustomerSession.session_id != session_id,
+            )
+            .order_by(CustomerSession.last_at.desc())
+            .limit(20)
+        )
+    ).scalars().all()
+    summarized = [s for s in earlier if s.summary.strip()][:_VISITOR_SUMMARIES]
+    sessions = [s.session_id for s in earlier]
+    still_open = (
+        (
+            await session.execute(
+                select(CustomerNote)
+                .where(
+                    CustomerNote.session_id.in_(sessions),
+                    CustomerNote.kind == OPEN_ITEM,
+                    CustomerNote.resolved_at.is_(None),
+                )
+                .order_by(CustomerNote.created_at.desc())
+                .limit(_BRIEF_OPEN)
+            )
+        ).scalars().all()
+        if sessions
+        else []
+    )
+    if not summarized and not still_open:
+        return None
+    lines = [
+        "[Earlier website chats from this same browser. The person hasn't proven who they "
+        "are, so use this only to pick up where things were left. Don't read out names, "
+        "contact details or bookings from it, and don't claim to know them. If they want you "
+        "to look up their details or past bookings, offer to email them a code "
+        "(send_email_code) to confirm their email first.]"
+    ]
+    if still_open:
+        lines.append("Still open from earlier (follow up if relevant):")
+        lines += [f"- {_day(n.created_at)}: {_cut(n.text)}" for n in still_open]
+    if summarized:
+        lines.append("Earlier chats (newest first):")
+        lines += [f"- {_day(s.last_at)}: {_cut(s.summary, 400)}" for s in summarized]
+    return _cut("\n".join(lines), MAX_BRIEF_CHARS)
+
+
+async def build_brief(
+    session: AsyncSession, session_id: str, visitor: str = "", domain_name: str = ""
+) -> str | None:
     """What the agent should know about the person in this conversation, or None.
 
-    Only for trusted conversations, and only when there is something beyond this chat
-    (an earlier conversation or a note) worth knowing.
+    The full brief is only for trusted conversations, and only when there is something
+    beyond this chat (an earlier conversation or a note) worth knowing. An unverified
+    website chat with a ``visitor`` id gets the short same-browser brief instead.
     """
     found = await customer_for_session(session, session_id)
     if found is None or not found.link.trusted:
+        if visitor and domain_name:
+            return await _visitor_brief(session, session_id, visitor, domain_name)
         return None
     customer = found.customer
     links = await _sessions(session, customer.id)
@@ -331,13 +402,14 @@ async def build_brief(session: AsyncSession, session_id: str) -> str | None:
     return "\n".join(lines)
 
 
-async def brief_for_session(session_id: str) -> str | None:
+async def brief_for_session(session_id: str, domain_name: str = "") -> str | None:
     """build_brief in its own DB session; never raises (memory must not break a turn)."""
+    from src.connectors.torri_app import current_visitor_id
     from src.core.db import get_sessionmaker
 
     try:
         async with get_sessionmaker()() as session:
-            return await build_brief(session, session_id)
+            return await build_brief(session, session_id, current_visitor_id(), domain_name)
     except Exception as exc:
         log.warning("customer_brief_failed", error=str(exc)[:200])
         return None

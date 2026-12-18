@@ -12,6 +12,31 @@ export type VoiceProfile = {
   otherFacts: string[];
 };
 type Turn = { role: "assistant" | "user"; text: string };
+export type CallLanguage = "en" | "hi";
+/** What the call itself was, saved with the assistant so the owner can look back at it. */
+export type VoiceCall = { language: CallLanguage; seconds: number; turns: Turn[] };
+
+/** Per language: speech-to-text, voice and greeting. Settings always come out in English. */
+const LANGUAGES: Record<
+  CallLanguage,
+  { label: string; transcriber: string; voiceId: string; greeting: (name: string) => string; style: string }
+> = {
+  en: {
+    label: "English",
+    transcriber: "en-IN",
+    voiceId: "andrew",
+    greeting: (name) => `Hi! Let's set up ${name}. In a sentence or two, what does your business offer?`,
+    style: "Speak English.",
+  },
+  hi: {
+    label: "Hindi / Hinglish",
+    transcriber: "hi",
+    voiceId: "hi-IN-MadhurNeural",
+    greeting: (name) => `Namaste! Chaliye ${name} set up karte hain. Ek do line mein bataiye, aapka business kya offer karta hai?`,
+    style:
+      "Speak simple, natural Hindi the way business owners in India talk, mixing in common English words (Hinglish). Match the owner: if they switch to English, reply in English.",
+  },
+};
 type Stage = "talk" | "review";
 type CallState = "connecting" | "live" | "ended" | "error";
 
@@ -30,7 +55,7 @@ const TOPICS: { key: keyof VoiceProfile; label: string }[] = [
   { key: "hours", label: "Opening hours" },
   { key: "bookings", label: "Bookings" },
   { key: "tone", label: "How it should sound" },
-  { key: "neverDo", label: "Things it must never say" },
+  { key: "neverDo", label: "House rules" },
 ];
 
 function covered(p: VoiceProfile, key: keyof VoiceProfile) {
@@ -48,8 +73,9 @@ function topicText(p: VoiceProfile, key: keyof VoiceProfile) {
   return Array.isArray(v) ? v.join(" · ") : String(v || "");
 }
 
-function interviewPrompt(name: string) {
+function interviewPrompt(name: string, language: CallLanguage) {
   return `You are Torri, helping a business owner set up the AI assistant "${name}" in a short voice call.
+${LANGUAGES[language].style}
 Find out these five things, one short question at a time, in this order, skipping anything they already told you:
 1. What the business offers, and who for.
 2. Opening hours or availability.
@@ -69,7 +95,7 @@ type Props = {
   host: string;
   canCreate: boolean;
   onCancel: () => void;
-  onCreate: (profile: VoiceProfile) => void;
+  onCreate: (profile: VoiceProfile, call: VoiceCall) => void;
 };
 
 export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }: Props) {
@@ -87,6 +113,8 @@ export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }
   const [tests, setTests] = useState<{ q: string; a: string }[]>([]);
   const [asking, setAsking] = useState(false);
   const [round, setRound] = useState(0);
+  const [language, setLanguage] = useState<CallLanguage>("en");
+  const [totalSeconds, setTotalSeconds] = useState(0);
 
   const vapiRef = useRef<any>(null);
   const turnsRef = useRef<Turn[]>([]);
@@ -136,12 +164,16 @@ export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }
       vapiRef.current = vapi;
       vapi.on("call-start", () => {
         setCall("live");
-        tick = setInterval(() => setSeconds((s) => s + 1), 1000);
+        tick = setInterval(() => {
+          setSeconds((s) => s + 1);
+          setTotalSeconds((s) => s + 1);
+        }, 1000);
       });
       vapi.on("call-end", () => {
         setCall((c) => (c === "error" ? c : "ended"));
         clearInterval(tick);
       });
+      // A call that ends on its own (time limit, network drop) keeps what was said so far.
       vapi.on("speech-start", () => setSpeaking("assistant"));
       vapi.on("speech-end", () => setSpeaking(null));
       vapi.on("volume-level", (v: number) => setLevel(v));
@@ -168,15 +200,35 @@ export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }
       try {
         await vapi.start({
           name: "Torri setup",
-          firstMessage: `Hi! Let's set up ${name}. In a sentence or two, what does your business offer?`,
-          transcriber: { provider: "deepgram", model: "nova-2", language: "en-IN" },
+          firstMessage: turnsRef.current.length
+            ? language === "hi"
+              ? "Chaliye wahin se aage badhte hain."
+              : "Let's pick up where we left off."
+            : LANGUAGES[language].greeting(name),
+          transcriber: { provider: "deepgram", model: "nova-2", language: LANGUAGES[language].transcriber },
           model: {
             provider: "openai",
             model: "gpt-4o-mini",
             temperature: 0.3,
-            messages: [{ role: "system", content: interviewPrompt(name) }],
+            messages: [
+              { role: "system", content: interviewPrompt(name, language) },
+              // On a restart (dropped call, language change) Torri knows what was already said.
+              ...(turnsRef.current.length
+                ? [
+                    {
+                      role: "system",
+                      content:
+                        "Earlier in this call:\n" +
+                        turnsRef.current
+                          .slice(-30)
+                          .map((t) => `${t.role === "assistant" ? "Torri" : "Owner"}: ${t.text}`)
+                          .join("\n"),
+                    },
+                  ]
+                : []),
+            ],
           },
-          voice: { provider: "azure", voiceId: "andrew" },
+          voice: { provider: "azure", voiceId: LANGUAGES[language].voiceId },
           maxDurationSeconds: 420,
         });
       } catch {
@@ -197,7 +249,7 @@ export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }
       }
       vapiRef.current = null;
     };
-  }, [stage, round, name, extract]);
+  }, [stage, round, name, extract, language]);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
@@ -274,6 +326,21 @@ export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }
               </h1>
             </div>
             <span className="vs-timer" aria-label="Call length">{mmss(seconds)}</span>
+          </div>
+
+          <div className="vs-lang" role="group" aria-label="Call language">
+            {(Object.keys(LANGUAGES) as CallLanguage[]).map((l) => (
+              <button
+                key={l}
+                type="button"
+                className={`vs-lang__opt${language === l ? " is-on" : ""}`}
+                aria-pressed={language === l}
+                onClick={() => language !== l && setLanguage(l)}
+              >
+                {LANGUAGES[l].label}
+              </button>
+            ))}
+            <span className="vs-lang__note">Settings are written in English either way.</span>
           </div>
 
           <div className="vs-mic-row">
@@ -360,7 +427,7 @@ export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }
       <section className="vs-review">
         <div className="vs-review__top">
           <div>
-            {seconds > 0 && <div className="vs-kicker vs-kicker--green">Talked for {mmss(seconds)}</div>}
+            {totalSeconds > 0 && <div className="vs-kicker vs-kicker--green">Talked for {mmss(totalSeconds)}</div>}
             <h1>Here&apos;s your assistant</h1>
             <p className="vs-muted">Check what Torri understood. Change anything before you create it.</p>
           </div>
@@ -393,8 +460,8 @@ export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }
             <textarea rows={2} maxLength={300} value={profile.tone} onChange={(e) => set({ tone: e.target.value })} placeholder="e.g. Warm and calm, short answers" />
           </label>
           <label className="vs-field vs-field--wide vs-field--warn">
-            <span>Never does (one per line)</span>
-            <textarea rows={3} value={profile.neverDo.join("\n")} onChange={(e) => set({ neverDo: lines(e.target.value).slice(0, 10) })} placeholder="e.g. Never quotes treatment prices" />
+            <span>House rules (one per line)</span>
+            <textarea rows={3} value={profile.neverDo.join("\n")} onChange={(e) => set({ neverDo: lines(e.target.value).slice(0, 10) })} placeholder="e.g. Never quotes treatment prices. For bulk orders, takes a phone number for a callback" />
           </label>
           {profile.otherFacts.length > 0 && (
             <label className="vs-field vs-field--wide">
@@ -407,7 +474,12 @@ export default function VoiceSetup({ name, host, canCreate, onCancel, onCreate }
         {host && <p className="vs-muted">After you create it, your assistant also reads {host}.</p>}
 
         <div className="vs-create">
-          <button type="button" className="vs-btn vs-btn--orange" disabled={!canCreate} onClick={() => onCreate(profile)}>
+          <button
+            type="button"
+            className="vs-btn vs-btn--orange"
+            disabled={!canCreate}
+            onClick={() => onCreate(profile, { language, seconds: totalSeconds, turns: turnsRef.current })}
+          >
             Create assistant
           </button>
           <span className="vs-muted">Goes live on your website. Add WhatsApp after.</span>

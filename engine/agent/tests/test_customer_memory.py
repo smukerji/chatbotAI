@@ -241,9 +241,9 @@ async def test_auto_facts_only_on_proven_chats_and_without_repeats(mk, monkeypat
 
     async def fake_extract(message, existing):
         seen["existing"] = list(existing)
-        return ["Can only come after 6pm.", "Is vegetarian."]
+        return "", ["Can only come after 6pm.", "Is vegetarian."]
 
-    monkeypatch.setattr(customer_facts, "extract_facts", fake_extract)
+    monkeypatch.setattr(customer_facts, "extract_profile", fake_extract)
     await capture_channel_message(WA, JANE, "s1")
     async with mk() as s:
         assert await customer_facts.save_facts_from_message(s, "s1", "hi") == []  # too short
@@ -264,15 +264,39 @@ async def test_auto_facts_only_on_proven_chats_and_without_repeats(mk, monkeypat
     )
 
     async def nut_extract(message, existing):
-        return ["Is allergic to nuts."]
+        return "", ["Is allergic to nuts."]
 
-    monkeypatch.setattr(customer_facts, "extract_facts", nut_extract)
+    monkeypatch.setattr(customer_facts, "extract_profile", nut_extract)
     async with mk() as s:
         assert await customer_facts.save_facts_from_message(s, "w1", "I am allergic to nuts, remember it") == [
             "Is allergic to nuts."
         ]
         nut = (await s.execute(select(CustomerNote).where(CustomerNote.text == "Is allergic to nuts."))).scalar_one()
         assert not nut.verified
+
+
+async def test_name_given_in_chat_fills_a_blank_customer_name_only(mk, monkeypatch):
+    from src.services import customer_facts
+
+    names = iter(["Ravi QA", "Someone Else"])
+
+    async def fake_profile(message, existing):
+        return next(names), []
+
+    monkeypatch.setattr(customer_facts, "extract_profile", fake_profile)
+    await capture_channel_message(WA, JANE, "s9")  # known customer (by WhatsApp number)
+    async with mk() as s:
+        cust = (await s.execute(select(Customer))).scalar_one()
+        cust.display_name = ""
+        await s.commit()
+    async with mk() as s:
+        await customer_facts.save_facts_from_message(s, "s9", "Hi, I'm Ravi QA, looking for a 1BHK")
+    async with mk() as s:
+        assert (await s.execute(select(Customer))).scalar_one().display_name == "Ravi QA"
+    async with mk() as s:  # a later name never overwrites the one already set
+        await customer_facts.save_facts_from_message(s, "s9", "This is Someone Else writing now")
+    async with mk() as s:
+        assert (await s.execute(select(Customer))).scalar_one().display_name == "Ravi QA"
 
 
 async def test_contact_in_message_is_saved_even_when_agent_skipped_it(mk, monkeypatch):
@@ -483,3 +507,62 @@ async def test_brief_uses_summaries_and_open_items_within_budget(mk):
     assert "Asked about the Park Street 2-bedroom" in brief
     assert "Last conversation" not in brief  # summarised, so no raw lines
     assert len(brief) <= MAX_BRIEF_CHARS
+
+
+async def test_same_browser_gets_continuity_brief_without_personal_details(mk):
+    from src.connectors.torri_app import _app_turn
+    from src.models.customer import OPEN_ITEM
+
+    web = {"threadId": "t1", "channel": "web", "verifiedPhone": "", "visitorId": "visitor-aaaaaaaaaaaa"}
+    token = _app_turn.set(web)
+    try:
+        # Visit 1: the visitor leaves an email (untrusted), the chat is summarised later.
+        await capture_app_turn(domain_id="d1", channel="web", thread_id="t1", verified_phone="",
+                               session_id="w1", visitor_id="visitor-aaaaaaaaaaaa")
+        cid = await capture_tool_contact(
+            bot_id="bot-1", tool="save_lead", args={"name": "Asha", "email": "asha@example.com"},
+            session_id="w1", relayed=web,
+        )
+    finally:
+        _app_turn.reset(token)
+    async with mk() as s:
+        link = (await s.execute(select(CustomerSession).where(CustomerSession.session_id == "w1"))).scalar_one()
+        assert link.visitor == "visitor-aaaaaaaaaaaa" and link.trusted is False
+        link.summary = "Asked about yoga classes for beginners; wants the evening timetable."
+        s.add(CustomerNote(domain_id="d1", customer_id=cid, kind=OPEN_ITEM, text="Send the evening timetable",
+                           source="summary", verified=False, session_id="w1", created_at=T0))
+        s.add(CustomerNote(domain_id="d1", customer_id=cid, kind=FACT, text="Has a knee injury",
+                           source="agent", verified=False, session_id="w1", created_at=T0))
+        await s.commit()
+
+    async with mk() as s:
+        # Visit 2, same browser, new chat: continuity only.
+        brief = await build_brief(s, "w2", "visitor-aaaaaaaaaaaa", "gym")
+        assert brief and "same browser" in brief
+        assert "evening timetable" in brief and "yoga classes" in brief
+        assert "knee" not in brief and "asha@example.com" not in brief and "Asha" not in brief
+        # Another browser, or no domain: nothing.
+        assert await build_brief(s, "w3", "visitor-bbbbbbbbbbbb", "gym") is None
+        assert await build_brief(s, "w2", "visitor-aaaaaaaaaaaa", "") is None
+
+
+async def test_email_code_makes_website_chat_trusted_and_joins_whatsapp_customer(mk):
+    # Known on WhatsApp with an email on file (from a booking).
+    cid = await capture_channel_message(WA, JANE, "wa1")
+    await capture_tool_contact(bot_id="bot-1", tool="create_booking",
+                               args={"customerName": "Jane", "customerEmail": "jane@example.com"}, session_id="wa1")
+    web = {"threadId": "t9", "channel": "web", "verifiedPhone": "", "visitorId": "visitor-cccccccccccc"}
+    await capture_app_turn(domain_id="d1", channel="web", thread_id="t9", verified_phone="",
+                           session_id="w9", visitor_id="visitor-cccccccccccc")
+    async with mk() as s:
+        assert (await s.execute(select(CustomerSession).where(CustomerSession.session_id == "w9"))).scalar_one_or_none() is None
+
+    got = await capture_tool_contact(bot_id="bot-1", tool="verify_email_code",
+                                     args={"email": "Jane@Example.com", "code": "123456"},
+                                     session_id="w9", relayed=web)
+    assert got == cid
+    async with mk() as s:
+        link = (await s.execute(select(CustomerSession).where(CustomerSession.session_id == "w9"))).scalar_one()
+        assert link.trusted is True and link.customer_id == cid
+        email = (await s.execute(select(CustomerIdentity).where(CustomerIdentity.kind == "email"))).scalar_one()
+        assert email.verified is True

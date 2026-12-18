@@ -8,6 +8,7 @@ The app's Customers tab (owner-only, enforced by the app) calls these:
   POST   /engine/bots/{bot_id}/customers/{id}/notes           owner adds a fact
   PATCH  /engine/bots/{bot_id}/customers/{id}/notes/{note}    edit
   DELETE /engine/bots/{bot_id}/customers/{id}/notes/{note}
+  POST   /engine/bots/{bot_id}/customers/{id}/open-items/{note}/resolve   mark done
   DELETE /engine/bots/{bot_id}/customers/{id}/identities/{identity}
   POST   /engine/bots/{bot_id}/customers/{id}/merge           {other_id}
   POST   /engine/bots/{bot_id}/customers/merges/{merge}/undo
@@ -128,6 +129,16 @@ async def edit_note(bot_id: str, customer_id: str, note_id: str, body: NoteIn, s
         raise HTTPException(404, "note not found")
     await session.commit()
     return customer_admin._note_out(note)
+
+
+@router.post("/{customer_id}/open-items/{note_id}/resolve", summary="Mark an open item done")
+async def resolve_open_item(bot_id: str, customer_id: str, note_id: str, session: SessionDep) -> dict[str, Any]:
+    domain = await _bot_domain(session, bot_id)
+    note = await customer_admin.resolve_open_item(session, domain.id, customer_id, note_id)
+    if note is None:
+        raise HTTPException(404, "open item not found")
+    await session.commit()
+    return {"id": note.id, "resolved_at": customer_admin._iso(note.resolved_at)}
 
 
 @router.delete("/{customer_id}/notes/{note_id}", summary="Delete a note", status_code=204)

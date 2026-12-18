@@ -127,6 +127,8 @@ export type CallAgentParams = {
    * whose reply already partly reached the customer never fall back to the
    * in-app agent: they throw. Callers that leave this out are unchanged. */
   onChunk?: (text: string) => void;
+  /** Website widget: this browser's random visitor id (continuity only, never proof). */
+  visitorId?: string;
 };
 
 export type CallAgentResult = {
@@ -453,6 +455,7 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
     threadId: params.threadId,
     channel: params.channel,
     verifiedPhone: asVerifiedPhone(params.knownContact?.phone),
+    visitorId: params.channel === "web" ? params.visitorId : undefined,
   });
 
   // Owner has taken this conversation over: the bot stays silent.
@@ -633,6 +636,7 @@ async function runOnEngine(
     decision: turn.decision,
     channel: ctx.channel,
     verifiedPhone: ctx.verifiedPhone,
+    visitorId: ctx.visitorId,
   };
   const r = onChunk
     ? await engineTurnStream(ctx.chatbotId, engineParams, onChunk)

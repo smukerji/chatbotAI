@@ -38,8 +38,11 @@ function reply(text: string, final: ReplyFinal = {}): Response {
  * where the mic marker is read back from.
  */
 export async function POST(request: any, { params: { threadId } }: any) {
-  const { content, assistantId, inputMode: rawInputMode } = await request.json();
+  const { content, assistantId, inputMode: rawInputMode, visitorId: rawVisitorId } = await request.json();
   const inputMode = parseInputMode(rawInputMode);
+  // The widget's per-browser id: only a well-formed random id is passed on.
+  const visitorId =
+    typeof rawVisitorId === "string" && /^[A-Za-z0-9-]{16,64}$/.test(rawVisitorId) ? rawVisitorId : undefined;
 
   // Landing-page demo agents have no bot record; they run on their own light path.
   const persona = demoPersona(assistantId);
@@ -82,6 +85,7 @@ export async function POST(request: any, { params: { threadId } }: any) {
         model: settings?.model,
         baseInstruction: settings?.instruction ?? "",
         channel: "web",
+        visitorId,
         onChunk,
       });
       // Count only answered messages (a failed turn throws and is never counted).
