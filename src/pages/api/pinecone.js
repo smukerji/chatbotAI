@@ -179,14 +179,13 @@ export default async function handler(req, res) {
     /// override exists only for benchmarking, behind its own env flag.
     const allowOverride =
       process.env.RAG_ALLOW_PIPELINE_OVERRIDE?.trim() === "1";
+    const envPipeline = process.env.RAG_PIPELINE?.trim().toLowerCase();
     const pipeline =
       (allowOverride && ["hybrid", "legacy", "naive"].includes(body?.pipeline)
         ? body.pipeline
         : null) ||
-      (hybridSearchEnabled &&
-      process.env.RAG_PIPELINE?.trim().toLowerCase() !== "legacy"
-        ? "hybrid"
-        : "legacy");
+      (["legacy", "naive"].includes(envPipeline) ? envPipeline : null) ||
+      (hybridSearchEnabled ? "hybrid" : "legacy");
 
     if (pipeline === "hybrid") {
       try {

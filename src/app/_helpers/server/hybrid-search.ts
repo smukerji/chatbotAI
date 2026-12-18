@@ -37,11 +37,14 @@ export async function hybridQuery(
     alpha
   );
 
+  // An empty sparse vector (keyword embedding unavailable) is left out:
+  // Pinecone rejects a sparse vector with no entries.
+  const hasSparse = scaled.sparseVector.indices.length > 0;
   return index.namespace(namespace).query({
     topK: options.topK,
     vector: scaled.vector,
     // SDK typings lag hybrid sparse support; runtime accepts sparseVector.
-    sparseVector: scaled.sparseVector,
+    ...(hasSparse ? { sparseVector: scaled.sparseVector } : {}),
     filter: options.filter,
     includeMetadata: true,
   } as any);

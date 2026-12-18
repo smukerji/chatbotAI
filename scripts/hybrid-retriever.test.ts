@@ -222,6 +222,58 @@ test("a slow reranker falls back to fused order within the time budget", async (
   assert.equal(r.chunks[0].content, "page about pricing");
 });
 
+test("reranker down: fact chunks do not get a second vote from their own fact search", async () => {
+  // Found once by the main search (rank 3) and again by the fact search: in
+  // the fused order that double vote lifts it above the page that answers.
+  const fact = m("Relation: inquiry next step is booking", 0.8, { chunk_type: "doc_fact" });
+  const { deps } = fakeDeps({
+    queryHybrid: async (args) => {
+      const type = (args.filter.chunk_type as { $eq?: string } | undefined)?.$eq;
+      if (type === "doc_fact") return [fact];
+      if (type === "site_fact") return [];
+      return [m("Check-in time is 3:00 PM", 0.9), m("page about hours", 0.85), fact];
+    },
+    rerank: async () => {
+      throw new Error("Pinecone rerank failed (404)");
+    },
+  });
+  const r = await retrieveKnowledge(input("check-in"), deps, { finalK: 2, cacheTtlMs: 0 });
+  assert.equal(r.stats.reranked, false);
+  assert.deepEqual(
+    r.chunks.map((c) => c.content),
+    ["Check-in time is 3:00 PM", "page about hours"]
+  );
+});
+
+test("keyword embedding down: the question is still answered from the meaning search alone", async () => {
+  const alphas: number[] = [];
+  const { deps } = fakeDeps({
+    embedSparse: async () => {
+      throw new Error("sparse model unavailable");
+    },
+  });
+  const record: RetrieverDeps["queryHybrid"] = async (args) => {
+    alphas.push(args.alpha);
+    assert.equal(args.sparse.indices.length, 0);
+    return deps.queryHybrid(args);
+  };
+  // Fresh text: the embedding cache would otherwise skip the failing embedder.
+  const r = await retrieveKnowledge(input("sparse-down question"), { ...deps, queryHybrid: record }, { cacheTtlMs: 0 });
+  assert.equal(r.stats.denseOnly, true);
+  assert.ok(alphas.every((a) => a === 1), "every search uses the dense side only");
+  assert.equal(alphas.length, 3, "one dense page search plus the two fact pools");
+  assert.ok(r.chunks.length > 0);
+});
+
+test("dense embedding down: the error surfaces instead of an empty answer", async () => {
+  const { deps } = fakeDeps({
+    embedDense: async () => {
+      throw new Error("openai down");
+    },
+  });
+  await assert.rejects(retrieveKnowledge(input("dense-down question"), deps, { cacheTtlMs: 0 }), /openai down/);
+});
+
 test("a failing fact search does not sink the request", async () => {
   const { deps } = fakeDeps({
     queryHybrid: async (args) => {

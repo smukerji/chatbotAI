@@ -106,6 +106,8 @@ export type RetrievalResult = {
     pool: number;
     expandedQueries: number;
     usedLegacyIndex: boolean;
+    /** The keyword embedding failed, so only the meaning search ran. */
+    denseOnly: boolean;
     reranked: boolean;
     rerankFallbackReason?: string;
     injected?: Record<string, number>;
@@ -186,8 +188,20 @@ export async function retrieveKnowledge(
           })
       : Promise.resolve([]);
 
-  // 1. Embed once.
-  const [dense, sparse] = await Promise.all([embedDense(query), embedSparse(query)]);
+  // 1. Embed once. The keyword (sparse) embedding is a separate Pinecone
+  // service: if it fails, search on meaning alone instead of failing the
+  // question. The dense embedding has no substitute, so its error stands.
+  let sparseFailed: string | undefined;
+  const [dense, sparseOrNull] = await Promise.all([
+    embedDense(query),
+    embedSparse(query).catch((error) => {
+      sparseFailed = (error as Error)?.message || "unknown";
+      log("embed.sparse.failed", { message: sparseFailed });
+      return null;
+    }),
+  ]);
+  const sparse: SparseVector = sparseOrNull ?? { indices: [], values: [] };
+  const denseOnly = sparseOrNull === null;
   mark("embed");
 
   // 2. One embedding, every search at once.
@@ -212,28 +226,35 @@ export async function retrieveKnowledge(
   /// on the hotel manual, the refund-time answer was dense rank 1 and not in
   /// the weighted top 50.
   const mainSearches = (vectors: { dense: number[]; sparse: SparseVector }, label: string) =>
-    config.fusion === "rrf"
+    denseOnly
+      ? [safe(`${label}.dense`, () => search(vectors, 1, config.candidateK))]
+      : config.fusion === "rrf"
       ? [
           safe(`${label}.dense`, () => search(vectors, 1, config.candidateK)),
           safe(`${label}.sparse`, () => search(vectors, 0, config.candidateK)),
         ]
       : [safe(label, () => search(vectors, config.alpha, config.candidateK))];
   const vectors = { dense, sparse };
+  const factAlpha = denseOnly ? 1 : config.alpha;
   const [siteFacts, docFacts, ...main] = await Promise.all([
     config.siteFactK > 0
       ? safe("search.site-facts", () =>
-          search(vectors, config.alpha, config.siteFactK, { chunk_type: { $eq: "site_fact" } })
+          search(vectors, factAlpha, config.siteFactK, { chunk_type: { $eq: "site_fact" } })
         )
       : Promise.resolve([]),
     config.docFactK > 0
       ? safe("search.doc-facts", () =>
-          search(vectors, config.alpha, config.docFactK, { chunk_type: { $eq: "doc_fact" } })
+          search(vectors, factAlpha, config.docFactK, { chunk_type: { $eq: "doc_fact" } })
         )
       : Promise.resolve([]),
     ...mainSearches(vectors, "search.main"),
   ]);
   mark("search");
   const lists: Match[][] = [...main, siteFacts, docFacts];
+  // Lists that rank the whole knowledge base. The fact searches are filtered
+  // to one chunk type, so they only top up the rerank pool: in the fallback
+  // order (no rerank) they would give fact chunks a second vote each.
+  const rankingLists: Match[][] = [...main];
 
   const expanded = await expansionPromise;
   if (expanded.length) {
@@ -248,7 +269,10 @@ export async function retrieveKnowledge(
         }
       })
     );
-    for (const group of extra) lists.push(...group);
+    for (const group of extra) {
+      lists.push(...group);
+      rankingLists.push(...group);
+    }
     mark("expansion");
   }
 
@@ -265,6 +289,7 @@ export async function retrieveKnowledge(
     );
     usedLegacyIndex = legacy.length > 0;
     lists.push(legacy);
+    rankingLists.push(legacy);
     mark("legacy");
   }
 
@@ -280,6 +305,14 @@ export async function retrieveKnowledge(
   });
   mark("fuse");
 
+  // Order used when there is no rerank: main searches only, then any fact
+  // chunks they did not find.
+  const fallbackOrder = (): KnowledgeChunk[] => {
+    const ranked = fuseRankedLists(rankingLists, { keep: deps.keepMatch }).map(toKnowledgeChunk);
+    const seen = new Set(ranked.map((c) => c.content));
+    return [...ranked, ...fused.filter((c) => !seen.has(c.content))].slice(0, config.finalK);
+  };
+
   // 6. Rerank.
   let chunks: KnowledgeChunk[];
   let reranked = false;
@@ -290,15 +323,15 @@ export async function retrieveKnowledge(
       reranked = chunks.length > 0;
       if (!reranked) {
         rerankFallbackReason = "empty";
-        chunks = fused.slice(0, config.finalK);
+        chunks = fallbackOrder();
       }
     } catch (error) {
       rerankFallbackReason = (error as Error)?.message || "unknown";
-      chunks = fused.slice(0, config.finalK);
+      chunks = fallbackOrder();
     }
     mark("rerank");
   } else {
-    chunks = fused.slice(0, config.finalK);
+    chunks = fallbackOrder();
   }
 
   const coverage = ensureIntentCoverage(chunks.slice(0, config.finalK), pool, activeIntents, config.finalK);
@@ -315,6 +348,7 @@ export async function retrieveKnowledge(
       pool: pool.length,
       expandedQueries: expanded.length,
       usedLegacyIndex,
+      denseOnly,
       reranked,
       ...(rerankFallbackReason ? { rerankFallbackReason } : {}),
       ...(Object.keys(coverage.injected).length ? { injected: coverage.injected } : {}),
