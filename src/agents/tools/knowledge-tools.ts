@@ -9,6 +9,7 @@ import { formatKnowledgeResults } from "./format-knowledge";
 import { isKnowledgeGraphEnabled } from "../../app/_helpers/server/knowledge-graph/build";
 import { loadBotEdges } from "../../app/_helpers/server/knowledge-graph/store";
 import { graphSearchHint } from "../../app/_helpers/server/knowledge-graph/query";
+import { autoGraphAnswer } from "../../app/_helpers/server/knowledge-graph/auto-graph";
 
 type SpreadsheetTable = { table: string; file: string; columns: Record<string, string>; sampleRows: unknown[] };
 
@@ -93,21 +94,48 @@ const RESULT_NOTE =
   "semester course and a holiday camp, a casual session and a package). If they give different prices, " +
   "times or terms, report each one with the version it belongs to; do not keep only the first.";
 
+/**
+ * Graph rows for a count/rank/chain question, or the note to call the graph
+ * when planning fails. "" for other questions and bots without a graph.
+ */
+async function graphForSearch(chatbotId: string, userQuery: string): Promise<string> {
+  const started = Date.now();
+  try {
+    const edges = await loadBotEdges(chatbotId);
+    const { text, queries } = await autoGraphAnswer(userQuery, edges);
+    if (queries.length || text) {
+      console.log(
+        `[kg] auto graph chatbot=${chatbotId} edges=${edges.length} queries=${JSON.stringify(queries).slice(0, 300)} ` +
+          `rows=${text ? "yes" : "no"} in ${Date.now() - started}ms`
+      );
+    }
+    return text || graphSearchHint(userQuery, edges);
+  } catch (err) {
+    console.warn(`[kg] auto graph failed chatbot=${chatbotId}: ${String(err)}`);
+    const edges = await loadBotEdges(chatbotId).catch(() => []);
+    return graphSearchHint(userQuery, edges);
+  }
+}
+
 /** Wraps the exact routes whatsapp-server.js's own Responses-API loop calls — same business logic, no duplication. */
 export function buildKnowledgeTools(ctx: SharedContext) {
   const searchKnowledgeBase = tool(
     async ({ userQuery }: { userQuery: string }) => {
+      // Count/rank/chain questions also query the graph, in parallel with the
+      // vector search, so the rows do not depend on the model picking the tool.
+      const graph = isKnowledgeGraphEnabled() ? graphForSearch(ctx.chatbotId, userQuery) : Promise.resolve("");
       const r = await fetch(`${BASE}api/pinecone`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userQuery, chatbotId: ctx.chatbotId, userId: ctx.userId }),
       });
-      if (!r.ok) return JSON.stringify({ success: false, message: "Knowledge base search failed" });
+      const graphText = await graph;
+      if (!r.ok) {
+        return graphText || JSON.stringify({ success: false, message: "Knowledge base search failed" });
+      }
       const data = await r.json();
       const text = formatKnowledgeResults(Array.isArray(data) ? data : [], RESULT_NOTE);
-      if (!isKnowledgeGraphEnabled()) return text;
-      const hint = graphSearchHint(userQuery, await loadBotEdges(ctx.chatbotId).catch(() => []));
-      return hint ? `${text}\n\n${hint}` : text;
+      return graphText ? `${text}\n\n${graphText}` : text;
     },
     {
       name: "search_knowledge_base",

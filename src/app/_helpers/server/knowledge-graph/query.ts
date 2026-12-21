@@ -116,6 +116,10 @@ export function runGraphQuery(edges: KgEdge[], args: GraphQueryArgs): string {
 const GRAPH_QUESTION =
   /\b(how many|number of|count|total|cheapest|most expensive|highest|lowest|largest|smallest|biggest|longest|shortest|fastest|slowest|newest|oldest|top \d+|rank|list (all|every)|all the|which (one|ones)|who (manages|runs|leads|heads|owns|supervises)|reports? to|in charge of)\b/i;
 
+export function isGraphQuestion(query: string): boolean {
+  return GRAPH_QUESTION.test(query);
+}
+
 /**
  * Note appended to a search result when the question counts, ranks or chains
  * facts and this bot has a graph. Seen on dev: gpt-4o answered "how many lanes
@@ -124,7 +128,7 @@ const GRAPH_QUESTION =
  * more reliably than a system-prompt rule. Empty when it does not apply.
  */
 export function graphSearchHint(query: string, edges: KgEdge[]): string {
-  if (!edges.length || !GRAPH_QUESTION.test(query)) return "";
+  if (!edges.length || !isGraphQuestion(query)) return "";
   const names = relationNames(edges, 25);
   return (
     "GRAPH CHECK REQUIRED: this question counts, ranks, filters or chains facts, and the passages above " +

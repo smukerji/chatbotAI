@@ -19,6 +19,7 @@ import {
 } from "../src/app/_helpers/server/knowledge-graph/graph.ts";
 import { parseMarkdownTable, resolveHeader, tablesToTriples } from "../src/app/_helpers/server/knowledge-graph/table-triples.ts";
 import { graphSearchHint, runGraphQuery } from "../src/app/_helpers/server/knowledge-graph/query.ts";
+import { autoGraphAnswer } from "../src/app/_helpers/server/knowledge-graph/auto-graph.ts";
 
 const edgesOf = (triples: KgTriple[]): KgEdge[] =>
   dedupeEdges(triples.flatMap((t) => toEdge(t, "bot", "doc.pdf") ?? []));
@@ -140,4 +141,26 @@ test("search hint asks for the graph only on count, rank and chain questions", (
     assert.match(graphSearchHint(q, edges), /GRAPH CHECK REQUIRED.*Destination/, q);
   assert.equal(graphSearchHint("What are your opening hours?", edges), "");
   assert.equal(graphSearchHint("How many lanes go to Lyon?", []), "");
+});
+
+test("auto graph runs the planned query only for count/rank/chain questions", async () => {
+  const edges = edgesOf([
+    { subject: "LN-001", relation: "Destination", object: "Lyon", sourceType: "table" },
+    { subject: "LN-002", relation: "Destination", object: "Lyon", sourceType: "table" },
+    { subject: "LN-003", relation: "Destination", object: "Paris", sourceType: "table" },
+  ]);
+  let planned = 0;
+  const plan = async () => {
+    planned++;
+    return [{ op: "filter" as const, where: [{ relation: "Destination", value: "Lyon" }] }];
+  };
+  const hit = await autoGraphAnswer("How many lanes go to Lyon?", edges, plan);
+  assert.match(hit.text, /KNOWLEDGE GRAPH RESULT[\s\S]*2 match/);
+  const miss = await autoGraphAnswer("What are your opening hours?", edges, plan);
+  assert.equal(miss.text, "");
+  assert.equal(planned, 1);
+  const none = await autoGraphAnswer("How many lanes go to Rome?", edges, async () => [
+    { op: "filter", where: [{ relation: "Destination", value: "Rome" }] },
+  ]);
+  assert.equal(none.text, "");
 });

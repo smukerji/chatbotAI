@@ -50,7 +50,9 @@ export function buildGraphTool(ctx: SharedContext) {
   return tool(
     async (args: GraphQueryArgs) => {
       try {
-        return runGraphQuery(await loadBotEdges(ctx.chatbotId), args);
+        const edges = await loadBotEdges(ctx.chatbotId);
+        console.log(`[kg] graph call chatbot=${ctx.chatbotId} edges=${edges.length} args=${JSON.stringify(args).slice(0, 200)}`);
+        return runGraphQuery(edges, args);
       } catch (err) {
         console.warn("[kg] query failed:", (err as Error)?.message || err);
         return "The knowledge graph is unavailable right now; use search_knowledge_base.";

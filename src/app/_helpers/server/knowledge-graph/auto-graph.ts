@@ -1,0 +1,101 @@
+/**
+ * Runs the graph from inside search_knowledge_base for questions that count,
+ * rank, filter or chain facts, so the answer does not depend on the chat
+ * model choosing the knowledge_graph tool.
+ *
+ * Seen on the dev site: with knowledge_graph offered to both the orchestrator
+ * and knowledge-agent, named in both prompts, and named again in a note at the
+ * end of the search result, gpt-4o still only searched "how many lanes go to
+ * Lyon" and counted the few passages it got (16, 11, 12, 9; the table has 12).
+ * Here a small model turns the question into one or two graph queries, given
+ * the bot's real relation names, and the rows go back with the passages.
+ */
+import OpenAI from "openai";
+import { relationNames, type KgEdge } from "./graph.ts";
+import {
+  GRAPH_TOOL_DESCRIPTION,
+  GRAPH_TOOL_NAME,
+  GRAPH_TOOL_PARAMETERS,
+  isGraphQuestion,
+  runGraphQuery,
+  type GraphQueryArgs,
+} from "./query.ts";
+
+const MODEL = () => process.env.KG_QUERY_MODEL?.trim() || "gpt-4o-mini";
+const PLAN_TIMEOUT_MS = 6000;
+const MAX_QUERIES = 2;
+
+let client: OpenAI | undefined;
+const openai = () => (client ??= new OpenAI({ apiKey: process.env.NEXT_PUBLIC_OPENAI_KEY }));
+
+export type GraphPlanner = (question: string, relations: string[]) => Promise<GraphQueryArgs[]>;
+
+/** Asks the small model for the graph queries that answer the question. */
+export const planGraphQueries: GraphPlanner = async (question, relations) => {
+  const r = await openai().chat.completions.create(
+    {
+      model: MODEL(),
+      temperature: 0,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Turn the customer's question into knowledge_graph queries (at most two). Use relation names " +
+            "exactly as listed. Ignore words that are not about the data itself, such as the business's own " +
+            "name or a guessed category. For a count or a list use op filter; for cheapest, highest or " +
+            "newest use filter with sort_by, or rank; to follow a chain (who manages the site at X's " +
+            "destination) use neighbors from the first named entity with depth 3.\n" +
+            `Relations in this graph: ${relations.join("; ")}`,
+        },
+        { role: "user", content: question },
+      ],
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: GRAPH_TOOL_NAME,
+            description: GRAPH_TOOL_DESCRIPTION,
+            parameters: GRAPH_TOOL_PARAMETERS as unknown as Record<string, unknown>,
+          },
+        },
+      ],
+      tool_choice: { type: "function", function: { name: GRAPH_TOOL_NAME } },
+    },
+    { timeout: PLAN_TIMEOUT_MS, maxRetries: 0 }
+  );
+  const calls = r.choices[0]?.message?.tool_calls ?? [];
+  const out: GraphQueryArgs[] = [];
+  for (const c of calls.slice(0, MAX_QUERIES)) {
+    if (c.type !== "function") continue;
+    try {
+      out.push(JSON.parse(c.function.arguments) as GraphQueryArgs);
+    } catch {
+      // A malformed call is skipped; the passages still answer.
+    }
+  }
+  return out;
+};
+
+/**
+ * Graph rows for a count/rank/chain question, ready to append to a search
+ * result, or "" when the question is not one or nothing matched.
+ */
+export async function autoGraphAnswer(
+  question: string,
+  edges: KgEdge[],
+  plan: GraphPlanner = planGraphQueries
+): Promise<{ text: string; queries: GraphQueryArgs[] }> {
+  if (!edges.length || !isGraphQuestion(question)) return { text: "", queries: [] };
+  const queries = await plan(question, relationNames(edges, 60));
+  const parts = queries
+    .map((q) => runGraphQuery(edges, q))
+    .filter((t) => t && !/^(No (match|entit)|This business has no|\w+ needs |Unknown op)/i.test(t.trim()));
+  if (!parts.length) return { text: "", queries };
+  return {
+    text:
+      "KNOWLEDGE GRAPH RESULT, built from every row of the tables in the uploaded documents. For counts, " +
+      "lists, rankings and chained facts this is complete and the passages above are not: answer from it.\n" +
+      parts.join("\n\n"),
+    queries,
+  };
+}
