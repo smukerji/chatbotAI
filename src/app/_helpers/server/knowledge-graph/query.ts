@@ -114,7 +114,7 @@ export function runGraphQuery(edges: KgEdge[], args: GraphQueryArgs): string {
  * passages, so for these it sees only part of a table and miscounts.
  */
 const GRAPH_QUESTION =
-  /\b(how many|number of|count|total|cheapest|most expensive|highest|lowest|largest|smallest|biggest|longest|shortest|fastest|slowest|newest|oldest|top \d+|rank|list (all|every)|all the|which (one|ones)|who (manages|runs|leads|heads|owns|supervises)|reports? to|in charge of)\b/i;
+  /\b(how many|number of|count|total|cheapest|priciest|(most|least) (expensive|affordable|popular)|affordable|highest|lowest|largest|smallest|biggest|longest|shortest|fastest|slowest|newest|oldest|maximum|minimum|fewest|top \d+|rank(ed|ing)?|list (all|every)|all the|which (one|ones)|(under|over|above|below|more than|less than|at least|at most) [€$£]?\d+|who (manages|runs|leads|heads|owns|supervises)|reports? to|in charge of)\b/i;
 
 export function isGraphQuestion(query: string): boolean {
   return GRAPH_QUESTION.test(query);

@@ -98,22 +98,27 @@ const RESULT_NOTE =
  * Graph rows for a count/rank/chain question, or the note to call the graph
  * when planning fails. "" for other questions and bots without a graph.
  */
-async function graphForSearch(chatbotId: string, userQuery: string): Promise<string> {
+async function graphForSearch(chatbotId: string, userQuery: string, customerMessage?: string): Promise<string> {
   const started = Date.now();
+  // The search query is the model's rewrite and can drop the words that make a
+  // question a count or ranking ("cheapest" became "most affordable" on dev),
+  // so the customer's own message is checked and planned from as well.
+  const own = customerMessage?.trim();
+  const question = own && own !== userQuery.trim() ? `Customer asked: ${own}\nSearch query: ${userQuery}` : userQuery;
   try {
     const edges = await loadBotEdges(chatbotId);
-    const { text, queries } = await autoGraphAnswer(userQuery, edges);
+    const { text, queries } = await autoGraphAnswer(question, edges);
     if (queries.length || text) {
       console.log(
         `[kg] auto graph chatbot=${chatbotId} edges=${edges.length} queries=${JSON.stringify(queries).slice(0, 300)} ` +
           `rows=${text ? "yes" : "no"} in ${Date.now() - started}ms`
       );
     }
-    return text || graphSearchHint(userQuery, edges);
+    return text || graphSearchHint(question, edges);
   } catch (err) {
     console.warn(`[kg] auto graph failed chatbot=${chatbotId}: ${String(err)}`);
     const edges = await loadBotEdges(chatbotId).catch(() => []);
-    return graphSearchHint(userQuery, edges);
+    return graphSearchHint(question, edges);
   }
 }
 
@@ -123,7 +128,9 @@ export function buildKnowledgeTools(ctx: SharedContext) {
     async ({ userQuery }: { userQuery: string }) => {
       // Count/rank/chain questions also query the graph, in parallel with the
       // vector search, so the rows do not depend on the model picking the tool.
-      const graph = isKnowledgeGraphEnabled() ? graphForSearch(ctx.chatbotId, userQuery) : Promise.resolve("");
+      const graph = isKnowledgeGraphEnabled()
+        ? graphForSearch(ctx.chatbotId, userQuery, ctx.customerMessage)
+        : Promise.resolve("");
       const r = await fetch(`${BASE}api/pinecone`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
