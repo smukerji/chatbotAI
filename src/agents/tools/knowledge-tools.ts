@@ -8,7 +8,7 @@ import { allowsOpenWebSearch } from "../skills";
 import { formatKnowledgeResults } from "./format-knowledge";
 import { isKnowledgeGraphEnabled } from "../../app/_helpers/server/knowledge-graph/build";
 import { loadBotEdges } from "../../app/_helpers/server/knowledge-graph/store";
-import { graphSearchHint } from "../../app/_helpers/server/knowledge-graph/query";
+import { graphSearchHint, isGraphQuestion } from "../../app/_helpers/server/knowledge-graph/query";
 import { autoGraphAnswer } from "../../app/_helpers/server/knowledge-graph/auto-graph";
 
 type SpreadsheetTable = { table: string; file: string; columns: Record<string, string>; sampleRows: unknown[] };
@@ -108,7 +108,7 @@ async function graphForSearch(chatbotId: string, userQuery: string, customerMess
   try {
     const edges = await loadBotEdges(chatbotId);
     const { text, queries } = await autoGraphAnswer(question, edges);
-    if (queries.length || text) {
+    if (isGraphQuestion(question)) {
       console.log(
         `[kg] auto graph chatbot=${chatbotId} edges=${edges.length} queries=${JSON.stringify(queries).slice(0, 300)} ` +
           `rows=${text ? "yes" : "no"} in ${Date.now() - started}ms`

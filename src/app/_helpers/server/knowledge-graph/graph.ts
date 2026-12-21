@@ -225,7 +225,18 @@ export function neighbors(
   return { start, edges: out, truncated };
 }
 
-export type FilterCondition = { relation: string; value: string };
+/** op compares numbers (under €100 = lt 100); without op the value must match. */
+export type FilterCondition = { relation: string; value: string; op?: "eq" | "lt" | "lte" | "gt" | "gte" };
+
+function conditionHolds(e: KgEdge, c: FilterCondition, wanted: string, wantedNum: number | null): boolean {
+  const op = c.op ?? "eq";
+  if (op === "eq" || wantedNum === null) return e.objectKey === wanted || (wanted.length >= 3 && e.objectKey.includes(wanted));
+  if (e.valueNum === null) return false;
+  if (op === "lt") return e.valueNum < wantedNum;
+  if (op === "lte") return e.valueNum <= wantedNum;
+  if (op === "gt") return e.valueNum > wantedNum;
+  return e.valueNum >= wantedNum;
+}
 export type FilterResult = {
   total: number;
   rows: Array<{ entity: string; values: Record<string, string> }>;
@@ -251,7 +262,8 @@ export function filterEntities(
   for (const own of Array.from(bySubject.values())) {
     const ok = where.every((c, i) => {
       const v = entityKey(c.value);
-      return own.some((e) => whereKeys[i].has(e.relationKey) && (e.objectKey === v || (v.length >= 3 && e.objectKey.includes(v))));
+      const n = parseNumber(c.value);
+      return own.some((e) => whereKeys[i].has(e.relationKey) && conditionHolds(e, c, v, n));
     });
     if (ok && where.length) matching.push({ subject: own[0].subject, own });
   }

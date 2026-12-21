@@ -182,3 +182,21 @@ test("auto graph drops a stray condition that makes the filter miss", async () =
   ]);
   assert.match(otherNoise.text, /2 match/);
 });
+
+test("filter compares numbers with lt/gt and an empty sorted filter ranks", async () => {
+  const edges = edgesOf([
+    { subject: "LN-041", relation: "Rate per pallet", object: "€95.04", sourceType: "table" },
+    { subject: "LN-034", relation: "Rate per pallet", object: "€95.68", sourceType: "table" },
+    { subject: "LN-007", relation: "Rate per pallet", object: "€103.18", sourceType: "table" },
+  ]);
+  assert.match(runGraphQuery(edges, { op: "filter", where: [{ relation: "Rate per pallet", value: "100", op: "lt" }] }), /^2 match Rate per pallet < 100/);
+  assert.match(runGraphQuery(edges, { op: "filter", where: [{ relation: "Rate per pallet", value: "€100", op: "gt" }] }), /^1 match/);
+  const under = await autoGraphAnswer("How many lanes cost under €100?", edges, async () => [
+    { op: "filter", where: [{ relation: "Rate per pallet", value: "100", op: "lt" }], sort_by: "Rate per pallet" },
+  ]);
+  assert.match(under.text, /2 match/);
+  const ranked = await autoGraphAnswer("Which lane is cheapest?", edges, async () => [
+    { op: "filter", where: [], sort_by: "Rate per pallet", order: "asc" },
+  ]);
+  assert.match(ranked.text, /LN-041/);
+});

@@ -22,7 +22,8 @@ export const GRAPH_TOOL_DESCRIPTION =
   "or counts, filters or ranks the rows of a table (how many rooms have a sea view; the cheapest " +
   "plan for two people; the highest fee). Operations: " +
   "op=\"neighbors\" with entity (a name, code, place or role) and depth 1-3 lists the facts linked to it; " +
-  "op=\"filter\" with where=[{relation, value}] (a table column and its value, e.g. Room type = Suite) " +
+  "op=\"filter\" with where=[{relation, value, op?}] (a table column and its value, e.g. Room type = Suite; " +
+  "op lt/lte/gt/gte compares numbers, e.g. Price lt 100) " +
   "returns every matching entity and the total count, optionally sorted by sort_by (a numeric column) " +
   "in order asc or desc; op=\"rank\" with sort_by and order ranks every entity on a numeric column. " +
   "Relation names follow the documents' own column headings; a query that matches nothing lists the " +
@@ -40,7 +41,15 @@ export const GRAPH_TOOL_PARAMETERS = {
       description: "For filter: conditions that must all hold",
       items: {
         type: "object",
-        properties: { relation: { type: "string" }, value: { type: "string" } },
+        properties: {
+          relation: { type: "string" },
+          value: { type: "string" },
+          op: {
+            type: "string",
+            enum: ["eq", "lt", "lte", "gt", "gte"],
+            description: "eq (default) matches the value; lt/lte/gt/gte compare numbers, e.g. under €100 = lt 100",
+          },
+        },
         required: ["relation", "value"],
       },
     },
@@ -89,7 +98,8 @@ export function runGraphQuery(edges: KgEdge[], args: GraphQueryArgs): string {
     case "filter": {
       const where = (args.where ?? []).filter((w) => w?.relation && w?.value);
       if (!where.length) return "filter needs at least one {relation, value} condition.";
-      const what = where.map((w) => `${w.relation} = ${w.value}`).join(" and ");
+      const sym = { eq: "=", lt: "<", lte: "<=", gt: ">", gte: ">=" } as const;
+      const what = where.map((w) => `${w.relation} ${sym[w.op ?? "eq"] ?? "="} ${w.value}`).join(" and ");
       const result = filterEntities(
         edges,
         where,

@@ -43,7 +43,8 @@ export const planGraphQueries: GraphPlanner = async (question, relations) => {
             "Turn the customer's question into knowledge_graph queries (at most two). Use relation names " +
             "exactly as listed. Ignore words that are not about the data itself, such as the business's own " +
             "name or a guessed category. For a count or a list use op filter; for cheapest, highest or " +
-            "newest use filter with sort_by, or rank; to follow a chain (who manages the site at X's " +
+            "newest use filter with sort_by, or rank; for under/over/at least a number use a where condition " +
+            "with op lt/lte/gt/gte on that column; to follow a chain (who manages the site at X's " +
             "destination) use neighbors from the first named entity with depth 3.\n" +
             `Relations in this graph: ${relations.join("; ")}`,
         },
@@ -84,9 +85,15 @@ const isMiss = (t: string) => !t || /^(No (match|entit)|This business has no|\w+
  * Rate per pallet = dmeo, which matched nothing.
  */
 function withoutSortCondition(q: GraphQueryArgs): GraphQueryArgs {
-  if (!q.sort_by || !q.where?.length) return q;
+  // The planner sometimes adds a condition with no value; it can only miss.
+  const given = (q.where ?? []).filter((w) => String(w.value ?? "").trim());
+  if (!q.sort_by) return q.where ? { ...q, where: given } : q;
   const sortKey = q.sort_by.trim().toLowerCase();
-  return { ...q, where: q.where.filter((w) => w.relation.trim().toLowerCase() !== sortKey) };
+  // A numeric comparison on the sort column is a real condition (under €100).
+  const where = given.filter((w) => (w.op && w.op !== "eq") || w.relation.trim().toLowerCase() !== sortKey);
+  // A filter left with no condition is a ranking of every row.
+  if (q.op === "filter" && !where.length) return { ...q, op: "rank", where: undefined };
+  return { ...q, where };
 }
 
 /**
