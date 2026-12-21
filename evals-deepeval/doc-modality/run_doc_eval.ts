@@ -144,7 +144,29 @@ const hasApprox = (text: string, alts: Approx[]) =>
       : (norm(text).match(/\d+(?:\.\d+)?/g) || []).some((n) => Math.abs(Number(n) - a.near) <= a.tol + 1e-9)
   );
 
-async function evaluate(vectorsPath: string, questionsPath: string, out: string) {
+const AGENT_SYSTEM =
+  "You answer customer questions for a business using only its knowledge base, through the " +
+  "search_knowledge_base tool. A question may need several facts that sit in different places " +
+  "(a name in one table, that person's manager in a chart, a price in one table and a surcharge " +
+  "in a memo): search for each part, and use what one search finds to write the next search. " +
+  "Do the arithmetic when the question asks for a total, difference or count, and show the figures " +
+  "you used. If the knowledge base does not contain the answer, say you don't have that " +
+  "information; never guess or use outside knowledge. Keep the answer to 1-3 sentences.";
+
+const SEARCH_TOOL = {
+  type: "function" as const,
+  function: {
+    name: "search_knowledge_base",
+    description: "Search the business's knowledge base. Returns the 5 most relevant passages.",
+    parameters: {
+      type: "object",
+      properties: { query: { type: "string", description: "What to look up" } },
+      required: ["query"],
+    },
+  },
+};
+
+async function evaluate(vectorsPath: string, questionsPath: string, out: string, agenticMode = false) {
   const records: Rec[] = JSON.parse(readFileSync(vectorsPath, "utf8"));
   const questions = JSON.parse(readFileSync(questionsPath, "utf8"));
   const deps = buildRetrieverDeps();
@@ -154,26 +176,66 @@ async function evaluate(vectorsPath: string, questionsPath: string, out: string)
   const openai = new OpenAI({ apiKey: process.env.NEXT_PUBLIC_OPENAI_KEY });
   invalidateRetrievalCache();
 
-  const results: any[] = [];
-  for (const item of questions) {
-    const t0 = Date.now();
-    const r = await retrieveKnowledge({ query: item.q, chatbotId: BOT, namespace: NAMESPACE }, deps, config);
-    const retrievalMs = Date.now() - t0;
-    const chunks = r.chunks as any[];
-    const joined = chunks.map((c) => String(c.content ?? "")).join("\n");
-    const factsInContext = item.facts.map((alts: string[]) => hasAny(joined, alts));
-    const rank = chunks.findIndex((c) => item.facts.length && item.facts.every((alts: string[]) => hasAny(String(c.content ?? ""), alts)));
+  const search = (query: string) =>
+    retrieveKnowledge({ query, chatbotId: BOT, namespace: NAMESPACE }, deps, config);
 
-    const tool = formatKnowledgeResults(chunks, "");
+  /// One search on the question, then one answer.
+  const singlePass = async (q: string) => {
+    const r = await search(q);
+    const chunks = r.chunks as any[];
     const completion = await openai.chat.completions.create({
       model: "gpt-4o",
       temperature: 0,
       messages: [
         { role: "system", content: ANSWER_SYSTEM },
-        { role: "user", content: `Question: ${item.q}\n\nSearch results:\n${tool}` },
+        { role: "user", content: `Question: ${q}\n\nSearch results:\n${formatKnowledgeResults(chunks, "")}` },
       ],
     });
-    const answer = completion.choices[0]?.message?.content ?? "";
+    return { chunks, answer: completion.choices[0]?.message?.content ?? "", queries: [q], reranked: r.stats.reranked };
+  };
+
+  /// The model searches as often as it needs (up to MAX_SEARCHES), as the
+  /// production agent can: each search can use what the previous one found.
+  const MAX_SEARCHES = 5;
+  const agentic = async (q: string) => {
+    const messages: any[] = [
+      { role: "system", content: AGENT_SYSTEM },
+      { role: "user", content: q },
+    ];
+    const seen: any[] = [];
+    const queries: string[] = [];
+    for (let turn = 0; turn <= MAX_SEARCHES; turn++) {
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        temperature: 0,
+        messages,
+        tools: [SEARCH_TOOL],
+        tool_choice: turn === 0 ? "required" : turn === MAX_SEARCHES ? "none" : "auto",
+      });
+      const msg = completion.choices[0].message;
+      messages.push(msg);
+      if (!msg.tool_calls?.length) return { chunks: seen, answer: msg.content ?? "", queries, reranked: true };
+      for (const call of msg.tool_calls) {
+        const query = String(JSON.parse((call as any).function.arguments || "{}").query || q);
+        queries.push(query);
+        const r = await search(query);
+        seen.push(...(r.chunks as any[]));
+        messages.push({ role: "tool", tool_call_id: call.id, content: formatKnowledgeResults(r.chunks as any[], "") });
+      }
+    }
+    return { chunks: seen, answer: "", queries, reranked: true };
+  };
+
+  const results: any[] = [];
+  for (const item of questions) {
+    const t0 = Date.now();
+    const run = await (agenticMode ? agentic(item.q) : singlePass(item.q));
+    const retrievalMs = Date.now() - t0;
+    const chunks = run.chunks;
+    const joined = chunks.map((c) => String(c.content ?? "")).join("\n");
+    const factsInContext = item.facts.map((alts: string[]) => hasAny(joined, alts));
+    const rank = chunks.findIndex((c) => item.facts.length && item.facts.every((alts: string[]) => hasAny(String(c.content ?? ""), alts)));
+    const answer = run.answer;
     const factsInAnswer = item.facts.map((alts: string[]) => hasAny(answer, alts));
     const pass =
       item.type === "abstain"
@@ -191,7 +253,8 @@ async function evaluate(vectorsPath: string, questionsPath: string, out: string)
       retrieved,
       rank: rank >= 0 ? rank + 1 : null,
       retrievalMs,
-      reranked: r.stats.reranked,
+      reranked: run.reranked,
+      searches: run.queries,
       answer,
       top: chunks.slice(0, 5).map((c) => ({
         type: c.metadata?.element_type || c.metadata?.chunk_type || c.chunk_type,
@@ -200,7 +263,9 @@ async function evaluate(vectorsPath: string, questionsPath: string, out: string)
         text: String(c.content ?? "").slice(0, 300),
       })),
     });
-    console.log(`${pass ? "PASS" : "FAIL"} ${item.type.padEnd(22)} retrieved=${retrieved} ${retrievalMs}ms  ${item.id}`);
+    console.log(
+      `${pass ? "PASS" : "FAIL"} ${item.type.padEnd(22)} retrieved=${retrieved} searches=${run.queries.length} ${retrievalMs}ms  ${item.id}`
+    );
   }
 
   const byType: Record<string, { n: number; pass: number; approx: number; retrieved: number }> = {};
@@ -226,7 +291,7 @@ const run =
   mode === "ingest"
     ? ingest(positional, arg("--out", "vectors.json"))
     : mode === "eval"
-    ? evaluate(positional[0], positional[1], arg("--out", "results.json"))
+    ? evaluate(positional[0], positional[1], arg("--out", "results.json"), process.argv.includes("--agentic"))
     : Promise.reject(
         new Error("usage: run_doc_eval.ts ingest <processed.json>... --out v.json | eval v.json questions.json --out r.json")
       );
