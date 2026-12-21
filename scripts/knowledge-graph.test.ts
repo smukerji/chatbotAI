@@ -164,3 +164,21 @@ test("auto graph runs the planned query only for count/rank/chain questions", as
   ]);
   assert.equal(none.text, "");
 });
+
+test("auto graph drops a stray condition that makes the filter miss", async () => {
+  const edges = edgesOf([
+    { subject: "LN-041", relation: "Origin", object: "Rotterdam", sourceType: "table" },
+    { subject: "LN-041", relation: "Rate per pallet", object: "€95.04", sourceType: "table" },
+    { subject: "LN-007", relation: "Origin", object: "Rotterdam", sourceType: "table" },
+    { subject: "LN-007", relation: "Rate per pallet", object: "€103.18", sourceType: "table" },
+    { subject: "LN-041", relation: "Destination", object: "Antwerp", sourceType: "table" },
+  ]);
+  const sortNoise = await autoGraphAnswer("Which lane from Rotterdam is cheapest?", edges, async () => [
+    { op: "filter", where: [{ relation: "Origin", value: "Rotterdam" }, { relation: "Rate per pallet", value: "dmeo" }], sort_by: "Rate per pallet", order: "asc" },
+  ]);
+  assert.match(sortNoise.text, /LN-041[\s\S]*LN-007/);
+  const otherNoise = await autoGraphAnswer("How many lanes from Rotterdam?", edges, async () => [
+    { op: "filter", where: [{ relation: "Origin", value: "Rotterdam" }, { relation: "Destination", value: "dmeo" }] },
+  ]);
+  assert.match(otherNoise.text, /2 match/);
+});

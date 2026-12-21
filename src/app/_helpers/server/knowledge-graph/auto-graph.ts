@@ -76,6 +76,36 @@ export const planGraphQueries: GraphPlanner = async (question, relations) => {
   return out;
 };
 
+const isMiss = (t: string) => !t || /^(No (match|entit)|This business has no|\w+ needs |Unknown op)/i.test(t.trim());
+
+/**
+ * A condition on the column being sorted is never meant as a filter; on dev
+ * the planner turned "cheapest lane from Rotterdam at dmeo" into
+ * Rate per pallet = dmeo, which matched nothing.
+ */
+function withoutSortCondition(q: GraphQueryArgs): GraphQueryArgs {
+  if (!q.sort_by || !q.where?.length) return q;
+  const sortKey = q.sort_by.trim().toLowerCase();
+  return { ...q, where: q.where.filter((w) => w.relation.trim().toLowerCase() !== sortKey) };
+}
+
+/**
+ * Runs the query; when a filter with several conditions matches nothing, tries
+ * it again without each one in turn (a stray condition from noise in the
+ * question), keeping the first that matches. "" when nothing matches.
+ */
+function runWithRelaxing(edges: KgEdge[], q: GraphQueryArgs): string {
+  const first = runGraphQuery(edges, q);
+  if (!isMiss(first) && !/^0 match/i.test(first.trim())) return first;
+  const where = q.where ?? [];
+  if (q.op !== "filter" || where.length < 2) return "";
+  for (let i = 0; i < where.length; i++) {
+    const t = runGraphQuery(edges, { ...q, where: where.filter((_, j) => j !== i) });
+    if (!isMiss(t) && !/^0 match/i.test(t.trim())) return t;
+  }
+  return "";
+}
+
 /**
  * Graph rows for a count/rank/chain question, ready to append to a search
  * result, or "" when the question is not one or nothing matched.
@@ -86,10 +116,8 @@ export async function autoGraphAnswer(
   plan: GraphPlanner = planGraphQueries
 ): Promise<{ text: string; queries: GraphQueryArgs[] }> {
   if (!edges.length || !isGraphQuestion(question)) return { text: "", queries: [] };
-  const queries = await plan(question, relationNames(edges, 60));
-  const parts = queries
-    .map((q) => runGraphQuery(edges, q))
-    .filter((t) => t && !/^(No (match|entit)|This business has no|\w+ needs |Unknown op)/i.test(t.trim()));
+  const queries = (await plan(question, relationNames(edges, 60))).map(withoutSortCondition);
+  const parts = queries.map((q) => runWithRelaxing(edges, q)).filter(Boolean);
   if (!parts.length) return { text: "", queries };
   return {
     text:
