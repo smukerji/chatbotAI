@@ -17,7 +17,10 @@ export function retryingFetch(
     let lastError: unknown;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       const timeout = AbortSignal.timeout(attemptTimeoutMs);
-      const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+      // AbortSignal.any exists at runtime (Node 20.3+) but not in this project's
+      // TypeScript lib, which failed the Vercel build.
+      const signals = AbortSignal as unknown as { any(list: AbortSignal[]): AbortSignal };
+      const signal = init?.signal ? signals.any([init.signal, timeout]) : timeout;
       try {
         return await fetchFn(input, { ...init, signal });
       } catch (error) {
