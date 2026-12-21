@@ -211,14 +211,14 @@ export default async function handler(req, res) {
             } else {
               /// deleting the files by id
               await deleteFileVectorsById(userId, dbFile?.dataID);
-              /// and the file's knowledge-graph edges (no-op when none were built)
-              const graphFile = dbFile?.fileName || file?.name;
-              const graphBot = dbFile?.chatbotId || chatbotId;
-              if (graphFile && graphBot) {
-                await deleteFileEdges(String(graphBot), graphFile).catch((err) =>
-                  console.warn("[kg] delete failed:", err?.message || err)
-                );
-              }
+            }
+            /// the file's knowledge-graph edges, spreadsheets included (no-op when none were built)
+            const graphFile = dbFile?.fileName || file?.name;
+            const graphBot = dbFile?.chatbotId || chatbotId;
+            if (graphFile && graphBot) {
+              await deleteFileEdges(String(graphBot), graphFile).catch((err) =>
+                console.warn("[kg] delete failed:", err?.message || err)
+              );
             }
             /// delete the id from db
             await collection.deleteOne({
