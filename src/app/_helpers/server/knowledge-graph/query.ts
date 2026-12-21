@@ -18,11 +18,11 @@ export const GRAPH_TOOL_NAME = "knowledge_graph";
 export const GRAPH_TOOL_DESCRIPTION =
   "Query the facts extracted from this business's uploaded documents as a graph of " +
   "entity -> relation -> value. Use it when a question chains facts from different places " +
-  "(the manager of the warehouse at lane LN-073's destination; who a lead's manager reports to) " +
-  "or counts, filters or ranks the rows of a table (how many lanes go to Lyon; the cheapest lane " +
-  "from Rotterdam; the highest rate). Operations: " +
+  "(who runs the branch that course B-12 is taught at; who a team lead's manager reports to) " +
+  "or counts, filters or ranks the rows of a table (how many rooms have a sea view; the cheapest " +
+  "plan for two people; the highest fee). Operations: " +
   "op=\"neighbors\" with entity (a name, code, place or role) and depth 1-3 lists the facts linked to it; " +
-  "op=\"filter\" with where=[{relation, value}] (a table column and its value, e.g. Destination = Lyon) " +
+  "op=\"filter\" with where=[{relation, value}] (a table column and its value, e.g. Room type = Suite) " +
   "returns every matching entity and the total count, optionally sorted by sort_by (a numeric column) " +
   "in order asc or desc; op=\"rank\" with sort_by and order ranks every entity on a numeric column. " +
   "Relation names follow the documents' own column headings; a query that matches nothing lists the " +

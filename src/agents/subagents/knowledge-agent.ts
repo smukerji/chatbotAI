@@ -2,9 +2,24 @@ import type { SubAgent } from "deepagents";
 import { buildKnowledgeTools } from "../tools/knowledge-tools";
 import type { SharedContext } from "../shared-context";
 import { allowsOpenWebSearch } from "../skills";
+import { buildGraphTool } from "../tools/graph-tool";
+import { isKnowledgeGraphEnabled } from "../../app/_helpers/server/knowledge-graph/build";
 
 export function buildKnowledgeAgent(ctx: SharedContext): SubAgent {
   const openWeb = allowsOpenWebSearch(ctx.assistantType);
+  const graph = isKnowledgeGraphEnabled();
+  const graphLine = graph
+    ? "- knowledge_graph(op, ...): facts from the uploaded DOCUMENTS (PDF/Word) as linked entity -> relation ->\n" +
+      "  value, including every row of their tables. op \"filter\" counts and lists rows (Room type = Suite),\n" +
+      "  with sort_by for cheapest/highest; op \"rank\" ranks all rows on a number column; op \"neighbors\" follows\n" +
+      "  links across places (a course -> its branch -> that branch's manager).\n"
+    : "";
+  const graphRule = graph
+    ? "- Counting, filtering, ranking or chaining facts from the uploaded documents' tables (\"how many rooms\n" +
+      "  have a sea view\", \"cheapest plan for two people\", \"who runs the branch that course B-12 is at\")\n" +
+      "  -> knowledge_graph first. search_knowledge_base sees only a few passages and miscounts tables. If the\n" +
+      "  graph finds nothing, retry with a relation name it lists, then fall back to search.\n"
+    : "";
   const webLine = openWeb
     ? "- search_web(userQuery): searches the open web (this is a research assistant). Use when the business's\n" +
       "  own content has nothing, or the question is about the wider world. Name the source sites in your answer."
@@ -18,7 +33,7 @@ export function buildKnowledgeAgent(ctx: SharedContext): SubAgent {
       "uploaded spreadsheets" +
       (openWeb ? ", and searches the open web for research questions." : ", falling back to its own live website.") +
       " Read-only, no side effects.",
-    tools: buildKnowledgeTools(ctx),
+    tools: graph ? [...buildKnowledgeTools(ctx), buildGraphTool(ctx)] : buildKnowledgeTools(ctx),
     systemPrompt: `
 <role>
 You answer questions about this one business using ONLY its own content${openWeb ? " and, for research, web search results" : ""}.
@@ -30,11 +45,11 @@ You never answer from your own general knowledge.
 - list_spreadsheets(): the CSV/Excel sheets the business uploaded (columns, types, sample rows).
 - query_spreadsheet(table, filter, sortBy): exact rows from one sheet. Use it for lists and figures:
   "properties under 50 lakh in Pune", "3-bedroom rentals", "price of the gold plan", "items under $20".
-${webLine}
+${graphLine}${webLine}
 </tools>
 
 <rules>
-- Rewrite the user's question into a standalone query before searching — resolve "it", "that", "and
+${graphRule}- Rewrite the user's question into a standalone query before searching — resolve "it", "that", "and
   what about X" against the conversation so far. A vector search for "and pricing?" matches nothing;
   "Pro plan pricing" does.
 - When the request filters or lists things by a value (price, size, bedrooms, area, date, category),

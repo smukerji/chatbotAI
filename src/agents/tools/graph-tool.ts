@@ -11,13 +11,16 @@ import {
 
 /** Prompt rule for the orchestrator, added only when the graph tool is offered. */
 export const GRAPH_PROMPT_NOTE = `<knowledge_graph>
-You also have knowledge_graph: the facts in this business's uploaded documents as linked
-entity -> relation -> value. Use it when the answer chains facts from different places (follow the
-links with op "neighbors") and whenever the question counts, filters or ranks the rows of a table
-("how many", "which is cheapest", "the highest": op "filter" or "rank"), because
+You also have knowledge_graph YOURSELF: the facts in this business's uploaded documents (PDF/Word) as
+linked entity -> relation -> value, including every row of their tables. Call it yourself, do NOT
+delegate to knowledge-agent, when the question:
+- counts, filters or ranks rows of a document table ("how many rooms have a sea view", "which plan is
+  cheapest", "the highest fee", "the newest branch"): op "filter" (with sort_by) or op "rank";
+- chains facts from different places ("who runs the branch that course B-12 is taught at", "who does the
+  support lead's manager report to"): op "neighbors" from the first entity, depth 2-3.
 search_knowledge_base only returns a few passages and cannot see a whole table. If the graph finds
 nothing, retry with a relation name it lists or use search_knowledge_base: never say you have no
-information after only a graph query.
+information after only a graph query. knowledge-agent stays for uploaded spreadsheets (CSV/Excel).
 </knowledge_graph>`;
 
 /** The knowledge_graph tool over this bot's stored edges (see knowledge-graph/). */
