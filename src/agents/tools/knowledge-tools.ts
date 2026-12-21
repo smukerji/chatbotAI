@@ -6,6 +6,9 @@ import type { MongoClient } from "mongodb";
 import { sanitizeTableFilter } from "../rules";
 import { allowsOpenWebSearch } from "../skills";
 import { formatKnowledgeResults } from "./format-knowledge";
+import { isKnowledgeGraphEnabled } from "../../app/_helpers/server/knowledge-graph/build";
+import { loadBotEdges } from "../../app/_helpers/server/knowledge-graph/store";
+import { graphSearchHint } from "../../app/_helpers/server/knowledge-graph/query";
 
 type SpreadsheetTable = { table: string; file: string; columns: Record<string, string>; sampleRows: unknown[] };
 
@@ -101,7 +104,10 @@ export function buildKnowledgeTools(ctx: SharedContext) {
       });
       if (!r.ok) return JSON.stringify({ success: false, message: "Knowledge base search failed" });
       const data = await r.json();
-      return formatKnowledgeResults(Array.isArray(data) ? data : [], RESULT_NOTE);
+      const text = formatKnowledgeResults(Array.isArray(data) ? data : [], RESULT_NOTE);
+      if (!isKnowledgeGraphEnabled()) return text;
+      const hint = graphSearchHint(userQuery, await loadBotEdges(ctx.chatbotId).catch(() => []));
+      return hint ? `${text}\n\n${hint}` : text;
     },
     {
       name: "search_knowledge_base",

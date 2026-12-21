@@ -18,7 +18,7 @@ import {
   type KgTriple,
 } from "../src/app/_helpers/server/knowledge-graph/graph.ts";
 import { parseMarkdownTable, resolveHeader, tablesToTriples } from "../src/app/_helpers/server/knowledge-graph/table-triples.ts";
-import { runGraphQuery } from "../src/app/_helpers/server/knowledge-graph/query.ts";
+import { graphSearchHint, runGraphQuery } from "../src/app/_helpers/server/knowledge-graph/query.ts";
 
 const edgesOf = (triples: KgTriple[]): KgEdge[] =>
   dedupeEdges(triples.flatMap((t) => toEdge(t, "bot", "doc.pdf") ?? []));
@@ -129,4 +129,15 @@ test("a query that matches nothing lists real relation names; a missing op is in
   assert.match(miss, /search_knowledge_base/);
   const inferred = runGraphQuery(edges, { entity: "LN-040" } as any);
   assert.match(inferred, /LN-040 -> Destination -> Lyon/);
+});
+
+test("search hint asks for the graph only on count, rank and chain questions", () => {
+  const edges = edgesOf([
+    { subject: "LN-001", relation: "Destination", object: "Lyon", sourceType: "table" },
+    { subject: "LN-001", relation: "Rate per pallet", object: "€120", sourceType: "table" },
+  ]);
+  for (const q of ["How many lanes go to Lyon?", "Which lane is cheapest?", "Who manages the Lyon warehouse?"])
+    assert.match(graphSearchHint(q, edges), /GRAPH CHECK REQUIRED.*Destination/, q);
+  assert.equal(graphSearchHint("What are your opening hours?", edges), "");
+  assert.equal(graphSearchHint("How many lanes go to Lyon?", []), "");
 });

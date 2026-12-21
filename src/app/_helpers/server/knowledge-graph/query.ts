@@ -108,3 +108,29 @@ export function runGraphQuery(edges: KgEdge[], args: GraphQueryArgs): string {
       return "Unknown op: use neighbors, filter or rank.";
   }
 }
+
+/**
+ * Questions that count, rank or chain facts. Search returns a handful of
+ * passages, so for these it sees only part of a table and miscounts.
+ */
+const GRAPH_QUESTION =
+  /\b(how many|number of|count|total|cheapest|most expensive|highest|lowest|largest|smallest|biggest|longest|shortest|fastest|slowest|newest|oldest|top \d+|rank|list (all|every)|all the|which (one|ones)|who (manages|runs|leads|heads|owns|supervises)|reports? to|in charge of)\b/i;
+
+/**
+ * Note appended to a search result when the question counts, ranks or chains
+ * facts and this bot has a graph. Seen on dev: gpt-4o answered "how many lanes
+ * go to Lyon" from four passages (16, then 11; the table has 12) although the
+ * prompt said to use the graph; a note inside the tool result is followed far
+ * more reliably than a system-prompt rule. Empty when it does not apply.
+ */
+export function graphSearchHint(query: string, edges: KgEdge[]): string {
+  if (!edges.length || !GRAPH_QUESTION.test(query)) return "";
+  const names = relationNames(edges, 25);
+  return (
+    "GRAPH CHECK REQUIRED: this question counts, ranks, filters or chains facts, and the passages above " +
+    "show only part of any table. Before answering, call knowledge_graph: op \"filter\" with " +
+    "where=[{relation, value}] to count or list rows (sort_by for cheapest/highest), op \"rank\" to rank " +
+    "every row on a number column, op \"neighbors\" to follow links from one entity. Answer from its result. " +
+    `This business's graph holds ${edges.length} facts; relation names include: ${names.join(", ")}.`
+  );
+}
