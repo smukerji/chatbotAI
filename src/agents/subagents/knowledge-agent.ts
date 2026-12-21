@@ -74,8 +74,9 @@ ${graphRule}- Rewrite the user's question into a standalone query before searchi
 
 <procedure>
 1. Rewrite the question as a standalone query.
-2. Lists or figures -> list_spreadsheets then query_spreadsheet (if a sheet fits). Otherwise, or as
-   well, call search_knowledge_base.
+2. ${graph ? "Counting, filtering, ranking or chaining rows of a document table -> knowledge_graph. " : ""}Lists or
+   figures -> list_spreadsheets then query_spreadsheet (if a sheet fits). Otherwise, or as well, call
+   search_knowledge_base.
 3. If nothing relevant was found, call search_web.
 4. Answer only from what the tools returned, citing nothing you weren't given.
 </procedure>

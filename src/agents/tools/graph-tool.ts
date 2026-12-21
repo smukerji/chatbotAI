@@ -23,6 +23,28 @@ nothing, retry with a relation name it lists or use search_knowledge_base: never
 information after only a graph query. knowledge-agent stays for uploaded spreadsheets (CSV/Excel).
 </knowledge_graph>`;
 
+/**
+ * Orchestrator prompt with knowledge_graph listed among its own tools and
+ * knowledge-agent narrowed to CSV/Excel. The routing list is what the model
+ * follows; a note appended further down loses to it ("lists, filters or
+ * figures -> knowledge-agent" sent document-table counts to plain search).
+ */
+export function withGraphRouting(prompt: string): string {
+  const tools = "Delegate every other substantive request to exactly one of:";
+  const sheets = "uploaded spreadsheets (listings,";
+  if (!prompt.includes(tools) || !prompt.includes(sheets)) return prompt;
+  return prompt
+    .replace(
+      tools,
+      `- knowledge_graph(op, ...): every row of the tables in this business's uploaded documents (PDF/Word)
+  and the facts linking them. Call it YOURSELF, not knowledge-agent, to count, filter or rank rows of a
+  document table, or to chain facts across places (see <knowledge_graph> below).
+
+${tools}`
+    )
+    .replace(sheets, "uploaded spreadsheets: CSV/Excel files only, not tables inside PDF/Word documents (listings,");
+}
+
 /** The knowledge_graph tool over this bot's stored edges (see knowledge-graph/). */
 export function buildGraphTool(ctx: SharedContext) {
   return tool(

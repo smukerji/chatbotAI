@@ -18,7 +18,7 @@ import { buildBookingAgent } from "./subagents/booking-agent";
 import { buildLeadAgent } from "./subagents/lead-agent";
 import { buildLeadTools } from "./tools/lead-tools";
 import { buildKnowledgeTools } from "./tools/knowledge-tools";
-import { buildGraphTool, GRAPH_PROMPT_NOTE } from "./tools/graph-tool";
+import { buildGraphTool, GRAPH_PROMPT_NOTE, withGraphRouting } from "./tools/graph-tool";
 import { isKnowledgeGraphEnabled } from "../app/_helpers/server/knowledge-graph/build";
 import { looksLikeQuestion, needsSearchRetry, SEARCH_GUARD_NOTE } from "./search-guard";
 
@@ -357,7 +357,7 @@ async function buildAgent(
   // Skill for this assistant type (how to work), then the owner's own
   // instructions (tone, extra rules), which win when the two conflict.
   const generic = [
-    ORCHESTRATOR_PROMPT,
+    isKnowledgeGraphEnabled() ? withGraphRouting(ORCHESTRATOR_PROMPT) : ORCHESTRATOR_PROMPT,
     typeSkill(ctx.assistantType),
     mentionsLegacyTools(baseInstruction) ? LEGACY_TOOL_NOTE : "",
     isKnowledgeGraphEnabled() ? GRAPH_PROMPT_NOTE : "",
