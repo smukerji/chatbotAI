@@ -51,7 +51,7 @@ export function turnActivity(messages: MessageLike[]): { searched: boolean; acti
   let action = false;
   for (const m of messages) {
     for (const tc of m?.tool_calls ?? []) {
-      if (tc?.name === "search_knowledge_base") searched = true;
+      if (tc?.name === "search_knowledge_base" || tc?.name === "knowledge_graph") searched = true;
       const sub = tc?.name === "task" ? String(tc.args?.subagent_type ?? "") : "";
       if (LOOKUP_SUBAGENTS.has(sub)) searched = true;
       if (ACTION_SUBAGENTS.has(sub)) action = true;

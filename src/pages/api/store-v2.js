@@ -42,6 +42,7 @@ import {
   updateVectorsById,
   upsert,
 } from "../../app/_helpers/server/pinecone";
+import { deleteFileEdges } from "../../app/_helpers/server/knowledge-graph/store";
 import { ObjectId } from "mongodb";
 const formidable = require("formidable");
 
@@ -210,6 +211,14 @@ export default async function handler(req, res) {
             } else {
               /// deleting the files by id
               await deleteFileVectorsById(userId, dbFile?.dataID);
+              /// and the file's knowledge-graph edges (no-op when none were built)
+              const graphFile = dbFile?.fileName || file?.name;
+              const graphBot = dbFile?.chatbotId || chatbotId;
+              if (graphFile && graphBot) {
+                await deleteFileEdges(String(graphBot), graphFile).catch((err) =>
+                  console.warn("[kg] delete failed:", err?.message || err)
+                );
+              }
             }
             /// delete the id from db
             await collection.deleteOne({

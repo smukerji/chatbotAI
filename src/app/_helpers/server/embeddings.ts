@@ -9,6 +9,8 @@ import { contextualizeChunks, prependContextToCrawlChunks, buildDoclingDocumentA
 import { buildIngestVectors } from "./ingest-vectors";
 
 import { isHybridSearchEnabled } from "./hybrid-config";
+import { buildGraphEdges, isKnowledgeGraphEnabled } from "./knowledge-graph/build";
+import { replaceFileEdges } from "./knowledge-graph/store";
 import { appendPageStatChunks } from "./stat-chunks";
 import {
   collectSiteFactsFromCrawl,
@@ -726,6 +728,20 @@ export async function generateChunksNEmbeddViaDocling(
         filename
       );
       dataIDs.push(...factUpsert.ids);
+    }
+  }
+
+  // Knowledge-graph layer (KNOWLEDGE_GRAPH_ENABLED): table rows and extracted
+  // facts as linked edges, beside the search index. A failure here never fails
+  // the upload: search still works without the graph.
+  if (userId && isKnowledgeGraphEnabled()) {
+    try {
+      const t0 = Date.now();
+      const edges = await buildGraphEdges(content, filename, chatbotId);
+      await replaceFileEdges(chatbotId, filename, edges);
+      console.log(`[ingest] knowledge graph file=${filename} edges=${edges.length} in ${Date.now() - t0}ms`);
+    } catch (err) {
+      console.warn(`[ingest] knowledge graph failed for ${filename}:`, (err as Error)?.message || err);
     }
   }
 

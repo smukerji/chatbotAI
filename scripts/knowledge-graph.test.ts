@@ -1,0 +1,132 @@
+/**
+ * Offline tests for the knowledge-graph layer: table parsing, traversal,
+ * filters and ranking.
+ *
+ *   node --experimental-strip-types --test scripts/knowledge-graph.test.ts
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  dedupeEdges,
+  entityKey,
+  filterEntities,
+  neighbors,
+  parseNumber,
+  rankByRelation,
+  toEdge,
+  type KgEdge,
+  type KgTriple,
+} from "../src/app/_helpers/server/knowledge-graph/graph.ts";
+import { parseMarkdownTable, resolveHeader, tablesToTriples } from "../src/app/_helpers/server/knowledge-graph/table-triples.ts";
+import { runGraphQuery } from "../src/app/_helpers/server/knowledge-graph/query.ts";
+
+const edgesOf = (triples: KgTriple[]): KgEdge[] =>
+  dedupeEdges(triples.flatMap((t) => toEdge(t, "bot", "doc.pdf") ?? []));
+
+// Shapes copied from the extraction backend's output for the test report.
+const warehouses = `|    | Site code   | City      | Capacity (pallets)   | Site manager    | Opened   |
+|---:|:------------|:----------|:---------------------|:----------------|:---------|
+|  0 | WH-01       | Rotterdam | 42,000               | Joost van Dalen | 2009     |
+|  1 | WH-07       | Lyon      | 18,400               | Ines Varga      | 2018     |`;
+const lanes1 = `|    | Lane   | Origin   | Destination   |   Transit days | Rate per pallet   |
+|---:|:-------|:---------|:--------------|---------------:|:------------------|
+|  0 | LN-040 | Milan    | Lyon          |              3 | €120.00           |`;
+const lanes2 = `|    | LN-073   | Warsaw    | Lyon   |   4 | €212.40   |
+|---:|:---------|:----------|:-------|----:|:----------|
+|  0 | LN-074   | Rotterdam | Milan  |   2 | €99.10    |`;
+const insurance = `|    | 0               | 1                        | 2                        |
+|---:|:----------------|:-------------------------|:-------------------------|
+|  0 | Cargo class     | Maximum cover per pallet | Maximum cover per pallet |
+|  1 |                 | Standard plan            | Premium plan             |
+|  2 | Pharmaceuticals | €2,000                   | €6,500                   |`;
+
+test("numbers are read from values, not from codes", () => {
+  assert.equal(parseNumber("€1,500"), 1500);
+  assert.equal(parseNumber("212.40"), 212.4);
+  assert.equal(parseNumber("52.1 EUR million"), 52.1);
+  assert.equal(parseNumber("LN-073"), null);
+  assert.equal(parseNumber("Ines Varga"), null);
+  assert.equal(entityKey("  Ines   VARGA "), "ines varga");
+});
+
+test("table rows become facts, index column dropped", () => {
+  const triples = tablesToTriples([{ content: warehouses, headings: ["2 Warehouse Network"] }]);
+  assert.ok(triples.some((t) => t.subject === "WH-07" && t.relation === "Site manager" && t.object === "Ines Varga"));
+  assert.equal(triples.filter((t) => t.subject === "WH-07").length, 4);
+  assert.equal(triples[0].context, "2 Warehouse Network");
+});
+
+test("a table continued on the next page keeps the first part's header", () => {
+  const triples = tablesToTriples([{ content: lanes1 }, { content: lanes2 }]);
+  assert.ok(triples.some((t) => t.subject === "LN-073" && t.relation === "Destination" && t.object === "Lyon"));
+  assert.ok(triples.some((t) => t.subject === "LN-074" && t.relation === "Rate per pallet" && t.object === "€99.10"));
+});
+
+test("rows shifted by a column on a later page are put back", () => {
+  const shifted = `|    | LN-085   | Vienna   |   Lyon | 3       | €210.37   |
+|---:|:---------|:---------|-------:|:--------|:----------|
+|  0 | Vienna   | Lyon     |      2 | €233.60 | LN-086    |`;
+  const triples = tablesToTriples([{ content: lanes1 }, { content: lanes2 }, { content: shifted }]);
+  assert.ok(triples.some((t) => t.subject === "LN-086" && t.relation === "Destination" && t.object === "Lyon"));
+  assert.ok(triples.some((t) => t.subject === "LN-085" && t.relation === "Rate per pallet" && t.object === "€210.37"));
+  assert.ok(!triples.some((t) => t.subject === "Vienna"));
+});
+
+test("an ID column shifted to the end of a first page is moved back", () => {
+  const shiftedWh = `|    | Site code   | City   | Capacity (pallets)   | Site manager      | Opened   |
+|---:|:------------|:-------|:---------------------|:------------------|:---------|
+|  0 | Rotterdam   | 42,000 | Joost van Dalen      | 2009              | WH-01    |
+|  1 | Lyon        | 18,400 | Ines Varga           | 2018              | WH-07    |`;
+  const triples = tablesToTriples([{ content: shiftedWh }]);
+  assert.ok(triples.some((t) => t.subject === "WH-07" && t.relation === "Site manager" && t.object === "Ines Varga"));
+  assert.ok(triples.some((t) => t.subject === "WH-01" && t.relation === "City" && t.object === "Rotterdam"));
+  // Two merged cells are split back into manager and year.
+  const merged = shiftedWh + "\n|  2 | Madrid      | 20,300 |                      | Lucia Ortega 2023 | WH-12    |";
+  const m = tablesToTriples([{ content: merged }]);
+  assert.ok(m.some((t) => t.subject === "WH-12" && t.relation === "Opened" && t.object === "2023"));
+  assert.ok(m.some((t) => t.subject === "WH-12" && t.relation === "Site manager" && t.object === "Lucia Ortega"));
+  assert.ok(m.some((t) => t.subject === "WH-01" && t.object === "Joost van Dalen"));
+  // A correct table is left alone.
+  assert.ok(tablesToTriples([{ content: warehouses }]).some((t) => t.subject === "WH-07" && t.object === "Lyon"));
+});
+
+test("merged header cells are rebuilt from the header rows", () => {
+  const resolved = resolveHeader(parseMarkdownTable(insurance)!);
+  assert.deepEqual(resolved.header, ["Cargo class", "Maximum cover per pallet Standard plan", "Maximum cover per pallet Premium plan"]);
+  assert.equal(resolved.rows.length, 1);
+});
+
+const org: KgTriple[] = [
+  { subject: "Ines Varga", relation: "reports to", object: "Daniel Mbeki", sourceType: "picture" },
+  { subject: "Noah Fischer", relation: "reports to", object: "Amara Diallo", sourceType: "picture" },
+  { subject: "Amara Diallo", relation: "reports to", object: "Daniel Mbeki", sourceType: "picture" },
+];
+
+test("neighbors follows a chain across a table and a chart", () => {
+  const edges = edgesOf([...tablesToTriples([{ content: lanes1 }, { content: lanes2 }, { content: warehouses }]), ...org]);
+  // LN-073 -> Lyon -> WH-07 -> Ines Varga -> Daniel Mbeki: four steps.
+  const found = neighbors(edges, "LN-073", 4).edges;
+  assert.ok(found.some((e) => e.subject === "Ines Varga" && e.object === "Daniel Mbeki"));
+});
+
+test("filter counts and sorts the rows of a whole table", () => {
+  const edges = edgesOf(tablesToTriples([{ content: lanes1 }, { content: lanes2 }]));
+  assert.equal(filterEntities(edges, [{ relation: "Destination", value: "Lyon" }]).total, 2);
+  const fastest = filterEntities(edges, [{ relation: "Destination", value: "Lyon" }], { relation: "Transit time", order: "asc" }, 1);
+  assert.equal(fastest.rows[0].entity, "LN-040");
+});
+
+test("rank prefers the exact column over one sharing a word", () => {
+  const edges = edgesOf(tablesToTriples([{ content: lanes1 }, { content: lanes2 }, { content: insurance }]));
+  const top = rankByRelation(edges, "Rate per pallet", "desc", 1);
+  assert.equal(top.rows[0].entity, "LN-073");
+});
+
+test("a query that matches nothing lists real relation names; a missing op is inferred", () => {
+  const edges = edgesOf(tablesToTriples([{ content: lanes1 }]));
+  const miss = runGraphQuery(edges, { op: "filter", where: [{ relation: "Departure", value: "Rotterdam" }] });
+  assert.match(miss, /Relations in the graph: .*Origin/);
+  assert.match(miss, /search_knowledge_base/);
+  const inferred = runGraphQuery(edges, { entity: "LN-040" } as any);
+  assert.match(inferred, /LN-040 -> Destination -> Lyon/);
+});

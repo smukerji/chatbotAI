@@ -22,6 +22,14 @@ import { formatDocFactEmbedText, docFactVectorId, dedupeDocFacts } from "@/app/_
 import { buildRetrieverDeps, retrieverConfigFromEnv } from "@/app/_helpers/server/rag/knowledge-retriever";
 import { retrieveKnowledge, invalidateRetrievalCache } from "@/app/_helpers/server/rag/hybrid-retriever";
 import { formatKnowledgeResults } from "@/agents/tools/format-knowledge";
+import { buildGraphEdges } from "@/app/_helpers/server/knowledge-graph/build";
+import type { KgEdge } from "@/app/_helpers/server/knowledge-graph/graph";
+import {
+  GRAPH_TOOL_DESCRIPTION,
+  GRAPH_TOOL_NAME,
+  GRAPH_TOOL_PARAMETERS,
+  runGraphQuery,
+} from "@/app/_helpers/server/knowledge-graph/query";
 
 const BOT = "doc-modality-eval";
 const NAMESPACE = "doc-modality-eval";
@@ -72,6 +80,24 @@ async function ingest(files: string[], out: string) {
   if (missingSparse) console.warn(`warning: ${missingSparse} vectors have no keyword (sparse) values`);
   writeFileSync(out, JSON.stringify(all));
   console.log(`wrote ${all.length} vectors to ${out}`);
+}
+
+// ------------------------------------------------------- knowledge graph ---
+
+async function buildGraph(files: string[], out: string) {
+  const all: KgEdge[] = [];
+  for (const file of files) {
+    const processed = JSON.parse(readFileSync(file, "utf8"));
+    const filename = String(processed.filepath || basename(file));
+    const t0 = Date.now();
+    const edges = await buildGraphEdges(processed.fileText, filename, BOT);
+    const bySource: Record<string, number> = {};
+    for (const e of edges) bySource[e.sourceType] = (bySource[e.sourceType] || 0) + 1;
+    console.log(`${filename}: ${edges.length} edges ${JSON.stringify(bySource)} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    all.push(...edges);
+  }
+  writeFileSync(out, JSON.stringify(all));
+  console.log(`wrote ${all.length} edges to ${out}`);
 }
 
 // ------------------------------------------------------- in-memory index ---
@@ -153,6 +179,14 @@ const AGENT_SYSTEM =
   "you used. If the knowledge base does not contain the answer, say you don't have that " +
   "information; never guess or use outside knowledge. Keep the answer to 1-3 sentences.";
 
+/** Same wording as the production agent prompt's knowledge_graph rule. */
+const GRAPH_NOTE =
+  " You also have the knowledge_graph tool. Use it when the answer chains facts from different places " +
+  "(follow the links with op neighbors) and whenever the question counts, filters or ranks rows of a " +
+  "table (how many, which is cheapest or highest: op filter or rank), because search only returns 5 " +
+  "passages and cannot see a whole table. If the graph finds nothing, retry with a relation name it " +
+  "lists or use search_knowledge_base: never say you have no information after only a graph query.";
+
 const SEARCH_TOOL = {
   type: "function" as const,
   function: {
@@ -166,7 +200,14 @@ const SEARCH_TOOL = {
   },
 };
 
-async function evaluate(vectorsPath: string, questionsPath: string, out: string, agenticMode = false) {
+const GRAPH_TOOL = {
+  type: "function" as const,
+  function: { name: GRAPH_TOOL_NAME, description: GRAPH_TOOL_DESCRIPTION, parameters: GRAPH_TOOL_PARAMETERS as any },
+};
+
+async function evaluate(vectorsPath: string, questionsPath: string, out: string, agenticMode = false, graphPath = "") {
+  const graphEdges: KgEdge[] = graphPath ? JSON.parse(readFileSync(graphPath, "utf8")) : [];
+  if (graphPath) agenticMode = true;
   const records: Rec[] = JSON.parse(readFileSync(vectorsPath, "utf8"));
   const questions = JSON.parse(readFileSync(questionsPath, "utf8"));
   const deps = buildRetrieverDeps();
@@ -199,7 +240,7 @@ async function evaluate(vectorsPath: string, questionsPath: string, out: string,
   const MAX_SEARCHES = 5;
   const agentic = async (q: string) => {
     const messages: any[] = [
-      { role: "system", content: AGENT_SYSTEM },
+      { role: "system", content: AGENT_SYSTEM + (graphEdges.length ? GRAPH_NOTE : "") },
       { role: "user", content: q },
     ];
     const seen: any[] = [];
@@ -209,14 +250,23 @@ async function evaluate(vectorsPath: string, questionsPath: string, out: string,
         model: "gpt-4o",
         temperature: 0,
         messages,
-        tools: [SEARCH_TOOL],
+        tools: graphEdges.length ? [SEARCH_TOOL, GRAPH_TOOL] : [SEARCH_TOOL],
         tool_choice: turn === 0 ? "required" : turn === MAX_SEARCHES ? "none" : "auto",
       });
       const msg = completion.choices[0].message;
       messages.push(msg);
       if (!msg.tool_calls?.length) return { chunks: seen, answer: msg.content ?? "", queries, reranked: true };
       for (const call of msg.tool_calls) {
-        const query = String(JSON.parse((call as any).function.arguments || "{}").query || q);
+        const fn = (call as any).function;
+        const args = JSON.parse(fn.arguments || "{}");
+        if (fn.name === GRAPH_TOOL_NAME) {
+          queries.push(`graph:${JSON.stringify(args)}`);
+          const text = runGraphQuery(graphEdges, args);
+          seen.push({ content: text });
+          messages.push({ role: "tool", tool_call_id: call.id, content: text });
+          continue;
+        }
+        const query = String(args.query || q);
         queries.push(query);
         const r = await search(query);
         seen.push(...(r.chunks as any[]));
@@ -290,12 +340,20 @@ const positional = rest.filter((a, i) => !a.startsWith("--") && !(rest[i - 1] ||
 const run =
   mode === "ingest"
     ? ingest(positional, arg("--out", "vectors.json"))
+    : mode === "graph"
+    ? buildGraph(positional, arg("--out", "graph.json"))
     : mode === "eval"
-    ? evaluate(positional[0], positional[1], arg("--out", "results.json"), process.argv.includes("--agentic"))
+    ? evaluate(
+        positional[0],
+        positional[1],
+        arg("--out", "results.json"),
+        process.argv.includes("--agentic"),
+        arg("--graph", "")
+      )
     : Promise.reject(
         new Error("usage: run_doc_eval.ts ingest <processed.json>... --out v.json | eval v.json questions.json --out r.json")
       );
-run.catch((err) => {
+run.then(() => process.exit(0)).catch((err) => {
   console.error(err);
   process.exit(1);
 });

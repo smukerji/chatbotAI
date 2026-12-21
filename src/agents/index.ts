@@ -18,6 +18,8 @@ import { buildBookingAgent } from "./subagents/booking-agent";
 import { buildLeadAgent } from "./subagents/lead-agent";
 import { buildLeadTools } from "./tools/lead-tools";
 import { buildKnowledgeTools } from "./tools/knowledge-tools";
+import { buildGraphTool, GRAPH_PROMPT_NOTE } from "./tools/graph-tool";
+import { isKnowledgeGraphEnabled } from "../app/_helpers/server/knowledge-graph/build";
 import { looksLikeQuestion, needsSearchRetry, SEARCH_GUARD_NOTE } from "./search-guard";
 
 /**
@@ -27,7 +29,7 @@ import { looksLikeQuestion, needsSearchRetry, SEARCH_GUARD_NOTE } from "./search
  * from memory and the search guard had to throw the reply away and run the
  * turn again (18-21 times in 49 turns), adding about 2s per reply.
  */
-const FIRST_CALL_TOOLS = new Set(["search_knowledge_base", "task"]);
+const FIRST_CALL_TOOLS = new Set(["search_knowledge_base", "knowledge_graph", "task"]);
 const searchFirst = createMiddleware({
   name: "SearchFirst",
   wrapModelCall: (request: any, handler: any) => {
@@ -358,6 +360,7 @@ async function buildAgent(
     ORCHESTRATOR_PROMPT,
     typeSkill(ctx.assistantType),
     mentionsLegacyTools(baseInstruction) ? LEGACY_TOOL_NOTE : "",
+    isKnowledgeGraphEnabled() ? GRAPH_PROMPT_NOTE : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -377,7 +380,7 @@ async function buildAgent(
     systemPrompt,
     // Single-fact lookups skip the knowledge-agent hop (one LLM call fewer
     // per question); knowledge-agent stays for spreadsheets and the website.
-    tools: [buildKnowledgeTools(ctx)[0]],
+    tools: [buildKnowledgeTools(ctx)[0], ...(isKnowledgeGraphEnabled() ? [buildGraphTool(ctx)] : [])],
     middleware: [searchFirst],
     subagents: [
       buildKnowledgeAgent(ctx),
@@ -434,6 +437,10 @@ function extractTrace(result: any, sinceIndex = 0): AgentTraceEntry[] {
       } else if (tc?.name === "search_knowledge_base") {
         // Same chip as before the direct tool existed: it is a knowledge lookup.
         trace.push({ subagent: "knowledge-agent", task: `Search: ${tc?.args?.userQuery ?? ""}` });
+      } else if (tc?.name === "knowledge_graph") {
+        const a = tc?.args ?? {};
+        const what = a.entity ?? (a.where ?? []).map((w: any) => `${w.relation} = ${w.value}`).join(", ") ?? a.sort_by;
+        trace.push({ subagent: "knowledge-agent", task: `Graph ${a.op ?? ""}: ${what || a.sort_by || ""}` });
       }
     }
   }

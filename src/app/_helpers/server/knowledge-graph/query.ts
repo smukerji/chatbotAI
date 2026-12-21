@@ -1,0 +1,110 @@
+/**
+ * The one entry point for graph questions, shared by the agent tool and the
+ * offline evaluation, so both describe and answer the tool the same way.
+ */
+import {
+  filterEntities,
+  formatEdges,
+  formatRows,
+  neighbors,
+  rankByRelation,
+  relationNames,
+  type FilterCondition,
+  type KgEdge,
+} from "./graph.ts";
+
+export const GRAPH_TOOL_NAME = "knowledge_graph";
+
+export const GRAPH_TOOL_DESCRIPTION =
+  "Query the facts extracted from this business's uploaded documents as a graph of " +
+  "entity -> relation -> value. Use it when a question chains facts from different places " +
+  "(the manager of the warehouse at lane LN-073's destination; who a lead's manager reports to) " +
+  "or counts, filters or ranks the rows of a table (how many lanes go to Lyon; the cheapest lane " +
+  "from Rotterdam; the highest rate). Operations: " +
+  "op=\"neighbors\" with entity (a name, code, place or role) and depth 1-3 lists the facts linked to it; " +
+  "op=\"filter\" with where=[{relation, value}] (a table column and its value, e.g. Destination = Lyon) " +
+  "returns every matching entity and the total count, optionally sorted by sort_by (a numeric column) " +
+  "in order asc or desc; op=\"rank\" with sort_by and order ranks every entity on a numeric column. " +
+  "Relation names follow the documents' own column headings; a query that matches nothing lists the " +
+  "real names to retry with. A miss does not mean the information is absent: then use " +
+  "search_knowledge_base. For plain single-fact questions use search_knowledge_base instead.";
+
+export const GRAPH_TOOL_PARAMETERS = {
+  type: "object",
+  properties: {
+    op: { type: "string", enum: ["neighbors", "filter", "rank"] },
+    entity: { type: "string", description: "For neighbors: the entity to start from" },
+    depth: { type: "integer", minimum: 1, maximum: 3, description: "For neighbors: how many steps to follow (default 2)" },
+    where: {
+      type: "array",
+      description: "For filter: conditions that must all hold",
+      items: {
+        type: "object",
+        properties: { relation: { type: "string" }, value: { type: "string" } },
+        required: ["relation", "value"],
+      },
+    },
+    sort_by: { type: "string", description: "For filter or rank: a numeric relation/column to sort on" },
+    order: { type: "string", enum: ["asc", "desc"] },
+    limit: { type: "integer", minimum: 1, maximum: 50 },
+  },
+  required: ["op"],
+} as const;
+
+export type GraphQueryArgs = {
+  op: "neighbors" | "filter" | "rank";
+  entity?: string;
+  depth?: number;
+  where?: FilterCondition[];
+  sort_by?: string;
+  order?: "asc" | "desc";
+  limit?: number;
+};
+
+/** After a miss: the real relation names to retry with, and the fallback. */
+function missHint(edges: KgEdge[]): string {
+  return (
+    `\nRelations in the graph: ${relationNames(edges).join("; ")}.` +
+    "\nRetry with one of these names, or use search_knowledge_base. A miss here does not mean the business has no such information."
+  );
+}
+
+/** Models sometimes leave op out; the other arguments say which was meant. */
+function inferOp(args: GraphQueryArgs): GraphQueryArgs["op"] | undefined {
+  if (args.op) return args.op;
+  if (args.where?.length) return "filter";
+  if (args.entity) return "neighbors";
+  if (args.sort_by) return "rank";
+  return undefined;
+}
+
+export function runGraphQuery(edges: KgEdge[], args: GraphQueryArgs): string {
+  if (!edges.length) return "This business has no knowledge graph yet (no documents processed into it).";
+  switch (inferOp(args)) {
+    case "neighbors":
+      if (!args.entity) return "neighbors needs an entity.";
+      const result = neighbors(edges, args.entity, args.depth ?? 2);
+      return formatEdges(result) +
+        (result.start.length ? "" : " Try another spelling or a shorter name, or use search_knowledge_base.");
+    case "filter": {
+      const where = (args.where ?? []).filter((w) => w?.relation && w?.value);
+      if (!where.length) return "filter needs at least one {relation, value} condition.";
+      const what = where.map((w) => `${w.relation} = ${w.value}`).join(" and ");
+      const result = filterEntities(
+        edges,
+        where,
+        args.sort_by ? { relation: args.sort_by, order: args.order } : undefined,
+        args.limit ?? 15
+      );
+      return formatRows(result, what + (args.sort_by ? `, sorted by ${args.sort_by} ${args.order ?? "asc"}` : "")) +
+        (result.total ? "" : missHint(edges));
+    }
+    case "rank": {
+      if (!args.sort_by) return "rank needs sort_by.";
+      const result = rankByRelation(edges, args.sort_by, args.order ?? "desc", args.limit ?? 5);
+      return formatRows(result, `ranked by ${args.sort_by} ${args.order ?? "desc"}`) + (result.total ? "" : missHint(edges));
+    }
+    default:
+      return "Unknown op: use neighbors, filter or rank.";
+  }
+}
