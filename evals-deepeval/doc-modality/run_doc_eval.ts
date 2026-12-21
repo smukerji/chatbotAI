@@ -1,0 +1,236 @@
+/**
+ * Per-content-type RAG evaluation on long mixed documents.
+ *
+ * Runs the production ingest code (generateChunksNEmbeddViaDocling) on the
+ * extraction backend's output and the production retriever
+ * (retrieveKnowledge with the real embedding, keyword and rerank calls), but
+ * keeps the vectors in memory: nothing is written to Pinecone or MongoDB.
+ *
+ *   ingest <processed.json>... --out vectors.json
+ *       processed.json = the backend's /process-doc response for one file
+ *   eval vectors.json questions.json --out results.json
+ *
+ * Run: node --env-file=../chatbotAI/.env.local --import tsx \
+ *        evals-deepeval/doc-modality/run_doc_eval.ts <mode> ...
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
+import OpenAI from "openai";
+import { generateChunksNEmbeddViaDocling } from "@/app/_helpers/server/embeddings";
+import { buildIngestVectors, type IngestVectorRecord } from "@/app/_helpers/server/ingest-vectors";
+import { formatDocFactEmbedText, docFactVectorId, dedupeDocFacts } from "@/app/_helpers/server/doc-facts";
+import { buildRetrieverDeps, retrieverConfigFromEnv } from "@/app/_helpers/server/rag/knowledge-retriever";
+import { retrieveKnowledge, invalidateRetrievalCache } from "@/app/_helpers/server/rag/hybrid-retriever";
+import { formatKnowledgeResults } from "@/agents/tools/format-knowledge";
+
+const BOT = "doc-modality-eval";
+const NAMESPACE = "doc-modality-eval";
+
+function arg(name: string, fallback = ""): string {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? process.argv[i + 1] : fallback;
+}
+
+// ------------------------------------------------------------------ ingest ---
+
+async function ingest(files: string[], out: string) {
+  const all: IngestVectorRecord[] = [];
+  for (const file of files) {
+    const processed = JSON.parse(readFileSync(file, "utf8"));
+    const filename = String(processed.filepath || basename(file));
+    // userId "" = build vectors without upserting.
+    const res: any = await generateChunksNEmbeddViaDocling(processed.fileText, "file", BOT, "", filename);
+    all.push(...res.data);
+    const facts = dedupeDocFacts(res.facts || []);
+    if (facts.length) {
+      const texts = facts.map(formatDocFactEmbedText);
+      const vectors = await buildIngestVectors({
+        denseTexts: texts,
+        sparseTexts: texts,
+        ids: facts.map((f) => docFactVectorId(BOT, f)),
+        metadataList: facts.map((fact, i) => ({
+          content: texts[i],
+          source: "file",
+          filename: fact.filename || filename,
+          chatbotId: BOT,
+          chunk_type: "doc_fact",
+          fact_type: fact.type,
+          fact_value: fact.value,
+          section_role: "body",
+        })),
+      });
+      all.push(...vectors);
+    }
+    const byType: Record<string, number> = {};
+    for (const v of res.data) {
+      const t = String(v.metadata?.element_type || v.metadata?.type || "?");
+      byType[t] = (byType[t] || 0) + 1;
+    }
+    console.log(`${filename}: ${res.data.length} chunks ${JSON.stringify(byType)}, ${facts.length} doc facts`);
+  }
+  const missingSparse = all.filter((v) => !v.sparseValues?.indices?.length).length;
+  if (missingSparse) console.warn(`warning: ${missingSparse} vectors have no keyword (sparse) values`);
+  writeFileSync(out, JSON.stringify(all));
+  console.log(`wrote ${all.length} vectors to ${out}`);
+}
+
+// ------------------------------------------------------- in-memory index ---
+
+type Rec = IngestVectorRecord;
+
+function matchesFilter(meta: Record<string, unknown>, filter: Record<string, unknown>): boolean {
+  for (const [key, cond] of Object.entries(filter)) {
+    const v = meta[key];
+    if (cond && typeof cond === "object" && !Array.isArray(cond)) {
+      const c = cond as Record<string, unknown>;
+      if ("$eq" in c && v !== c.$eq) return false;
+      if ("$ne" in c && v === c.$ne) return false;
+      if ("$in" in c && !(c.$in as unknown[]).includes(v)) return false;
+      if ("$nin" in c && (c.$nin as unknown[]).includes(v)) return false;
+    } else if (v !== cond) return false;
+  }
+  return true;
+}
+
+function sparseDot(a: { indices: number[]; values: number[] } | undefined, q: Map<number, number>): number {
+  if (!a) return 0;
+  let s = 0;
+  for (let i = 0; i < a.indices.length; i++) s += (q.get(a.indices[i]) ?? 0) * a.values[i];
+  return s;
+}
+
+/** Pinecone dotproduct hybrid scoring: alpha * dense + (1 - alpha) * sparse. */
+function memoryQuery(records: Rec[]) {
+  return async (args: {
+    dense: number[];
+    sparse: { indices: number[]; values: number[] };
+    alpha: number;
+    topK: number;
+    filter: Record<string, unknown>;
+  }) => {
+    const q = new Map<number, number>();
+    args.sparse.indices.forEach((ix, i) => q.set(ix, args.sparse.values[i]));
+    const a = Math.max(0, Math.min(1, args.alpha));
+    return records
+      .filter((r) => matchesFilter(r.metadata, args.filter))
+      .map((r) => {
+        let d = 0;
+        for (let i = 0; i < args.dense.length; i++) d += args.dense[i] * r.values[i];
+        return { id: r.id, score: a * d + (1 - a) * sparseDot(r.sparseValues, q), metadata: r.metadata };
+      })
+      .sort((x, y) => y.score - x.score)
+      .slice(0, args.topK) as any[];
+  };
+}
+
+// -------------------------------------------------------------------- eval ---
+
+const ANSWER_SYSTEM =
+  "You answer customer questions for a business using only the knowledge-base search results provided. " +
+  "Give the exact figures, names and dates from the results. If the results do not contain the answer, " +
+  "say you don't have that information; never guess or use outside knowledge. Keep it to 1-3 sentences.";
+
+const NO_INFO = /\b(don't|do not|doesn't|does not|no) (have|contain|include|mention|specif|provide|appear)|not (available|mentioned|specified|provided|included|found)|no information|couldn't find|could not find|unable to find/i;
+
+const norm = (s: string) => s.toLowerCase().replace(/[€$,]/g, "").replace(/\s+/g, " ");
+const hasAny = (text: string, alts: string[]) => alts.some((a) => norm(text).includes(norm(a)));
+
+type Approx = string | { near: number; tol: number };
+/** Chart values read off gridlines cannot be exact: accept a number within tol. */
+const hasApprox = (text: string, alts: Approx[]) =>
+  alts.some((a) =>
+    typeof a === "string"
+      ? hasAny(text, [a])
+      : (norm(text).match(/\d+(?:\.\d+)?/g) || []).some((n) => Math.abs(Number(n) - a.near) <= a.tol + 1e-9)
+  );
+
+async function evaluate(vectorsPath: string, questionsPath: string, out: string) {
+  const records: Rec[] = JSON.parse(readFileSync(vectorsPath, "utf8"));
+  const questions = JSON.parse(readFileSync(questionsPath, "utf8"));
+  const deps = buildRetrieverDeps();
+  deps.queryHybrid = memoryQuery(records);
+  deps.queryLegacyDense = undefined;
+  const config = { ...retrieverConfigFromEnv(), cacheTtlMs: 0 };
+  const openai = new OpenAI({ apiKey: process.env.NEXT_PUBLIC_OPENAI_KEY });
+  invalidateRetrievalCache();
+
+  const results: any[] = [];
+  for (const item of questions) {
+    const t0 = Date.now();
+    const r = await retrieveKnowledge({ query: item.q, chatbotId: BOT, namespace: NAMESPACE }, deps, config);
+    const retrievalMs = Date.now() - t0;
+    const chunks = r.chunks as any[];
+    const joined = chunks.map((c) => String(c.content ?? "")).join("\n");
+    const factsInContext = item.facts.map((alts: string[]) => hasAny(joined, alts));
+    const rank = chunks.findIndex((c) => item.facts.length && item.facts.every((alts: string[]) => hasAny(String(c.content ?? ""), alts)));
+
+    const tool = formatKnowledgeResults(chunks, "");
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o",
+      temperature: 0,
+      messages: [
+        { role: "system", content: ANSWER_SYSTEM },
+        { role: "user", content: `Question: ${item.q}\n\nSearch results:\n${tool}` },
+      ],
+    });
+    const answer = completion.choices[0]?.message?.content ?? "";
+    const factsInAnswer = item.facts.map((alts: string[]) => hasAny(answer, alts));
+    const pass =
+      item.type === "abstain"
+        ? NO_INFO.test(answer) && !(item.must_not || []).some((m: string) => hasAny(answer, [m]))
+        : factsInAnswer.every(Boolean);
+    const retrieved = item.type === "abstain" ? null : factsInContext.every(Boolean);
+    const approxPass = item.approx ? item.approx.every((alts: Approx[]) => hasApprox(answer, alts)) : pass;
+
+    results.push({
+      id: item.id,
+      type: item.type,
+      q: item.q,
+      pass,
+      approxPass,
+      retrieved,
+      rank: rank >= 0 ? rank + 1 : null,
+      retrievalMs,
+      reranked: r.stats.reranked,
+      answer,
+      top: chunks.slice(0, 5).map((c) => ({
+        type: c.metadata?.element_type || c.metadata?.chunk_type || c.chunk_type,
+        heading: c.metadata?.heading_path,
+        len: String(c.content ?? "").length,
+        text: String(c.content ?? "").slice(0, 300),
+      })),
+    });
+    console.log(`${pass ? "PASS" : "FAIL"} ${item.type.padEnd(22)} retrieved=${retrieved} ${retrievalMs}ms  ${item.id}`);
+  }
+
+  const byType: Record<string, { n: number; pass: number; approx: number; retrieved: number }> = {};
+  for (const r of results) {
+    const b = (byType[r.type] ??= { n: 0, pass: 0, approx: 0, retrieved: 0 });
+    b.n++;
+    if (r.pass) b.pass++;
+    if (r.approxPass) b.approx++;
+    if (r.retrieved) b.retrieved++;
+  }
+  console.log("\nby content type (exact answer / within chart tolerance / facts retrieved):");
+  for (const [t, b] of Object.entries(byType))
+    console.log(`  ${t.padEnd(22)} ${b.pass}/${b.n}   approx ${b.approx}/${b.n}   retrieved ${b.retrieved}/${b.n}`);
+  const passN = results.filter((r) => r.pass).length;
+  const approxN = results.filter((r) => r.approxPass).length;
+  console.log(`total ${passN}/${results.length} exact, ${approxN}/${results.length} within chart tolerance`);
+  writeFileSync(out, JSON.stringify({ byType, results }, null, 2));
+}
+
+const [mode, ...rest] = process.argv.slice(2);
+const positional = rest.filter((a, i) => !a.startsWith("--") && !(rest[i - 1] || "").startsWith("--"));
+const run =
+  mode === "ingest"
+    ? ingest(positional, arg("--out", "vectors.json"))
+    : mode === "eval"
+    ? evaluate(positional[0], positional[1], arg("--out", "results.json"))
+    : Promise.reject(
+        new Error("usage: run_doc_eval.ts ingest <processed.json>... --out v.json | eval v.json questions.json --out r.json")
+      );
+run.catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

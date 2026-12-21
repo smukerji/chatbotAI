@@ -143,12 +143,24 @@ export function buildStructuredTextChunks(
       explicitPath.forEach((title, i) => {
         stack.push({ level: i + 1, title });
       });
-    } else if (header) {
-      const level = headerLevel(content, item);
-      while (stack.length && stack[stack.length - 1].level >= level) {
-        stack.pop();
+    } else {
+      /// Docling's chunker prepends the section heading as the first line of
+      /// each chunk. Without this, a long chunk was never seen as a header
+      /// and kept the previous short header's path (section 14 labelled
+      /// "5 Fleet").
+      const firstLine = content.split("\n", 1)[0];
+      const headingLine = header
+        ? content
+        : firstLine !== content && isSectionHeaderItem(firstLine)
+          ? firstLine
+          : "";
+      if (headingLine) {
+        const level = headerLevel(headingLine, header ? item : undefined);
+        while (stack.length && stack[stack.length - 1].level >= level) {
+          stack.pop();
+        }
+        stack.push({ level, title: normalizeHeading(headingLine) });
       }
-      stack.push({ level, title: normalizeHeading(content) });
     }
 
     const headingPath = stack.map((s) => s.title).join(" > ");
