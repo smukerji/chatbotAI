@@ -7,7 +7,7 @@
  *
  *   npx tsx --env-file=../chatbotAI/.env.local scripts/refresh-bots.mts            # dry run: report only
  *   npx tsx --env-file=../chatbotAI/.env.local scripts/refresh-bots.mts --apply    # do it
- *   ... --only <chatbotId,chatbotId>   ... --skip-engine   ... --skip-graph
+ *   ... --only <chatbotId,chatbotId>   ... --exclude <chatbotId,...>   ... --skip-engine   ... --skip-graph
  *
  * TORRI_ENGINE_URL includes the /api/v1 prefix, as the app's own setting does.
  *
@@ -33,6 +33,8 @@ const SKIP_ENGINE = args.includes("--skip-engine");
 const SKIP_GRAPH = args.includes("--skip-graph");
 const onlyIdx = args.indexOf("--only");
 const ONLY = onlyIdx >= 0 ? new Set(String(args[onlyIdx + 1] ?? "").split(",").filter(Boolean)) : null;
+const excludeIdx = args.indexOf("--exclude");
+const EXCLUDE = new Set(excludeIdx >= 0 ? String(args[excludeIdx + 1] ?? "").split(",").filter(Boolean) : []);
 
 const ENGINE_URL = (process.env.TORRI_ENGINE_URL || "").replace(/\/+$/, "");
 const ENGINE_KEY = process.env.TORRI_ENGINE_API_KEY || "";
@@ -108,7 +110,7 @@ const totals = { reRegister: 0, notLinked: 0, graphFiles: 0, graphBots: 0, noTex
 
 for (const bot of bots) {
   const id = String(bot.chatbotId ?? "");
-  if (!id || (ONLY && !ONLY.has(id))) continue;
+  if (!id || (ONLY && !ONLY.has(id)) || EXCLUDE.has(id)) continue;
   const files = fileRows.filter((f) => f.chatbotId === id && Array.isArray(f.dataID) && f.dataID.length);
   const status = SKIP_ENGINE ? "engine off" : await engineStatus(id);
   const before = SKIP_GRAPH ? [] : await loadBotEdges(id);
