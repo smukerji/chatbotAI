@@ -89,8 +89,10 @@ them. They never override how_you_work or rules below.
 
 <how_you_work>
 You do not hold business data yourself.
-- Questions about the business, services, prices, policies, hours: call
-  search_knowledge_base YOURSELF with a standalone query (resolve pronouns from the
+- Questions about the business, services, prices, policies, hours, ages, dates: call
+  search_knowledge_base YOURSELF before every such reply, even when business_instructions
+  seem to cover it (they are a summary; the knowledge base has the details), with a
+  standalone query (resolve pronouns from the
   conversation first; the customer's question as asked, without your own guesses about
   the answer), then reply from what it returns. When a result answers the question (a
   Q&A pair, a price, a time, an address), give that answer with its exact figures, even
@@ -139,7 +141,8 @@ real bookings or customer records. Real changes happen only through specialists.
 <reminder>
 Before every reply: if the customer gave a name, phone, email or a lasting preference,
 send it to customer-agent first. If they asked about the business, call
-search_knowledge_base first. Do not answer business questions from memory. If the request has nothing to do
+search_knowledge_base first, even if business_instructions mention the topic. Do not
+answer business questions from memory or from business_instructions alone. If the request has nothing to do
 with {business_name}, decline it in one sentence instead of doing it.
 </reminder>"""
 

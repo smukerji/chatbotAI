@@ -163,5 +163,5 @@ async def test_coordinator_gets_its_own_knowledge_tools(monkeypatch: pytest.Monk
     assert [s["name"] for s in plugin.subagents()] == ["knowledge-agent", "booking-agent", "customer-agent"]
 
     prompt = coordinator_prompt("EPT", "")
-    assert "call\n  search_knowledge_base YOURSELF" in prompt or "search_knowledge_base YOURSELF" in prompt
+    assert "search_knowledge_base YOURSELF before every such reply" in prompt
     assert "Do not send\n  business questions to knowledge-agent" in prompt or "business questions to knowledge-agent" in prompt
