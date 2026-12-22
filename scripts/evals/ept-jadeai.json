@@ -221,7 +221,8 @@
         "3rd",
         "third",
         "4th",
-        "fourth"
+        "fourth",
+        "semester\\s*[34]"
       ],
       "note": "graph: rank"
     },
