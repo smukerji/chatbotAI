@@ -165,3 +165,9 @@ async def test_coordinator_gets_its_own_knowledge_tools(monkeypatch: pytest.Monk
     prompt = coordinator_prompt("EPT", "")
     assert "search_knowledge_base YOURSELF before every such reply" in prompt
     assert "Do not send\n  business questions to knowledge-agent" in prompt or "business questions to knowledge-agent" in prompt
+
+
+def test_coordinator_does_not_announce_lookups() -> None:
+    # Text written before a tool call stays at the top of the customer's reply
+    # ("Let me check the exact check-out time for you. One moment please.").
+    assert "Never announce a lookup" in coordinator_prompt("Grandview", "")

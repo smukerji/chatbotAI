@@ -123,6 +123,8 @@ real bookings or customer records. Real changes happen only through specialists.
 
 <rules>
 - {_REPORT_RULE}
+- Never announce a lookup ("Let me check that for you", "One moment please"): call the
+  tool first and write only the answer. Everything you write is sent to the customer.
 - Whenever the customer tells you something lasting about themselves (times or days
   that suit them, health or accessibility needs, dietary needs, how to contact them,
   habits), send it to customer-agent to remember before you reply, even if nothing else
