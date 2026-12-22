@@ -1,5 +1,6 @@
 import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
 import { summarizeToolResult } from "./rules";
+import { graphStepFrom } from "./graph-step";
 
 /** One real tool call made during a turn, by the main agent or any helper. */
 export type AgentStep = {
@@ -8,6 +9,10 @@ export type AgentStep = {
   ms: number;
   /** Short, safe readout of the result (never the full payload). */
   note?: string;
+  /** A few result rows, for the knowledge-graph step only. */
+  rows?: string[];
+  /** Ran inside another tool's call, at the same time (the graph beside search). */
+  parallel?: boolean;
 };
 
 // deepagents' own housekeeping tools — not business actions, so not shown.
@@ -34,6 +39,10 @@ export class StepRecorder extends BaseCallbackHandler {
     this.started.delete(runId);
     if (HIDDEN.has(s.tool)) return;
     this.steps.push({ tool: s.tool, ms: Date.now() - s.t, ...summarizeToolResult(output) });
+    if (s.tool === "search_knowledge_base") {
+      const g = graphStepFrom(output);
+      if (g) this.steps.push(g);
+    }
   }
 
   async handleToolError(err: any, runId: string) {

@@ -402,3 +402,22 @@
     display: none;
   }
 }
+
+// Opens the knowledge graph built from this file.
+.su-graph {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid #1f3fae;
+  background: #fff;
+  color: #1f3fae;
+  font-family: Quicksand, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  &:hover {
+    background: #e8edfb;
+  }
+}

@@ -18,6 +18,15 @@
       flex: 999 1 600px;
       min-width: 0;
     }
+    // The graph needs the full width; storage and training stay on the other tabs.
+    &.is-graph {
+      > .left {
+        flex-basis: 100%;
+      }
+      > .sv2-aside {
+        display: none;
+      }
+    }
   }
 }
 
@@ -25,6 +34,9 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+  &--5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 .sv2-kind {
   display: flex;
@@ -83,6 +95,14 @@
   &--mint .sv2-kind__tag {
     background: #e6f7f1;
     color: #0f8a5f;
+  }
+  &--graph .sv2-kind__tag {
+    background: #1f3fae;
+    color: #fff;
+  }
+  &--graph .sv2-kind__sub {
+    color: #1f3fae;
+    font-weight: 600;
   }
   &.is-on {
     border-color: #1f3fae;

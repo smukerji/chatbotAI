@@ -15,7 +15,7 @@ import "./agentic.css";
 
 export type AgentTraceEntry = { subagent: string; task: string };
 /** `agent`: which agent ran the tool (engine turns only, e.g. "booking-agent"). */
-export type AgentStep = { tool: string; ok: boolean; ms: number; note?: string; agent?: string };
+export type AgentStep = { tool: string; ok: boolean; ms: number; note?: string; agent?: string; rows?: string[]; parallel?: boolean };
 
 const ICONS: Record<string, any> = {
   "knowledge-agent": ClipboardList,
@@ -43,6 +43,7 @@ export const TOOL_LABEL: Record<string, string> = {
   save_lead: "Saved contact details",
   get_lead: "Read contact details",
   search_knowledge_base: "Searched this business's knowledge base",
+  knowledge_graph: "Checked the knowledge graph",
   search_web: "Checked the business's website",
   find_product: "Looked up a product",
   get_products: "Listed products",
@@ -114,9 +115,16 @@ export default function AgentTrace({
                 <StatusIcon className={`a-tl-status ${paused ? "is-paused" : s.ok ? "is-ok" : "is-bad"}`} />
                 <div>
                   {TOOL_LABEL[s.tool] ?? s.tool} <code className="a-tl-code">{s.tool}</code>
-                  <span className="a-tl-time">{secs(s.ms)}</span>
+                  <span className="a-tl-time">{s.parallel ? "alongside the search" : secs(s.ms)}</span>
                   {s.agent && <span className="a-tl-by">by {HELPER_LABEL[s.agent] ?? s.agent}</span>}
-                  {s.note && <div className="a-tl-note">{s.note}</div>}
+                  {s.note && <div className={`a-tl-note${s.tool === "knowledge_graph" ? " is-graph" : ""}`}>{s.note}</div>}
+                  {s.rows && s.rows.length > 0 && (
+                    <ul className="a-tl-rows">
+                      {s.rows.map((r, j) => (
+                        <li key={j}>{r}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </li>
             );

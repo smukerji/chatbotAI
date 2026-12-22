@@ -15,6 +15,7 @@ import SourceUpload from "../../_components/Source-Upload/SourceUpload";
 import Text from "../../_components/Text/Text";
 import QA from "../../_components/QA/QA";
 import Website from "../../_components/Website/Website";
+import KnowledgeGraphPanel from "../../_components/Knowledge-Graph/KnowledgeGraphPanel";
 import { useSession } from "next-auth/react";
 import { Spin, message } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
@@ -430,8 +431,29 @@ function Home({
       message.warning("Website reading is in progress. Wait for it to finish first.");
       return;
     }
+    if (k === "graph") botContext?.handleChange("kgFile")("");
     botContext?.handleChange("activeSource")(k);
   };
+
+  // Knowledge graph: only shown when the server has it switched on and this is an existing assistant.
+  const [kgSummary, setKgSummary] = useState<{ total: number; files: { filename: string; links: number }[] } | null>(null);
+  useEffect(() => {
+    if (!updateChatbot || !chatbotId) return;
+    let live = true;
+    fetch(`/api/knowledge-graph?chatbotId=${encodeURIComponent(chatbotId)}&view=summary`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (!live) return;
+        const on = s?.enabled ? { total: s.total ?? 0, files: s.files ?? [] } : null;
+        setKgSummary(on);
+        botContext?.handleChange("kgFiles")(on ? Object.fromEntries(on.files.map((f: any) => [f.filename, f.links])) : {});
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [updateChatbot, chatbotId, lastTrained]);
 
   const fileCount = defaultFileList?.length || 0;
   const linkCount = crawledList?.length || 0;
@@ -440,6 +462,9 @@ function Home({
     { k: "text", tag: "TXT", label: "Text", sub: textCharCount > 0 ? `${formatNumber(textCharCount)} characters` : "Paste notes", tone: "violet" },
     { k: "qa", tag: "Q&A", label: "Q&A", sub: qaCount > 0 ? `${qaCount} answer${qaCount === 1 ? "" : "s"}` : "Exact answers", tone: "peach" },
     { k: "website", tag: "WWW", label: "Website", sub: linkCount ? `${linkCount} page${linkCount === 1 ? "" : "s"}` : "Read your pages", tone: "mint" },
+    ...(kgSummary
+      ? [{ k: "graph", tag: "KG", label: "Knowledge graph", sub: kgSummary.total ? `${formatNumber(kgSummary.total)} links` : "Built from your files", tone: "graph" }]
+      : []),
   ];
   const charLimit = Number(userDetails?.plan?.trainingDataLimit) || 0;
   const usedPct = charLimit ? Math.min(100, (totalCharCount / charLimit) * 100) : 0;
@@ -482,7 +507,7 @@ function Home({
         )}
         {contextHolder}
         {updateChatbot ? (
-          <section className="sv2-kinds" aria-label="Source types">
+          <section className={`sv2-kinds${kgSummary ? " sv2-kinds--5" : ""}`} aria-label="Source types">
             {sourceKinds.map((k) => (
               <button
                 key={k.k}
@@ -587,8 +612,11 @@ function Home({
         )}
 
         {/*------------------------------------------bottom-section----------------------------------------------*/}
-        <div className="bottom">
+        <div className={`bottom${activeSource === "graph" ? " is-graph" : ""}`}>
           <div className="left">
+            {activeSource === "graph" && chatbotId && (
+              <KnowledgeGraphPanel chatbotId={chatbotId} initialFile={botDetails?.kgFile || ""} />
+            )}
             {activeSource === "document" && (
               <SourceUpload
                 totalCharCount={totalCharCount}

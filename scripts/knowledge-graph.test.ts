@@ -20,6 +20,8 @@ import {
 import { parseMarkdownTable, resolveHeader, tablesToTriples } from "../src/app/_helpers/server/knowledge-graph/table-triples.ts";
 import { graphSearchHint, runGraphQuery } from "../src/app/_helpers/server/knowledge-graph/query.ts";
 import { autoGraphAnswer } from "../src/app/_helpers/server/knowledge-graph/auto-graph.ts";
+import { focusView, graphSummary, isEntityValue, overview, searchItems } from "../src/app/_helpers/server/knowledge-graph/view.ts";
+import { graphStepFrom } from "../src/agents/graph-step.ts";
 
 const edgesOf = (triples: KgTriple[]): KgEdge[] =>
   dedupeEdges(triples.flatMap((t) => toEdge(t, "bot", "doc.pdf") ?? []));
@@ -199,4 +201,41 @@ test("filter compares numbers with lt/gt and an empty sorted filter ranks", asyn
     { op: "filter", where: [], sort_by: "Rate per pallet", order: "asc" },
   ]);
   assert.match(ranked.text, /LN-041/);
+});
+
+test("graph view: numbers stay facts, cities share a colour group, the chain reaches the manager", () => {
+  const edges = edgesOf([
+    ...tablesToTriples([{ content: warehouses, headings: ["2 Warehouse Network"] }, { content: lanes1, headings: ["8 Lane Tariffs"] }, { content: lanes2 }]),
+    { subject: "Ines Varga", relation: "reports to", object: "Daniel Mbeki", sourceType: "picture" },
+    { subject: "LN-090", relation: "Origin", object: "Lyon", sourceType: "table" },
+  ]);
+  const rate = edges.find((e) => e.relation === "Rate per pallet")!;
+  assert.equal(isEntityValue(rate), false);
+  assert.equal(isEntityValue(edges.find((e) => e.object === "Lyon")!), true);
+
+  const lyon = focusView(edges, "lyon");
+  assert.equal(lyon.focus?.label, "Lyon");
+  const ids = new Set(lyon.nodes.map((n) => n.label));
+  for (const n of ["LN-040", "LN-073", "WH-07", "Ines Varga"]) assert.ok(ids.has(n), n);
+  assert.ok(!ids.has("€212.40"));
+  const groupOf = (l: string) => lyon.nodes.find((n) => n.label === l)?.group;
+  assert.equal(groupOf("Milan"), groupOf("Lyon"));
+  assert.ok(lyon.facts.some((f) => f.subject === "LN-073" && f.relation === "Destination"));
+
+  assert.equal(focusView(edges, "nothing like this").focus, null);
+  assert.deepEqual(searchItems(edges, "ines").slice(0, 1), ["Ines Varga"]);
+  const s = graphSummary(edges);
+  assert.equal(s.total, edges.length);
+  assert.equal(s.files[0].filename, "doc.pdf");
+  assert.ok(overview(edges).links.length > 0);
+});
+
+test("trace gets a graph step only when search appended graph rows", () => {
+  const out = "passages...\n\nKNOWLEDGE GRAPH RESULT, built from every row.\n12 match Destination = Lyon:\n- LN-006: Origin = Antwerp\n- LN-011: Origin = Antwerp";
+  const step = graphStepFrom(out)!;
+  assert.equal(step.tool, "knowledge_graph");
+  assert.equal(step.note, "12 match Destination = Lyon");
+  assert.deepEqual(step.rows, ["LN-006: Origin = Antwerp", "LN-011: Origin = Antwerp"]);
+  assert.equal(graphStepFrom("plain passages only"), null);
+  assert.equal(graphStepFrom({ content: out })?.rows.length, 2);
 });

@@ -366,6 +366,18 @@ function SourceUpload({
                   <div className="su-file__meta">{Number(file.charLength || 0).toLocaleString()} characters</div>
                 </div>
                 <span className={isNew ? "su-tag su-tag--new" : "su-tag"}>{isNew ? "New · retrain to use" : "Searchable"}</span>
+                {!isNew && botDetails?.kgFiles?.[file.name] ? (
+                  <button
+                    type="button"
+                    className="su-graph"
+                    onClick={() => {
+                      botContext?.handleChange("kgFile")(file.name);
+                      botContext?.handleChange("activeSource")("graph");
+                    }}
+                  >
+                    View graph · {Number(botDetails.kgFiles[file.name]).toLocaleString()} links
+                  </button>
+                ) : null}
                 <button className="su-file__remove" aria-label={`Remove ${file.name}`} onClick={() => removeFile(file)}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>
                 </button>

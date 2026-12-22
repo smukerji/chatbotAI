@@ -18,7 +18,7 @@ export type TurnRecord = {
   customerMessage: string | null;
   reply: string;
   trace: { subagent: string; task: string }[];
-  steps: { tool: string; ok: boolean; ms: number; note?: string }[];
+  steps: { tool: string; ok: boolean; ms: number; note?: string; rows?: string[]; parallel?: boolean }[];
   ms: number | null;
   pendingApproval: boolean;
   takenOver: boolean;
