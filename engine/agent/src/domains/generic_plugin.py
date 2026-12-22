@@ -521,6 +521,12 @@ class ConfigDomainPlugin:
         return list(self._root_tools)
 
     def middleware(self) -> Sequence[AgentMiddleware]:
+        # The coordinator holds the knowledge search itself (concierge): make it
+        # search before answering a customer question (see search_first.py).
+        from src.agents.search_first import SEARCH_TOOL, SearchFirstMiddleware
+
+        if SEARCH_TOOL in (self._definition.tools or []):
+            return [SearchFirstMiddleware()]
         return []
 
     def backend(self) -> BackendProtocol:
