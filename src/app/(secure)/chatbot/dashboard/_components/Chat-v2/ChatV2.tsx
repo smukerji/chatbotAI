@@ -65,6 +65,18 @@ import Icon from "@/app/_components/Icon/Icon";
 import WebSearchIcon from "@/assets/svg/WebSearchIcon";
 import Sources from "../Sources/Sources";
 import MessageContent from "@/app/_components/MessageContent/MessageContent";
+import VoiceInputMarker, { isSpoken } from "@/app/_components/VoiceInputMarker/VoiceInputMarker";
+import { AudioLines, Square } from "lucide-react";
+import { useVoiceMode } from "@/voice/browser/useVoiceMode";
+import { voiceModeSetting } from "@/voice/settings";
+import type { InputMode } from "@/voice/input-mode";
+import "./voice-mode.scss";
+
+const VOICE_STATUS_LABEL: Record<string, string> = {
+  listening: "Listening…",
+  thinking: "Thinking…",
+  speaking: "Speaking…",
+};
 
 /**
  * A random id this browser keeps per assistant, so the assistant can link this
@@ -180,6 +192,10 @@ function ChatV2({
   // instead of its normal always-open default. The existing manual toggle
   // still works the same way once collapsed.
   isAgenticView = false,
+
+  // The bot's voice-mode block, as the embedded widget loads it (it has no
+  // settings context). The dashboard preview reads the settings context instead.
+  voiceMode: widgetVoiceMode,
 }: any) {
   let tempRef: any = useRef<HTMLDivElement>();
   const router = useRouter();
@@ -463,6 +479,73 @@ function ChatV2({
     stopMicrophone,
   }: any = useMicrophone();
 
+  /// Voice mode (spec #104): talk to the bot hands-free in this same thread.
+  /// The dashboard preview always offers it, so the owner can try it; the
+  /// embedded widget only when the owner turned it on (#110).
+  const voiceSetting = voiceModeSetting(isPopUp ? widgetVoiceMode : botSettings?.voiceMode);
+  const voiceModeOffered = !isPopUp || voiceSetting.enabled;
+  /// voice lines (greetings, small talk) added since history was last saved
+  const voiceLinesUnsaved = useRef(false);
+  /// a reply's bubble is on screen and its text is still arriving
+  const replyBubbleOpen = useRef(false);
+  const voice = useVoiceMode({
+    chatbotId: chatbot.id,
+    threadId: threadID,
+    /// a spoken request the voice handed to the bot, or a typed message in
+    /// voice mode: the normal send path, so history, plan limits and lead
+    /// capture work as for typed chat. The core sends one at a time.
+    sendMessage: (text, inputMode) => {
+      if (loading) return Promise.resolve(false); // a reply is still on its way
+      return submitMessage(text, inputMode);
+    },
+    /// greetings, small talk and "let me check" lines the voice said itself:
+    /// shown in the thread (on messagesTime too, so the next history save
+    /// keeps them). While a reply's bubble is still filling, they go just
+    /// before it: its text is added to the last message.
+    addExchange: (question, answer) => {
+      const time = getDate();
+      const lines: any[] = [
+        ...(question ? [{ role: "user", content: question, inputMode: "voice" }] : []),
+        ...(answer ? [{ role: "assistant", content: answer }] : []),
+      ];
+      const beforeLast = replyBubbleOpen.current;
+      const add = (prev: any[], added: any[]) =>
+        beforeLast ? [...prev.slice(0, -1), ...added, ...prev.slice(-1)] : [...prev, ...added];
+      setMessages((prev: any) => add(prev, lines));
+      setMessagesTime((prev: any) => add(prev, lines.map((line) => ({ ...line, messageTime: time }))));
+      voiceLinesUnsaved.current = true;
+    },
+    recentMessages: () =>
+      messages
+        .filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m?.content === "string")
+        .slice(-12)
+        .map((m: any) => ({ role: m.role, content: m.content })),
+    notify: (text) => message.warning(text),
+  });
+
+  /// Voice lines added after the last chat reply would otherwise be saved only
+  /// with the next one: save them when voice mode turns off.
+  useEffect(() => {
+    if (voice.status !== "idle" || !voiceLinesUnsaved.current || !threadID) return;
+    setMessagesTime((prev: any) => {
+      storeHistory(prev, { countMessage: false });
+      return prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice.status]);
+
+  /// Closing or minimising the widget turns voice mode off. The host page
+  /// hides the iframe without the page inside noticing, so embed-bot.js tells
+  /// us; our own close button stops it directly.
+  useEffect(() => {
+    if (!isPopUp) return;
+    const onParentMessage = (event: MessageEvent) => {
+      if (event.source === window.parent && event.data === "torri-widget-hidden") voice.stop();
+    };
+    window.addEventListener("message", onParentMessage);
+    return () => window.removeEventListener("message", onParentMessage);
+  }, [isPopUp, voice.stop]);
+
   /// deep gram action states
   const [recordingDuration, setRecordingDuration] = useState("0:00");
   let timer = useRef<any>(null);
@@ -529,11 +612,13 @@ function ChatV2({
         chatWindowRef.current?.scrollTo(0, chatWindowRef.current.scrollHeight);
       }, 50);
     }
-  }, [response, messages, loading]);
+  }, [response, messages, loading, voice.captions]);
 
-  async function storeHistory(prevMessages: any) {
+  /// `countMessage`: false when saving voice lines only (no message was sent)
+  async function storeHistory(prevMessages: any, { countMessage = true } = {}) {
+    voiceLinesUnsaved.current = false;
     /// update the message count
-    if (!isPopUp) {
+    if (!isPopUp && countMessage) {
       userDetailContext?.handleChange("totalMessageCount")(
         userDetails?.totalMessageCount + 1
       );
@@ -617,11 +702,48 @@ function ChatV2({
   const handleReadableStream = (body: ReadableStream<Uint8Array>) => {
     const stream = new ResponseStream(body);
 
-    stream.on("textCreated", handleTextCreated);
-    stream.on("textDelta", handleTextDelta);
+    // Voice mode hears about each reply once: "completed" can fire twice
+    // (response.completed, then [DONE]). Ignored while voice mode is off.
+    let replyText = "";
+    let replyEngine: boolean | null = null; // for voice mode's latency log (#116)
+    let voiceToldDone = false;
+    const voiceReplyDone = (text: string) => {
+      if (voiceToldDone) return;
+      voiceToldDone = true;
+      voice.replyDone(text, replyEngine);
+    };
+
+    // The reply's bubble appears with its first words. The stream announces
+    // the message as soon as the turn starts, often seconds before any text
+    // (the agent is still looking things up); until then the typing dots stay.
+    let bubbleDue = false;
+    const showBubble = () => {
+      if (!bubbleDue) return;
+      bubbleDue = false;
+      handleTextCreated();
+    };
+
+    stream.on("textCreated", () => {
+      bubbleDue = true;
+    });
+    stream.on("textDelta", (delta: any) => {
+      if (delta?.value != null) replyText += delta.value;
+      if (delta?.value) showBubble();
+      if (bubbleDue) return; // nothing to show yet
+      handleTextDelta(delta);
+    });
+    // A reply with no text (e.g. only an agent trace) still gets its message,
+    // before the handlers below attach sources and metadata to it.
+    stream.on("completed", showBubble);
+    stream.on("completed", () => voiceReplyDone(replyText));
+    stream.on("error", () => voiceReplyDone(""));
+    // Registered after the handlers above, so a bubble shown on "completed" is closed too.
+    stream.on("completed", () => (replyBubbleOpen.current = false));
+    stream.on("error", () => (replyBubbleOpen.current = false));
 
     stream.on("agentMeta", (meta) => {
       currentAgentMeta.current = meta;
+      replyEngine = meta.engine ?? null;
     });
 
     stream.on("requiresAction", ({ responseId, toolCalls }) => {
@@ -810,6 +932,7 @@ function ChatV2({
   const handleTextCreated = () => {
     setLoading(false);
     appendMessage("assistant", "");
+    replyBubbleOpen.current = true;
   };
 
   // textDelta - append text to last assistant message
@@ -927,7 +1050,7 @@ function ChatV2({
   };
 
   /// send the user message
-  const sendMessage = async (text: string) => {
+  const sendMessage = async (text: string, inputMode: InputMode = "text") => {
     const res: any = await fetch(
       `/api/assistants/threads/${threadID}/messages`,
       {
@@ -935,6 +1058,7 @@ function ChatV2({
         body: JSON.stringify({
           content: text,
           assistantId: chatbot?.id,
+          inputMode,
           // Only the embedded widget: lets the assistant link this browser's earlier chats.
           visitorId: isPopUp ? visitorIdFor(chatbot?.id) : undefined,
         }),
@@ -943,79 +1067,99 @@ function ChatV2({
     handleReadableStream(res.body);
   };
 
+  /// Why a message can't be sent right now, or null if it can.
+  const sendBlockedReason = (): string | null => {
+    if (isPlanNotification) return "Please contact administrator to renew the plan";
+    /// the session is created by POST /api/assistants/threads on mount.
+    /// Sending before it resolves produced a request to
+    /// /api/assistants/threads//messages, which 308s to
+    /// /api/assistants/threads/messages and 404s, leaving the UI stuck on
+    /// the typing indicator with no error shown.
+    if (!threadID) return "Still connecting, please try again in a moment";
+    return null;
+  };
+
+  /// Sends one user message, typed or spoken in voice mode, through the same
+  /// plan check and send path. Resolves true once it has been sent.
+  const submitMessage = async (text: string, inputMode: InputMode): Promise<boolean> => {
+    const blocked = sendBlockedReason();
+    if (blocked) {
+      message.error(blocked);
+      return false;
+    }
+    setLoading(true);
+    const tempUserMessageTime = getDate();
+    /// spoken messages carry inputMode so the mic marker is saved in history
+    const spoken = inputMode === "voice" ? { inputMode } : {};
+    /// set the user query
+    setMessages((prev: any) => [
+      ...prev,
+      { role: "user", content: text, ...spoken },
+    ]);
+    setMessagesTime((prev: any) => [
+      ...prev,
+      { role: "user", content: text, messageTime: tempUserMessageTime, ...spoken },
+    ]);
+
+    const filterUserId = !isPopUp ? cookies?.userId : userId;
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_WEBSITE_URL}api/account/user/details?userId=${filterUserId}`,
+      {
+        method: "GET",
+        next: { revalidate: 0 },
+      }
+    );
+
+    const userDetails = await response.json();
+
+    if (userDetails?.message === JWT_EXPIRED) {
+      message.error(AUTHORIZATION_FAILED).then(() => {
+        window.location.href = "/account/login";
+      });
+      return false;
+    }
+
+    /// check if user can chat or not
+    const userChatCountTillNow = userDetails?.userDetails?.totalMessageCount;
+    const userPlanMessageLimit = userDetails?.plan?.messageLimit;
+    if (userChatCountTillNow + 1 > userPlanMessageLimit) {
+      message.error(
+        "Sorry you have exceeded the chat limit. PLease upgrade your plan"
+      );
+      setLoading(false);
+      return false;
+    }
+    try {
+      await sendMessage(text, inputMode);
+      return true;
+    } catch (e: any) {
+      console.log(
+        "Error while getting completion from custom chatbot",
+        e,
+        e.message
+      );
+      return false;
+    }
+  };
+
   /// get the chatbase response
   async function getReply(event: any) {
     if (event.key === "Enter" || event === "click") {
       if (userQuery.trim() == "") {
         message.error("Please enter the message");
         return;
-      } else if (isPlanNotification) {
-        message.error("Please contact administrator to renew the plan");
-        return;
-      } else if (!threadID) {
-        /// the session is created by POST /api/assistants/threads on mount.
-        /// Sending before it resolves produced a request to
-        /// /api/assistants/threads//messages, which 308s to
-        /// /api/assistants/threads/messages and 404s, leaving the UI stuck on
-        /// the typing indicator with no error shown.
-        message.error("Still connecting, please try again in a moment");
+      }
+      const blocked = sendBlockedReason();
+      if (blocked) {
+        message.error(blocked);
         return;
       }
-      setLoading(true);
-      const tempUserMessageTime = getDate();
       /// clear the response
       setUserQuery("");
-      /// set the user query
-      setMessages((prev: any) => [
-        ...prev,
-        { role: "user", content: userQuery },
-      ]);
-      setMessagesTime((prev: any) => [
-        ...prev,
-        { role: "user", content: userQuery, messageTime: tempUserMessageTime },
-      ]);
-
-      const filterUserId = !isPopUp ? cookies?.userId : userId;
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_WEBSITE_URL}api/account/user/details?userId=${filterUserId}`,
-        {
-          method: "GET",
-          next: { revalidate: 0 },
-        }
-      );
-
-      const userDetails = await response.json();
-
-      if (userDetails?.message === JWT_EXPIRED) {
-        message.error(AUTHORIZATION_FAILED).then(() => {
-          window.location.href = "/account/login";
-        });
-        return;
-      }
-
-      /// check if user can chat or not
-      const userChatCountTillNow = userDetails?.userDetails?.totalMessageCount;
-      const userPlanMessageLimit = userDetails?.plan?.messageLimit;
-      if (userChatCountTillNow + 1 > userPlanMessageLimit) {
-        message.error(
-          "Sorry you have exceeded the chat limit. PLease upgrade your plan"
-        );
-        setLoading(false);
-
-        return;
-      } else {
-        try {
-          await sendMessage(userQuery);
-        } catch (e: any) {
-          console.log(
-            "Error while getting completion from custom chatbot",
-            e,
-            e.message
-          );
-        }
-      }
+      /// in voice mode a typed send stops the bot speaking and its reply is spoken
+      if (voice.running) voice.typedSend(userQuery);
+      else await submitMessage(userQuery, "text");
     }
-    // }
   }
 
   /// refresh the chat window
@@ -1545,13 +1689,16 @@ function ChatV2({
         <div
           className={`messages-section ${iframeLoaded ? "iframe" : ""} ${
             innerWidth && "embed-messages-section"
-          }`}
+          } ${voice.active ? "voice-on" : ""}`}
+          data-voice-status={voice.active ? (voice.starting ? "starting" : voice.status) : undefined}
           style={{
             backgroundColor: botSettings?.theme === "dark" ? "black" : "",
             // When showChatbotDetails is false, force 30% width; otherwise let SCSS handle sizing
             ...(!showChatbotDetails && !isMobileDevice ? { width: "30%" } : {}),
           }}
         >
+          {/* Voice mode's ambient glow, behind everything; it follows the status (voice-mode.scss). */}
+          {voice.active && <div className="voice-ambient" aria-hidden="true" />}
           <div className="header">
             <div className="chatbot-name-container">
               <Image
@@ -1598,6 +1745,7 @@ function ChatV2({
                   Icon={CloseEmbedBotIcon}
                   click={() => {
                     const btn = document.getElementById("chat-frame-widget");
+                    voice.stop(); // closing the widget turns voice mode off
                     // Send a message to the parent
                     window.parent.postMessage("disable-iframe", "*");
                   }}
@@ -1643,7 +1791,7 @@ function ChatV2({
                         marginTop:
                           `${messagesTime[index]?.messageType}` === "initial"
                             ? "10px"
-                            : "0",
+                            : undefined, // voice-mode.scss spaces back-to-back bot bubbles
 
                         position:
                           messagesTime[index]?.messageType === "initial"
@@ -1754,6 +1902,7 @@ function ChatV2({
                           : userMessageColor,
                       }}
                     >
+                      {isSpoken(message, messagesTime[index]) && <VoiceInputMarker />}
                       {message.content}
                     </div>
                     <div className="time">
@@ -1762,6 +1911,34 @@ function ChatV2({
                   </div>
                 );
             })}
+            {/* Voice mode live captions: what the visitor and the bot are
+                saying right now, in the order they started. The visitor's
+                stays up while the bot answers; both become thread lines when
+                the turn ends (a spoken request leaves sooner, as a message). */}
+            {voice.captions.map((caption) =>
+              caption.who === "bot" ? (
+                <div key="bot" className="assistant-message-container voice-caption">
+                  <div className="assistant-message" aria-live="polite">
+                    {caption.text}
+                  </div>
+                </div>
+              ) : (
+                <div key="visitor" className="user-message-container voice-caption">
+                  <div
+                    className="user-message"
+                    aria-live="polite"
+                    style={{
+                      backgroundColor: botSettings?.userMessageColor
+                        ? botSettings?.userMessageColor
+                        : userMessageColor,
+                    }}
+                  >
+                    <VoiceInputMarker />
+                    {caption.text}
+                  </div>
+                </div>
+              )
+            )}
             {loading == false &&
               // isPopUp &&
               !isLeadFormSubmitted &&
@@ -2033,6 +2210,27 @@ function ChatV2({
               ? "Powered by Creole Studios"
               : "Powered by Torri.AI"}
           </a>
+          {voice.active && (
+            <div
+              className="voice-status-strip"
+              data-status={voice.starting ? "starting" : voice.status}
+              role="status"
+              aria-live="polite"
+            >
+              <span className="voice-wave" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="voice-status-label">
+                {voice.starting
+                  ? "Starting voice mode…"
+                  : VOICE_STATUS_LABEL[voice.status]}
+              </span>
+            </div>
+          )}
           <div
             className="chat-question"
             style={{
@@ -2113,6 +2311,26 @@ function ChatV2({
               />
             )}
  */}
+                {voiceModeOffered && (
+                  <button
+                    type="button"
+                    className="icon voice-mode-btn"
+                    aria-pressed={voice.active}
+                    aria-label={voice.active ? "End voice mode" : "Start voice mode"}
+                    title={voice.active ? "End voice mode" : "Talk to your assistant (voice mode)"}
+                    onClick={() => (voice.active ? voice.stop() : voice.start())}
+                    disabled={!threadID}
+                  >
+                    {voice.active ? (
+                      <>
+                        <Square size={12} fill="currentColor" aria-hidden="true" />
+                        <span className="voice-end-label">End</span>
+                      </>
+                    ) : (
+                      <AudioLines size={24} aria-hidden="true" />
+                    )}
+                  </button>
+                )}
                 <button
                   className="icon"
                   onClick={() => getReply("click")}

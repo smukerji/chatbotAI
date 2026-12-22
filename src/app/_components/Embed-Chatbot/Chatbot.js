@@ -59,6 +59,9 @@ function Chatbot() {
   const [userMessageColor, setUserMessageColor] = useState();
   const [messagePlaceholder, setMessagePlaceholder] = useState();
 
+  /// voice mode on the widget, as the owner set it (spec #104, #110)
+  const [voiceMode, setVoiceMode] = useState();
+
   /// state to keep the chatbot open or close
   const [state, setState] = useState(false);
 
@@ -140,6 +143,7 @@ function Chatbot() {
       setUserMessageColor(botDetails?.chatbotSettings[0]?.userMessageColor);
       setMessagePlaceholder(botDetails?.chatbotSettings[0]?.messagePlaceholder);
       setBotType(botDetails?.botType);
+      setVoiceMode(botDetails?.chatbotSettings[0]?.voiceMode);
       botDetails?.chatbotSettings[0]?.initialMessage?.map((message, index) => {
         // setMessages((prev): any => {
         //   [
@@ -333,6 +337,7 @@ function Chatbot() {
                 messagePlaceholder={messagePlaceholder}
                 userLocation={userLocation}
                 functionCallHandler={functionCallHandler}
+                voiceMode={voiceMode}
                 /* microphone states */
                 setupMicrophonePopup={setupMicrophone}
                 stopMicrophonePopup={stopMicrophone}

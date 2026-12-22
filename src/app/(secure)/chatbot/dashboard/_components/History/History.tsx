@@ -31,6 +31,7 @@ import noHistory from "../../../../../../../public/svgs/empty-history.svg";
 import dynamic from "next/dynamic";
 import { io, Socket } from "socket.io-client";
 import WhatsappQRHistory from "./WhatsappQRHistory";
+import VoiceInputMarker, { isSpoken } from "@/app/_components/VoiceInputMarker/VoiceInputMarker";
 
 const HighlightedInfoPage = dynamic(
   () => import("../Highlighted-Info/highlighted-info"),
@@ -1982,6 +1983,7 @@ function History({ chatbotId }: any) {
                                 backgroundColor: botSettings?.userMessageColor,
                               }}
                             >
+                              {isSpoken(message) && <VoiceInputMarker />}
                               {message.content}
                             </div>
                             <div className="time">{message?.messageTime}</div>

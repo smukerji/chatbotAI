@@ -13,6 +13,7 @@ from langgraph.errors import GraphInterrupt, GraphRecursionError
 from src.agents.session_tracking import record_chat_message
 from src.agents.turn import finalize_turn
 from src.api.chat.errors import (
+    ASSISTANT_UNAVAILABLE,
     friendly_terminal_failure,
     stream_events_with_transcript_recovery,
 )
@@ -233,7 +234,7 @@ async def stream_turn(
         )
         yield sse_line(
             ErrorEvent(
-                message="The assistant is temporarily unavailable. Please try again.",
+                message=ASSISTANT_UNAVAILABLE,
                 correlation_id=correlation_id,
             )
         )

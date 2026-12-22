@@ -49,12 +49,17 @@ def _now_iso() -> str:
 
 
 def is_root_model_event(event: dict[str, Any]) -> bool:
-    """Exclude delegated Deep Agent tokens from the user-facing reply stream."""
+    """Keep only the lead agent's own model calls in the user-facing reply stream.
+
+    The lead agent answers from its ``model`` node (langchain's create_agent,
+    which create_deep_agent builds on). Model calls anywhere else are excluded:
+    delegated specialists (nested namespaces), a tool that calls a model itself
+    (``tools:...``) and middleware such as history summarisation."""
     namespace = (event.get("metadata") or {}).get("langgraph_checkpoint_ns")
     if not isinstance(namespace, str) or not namespace:
         return True
     segments = [segment for segment in namespace.split("|") if segment]
-    return len(segments) == 1 and not segments[0].startswith("task:")
+    return len(segments) == 1 and segments[0].startswith("model:")
 
 
 @dataclass

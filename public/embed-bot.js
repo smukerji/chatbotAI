@@ -121,6 +121,7 @@
     id="chat-frame-widget"
     src="https://torri.ai/embed-bot?chatbotID=${param1}"
     frameborder="0"
+    allow="microphone; autoplay"
   ></iframe>
   <button id="btn-trigger-chat">${icon_img}</button>
 `;
@@ -149,6 +150,8 @@
       }
     } else {
       frameWidget.style.display = "none";
+      // The widget can't see that it was hidden: tell it, so voice mode turns off.
+      frameWidget.contentWindow?.postMessage("torri-widget-hidden", "https://torri.ai");
     }
   });
 

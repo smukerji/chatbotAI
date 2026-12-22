@@ -1,4 +1,5 @@
 import { summarizeToolResult } from "./rules";
+import { engineStreamTurn, type PendingAction } from "./engine-stream";
 
 /**
  * Server-side client for the Torri agent engine (torri-v2). The engine runs the
@@ -123,10 +124,12 @@ export async function engineActivity(chatbotId: string, since?: Date, limit = 30
 
 export type EngineTurnResult = {
   reply: string;
-  /** Actions held for the owner (name, args, description) when the turn paused. */
-  pendingActions: { name?: string; args?: Record<string, any>; description?: string }[];
+  /** Actions held for the owner when the turn paused. */
+  pendingActions: PendingAction[];
   trace: { subagent: string; task: string }[];
   steps: { tool: string; ok: boolean; ms: number; note?: string; agent?: string }[];
+  /** engineTurnStream only: true when the reply already went out through onChunk. */
+  streamed?: boolean;
 };
 
 /** A bot's WhatsApp number as the engine reports it (never any secret). */
@@ -219,77 +222,170 @@ async function autoRegister(chatbotId: string): Promise<boolean> {
   }
 }
 
+/** One app turn as the engine's /chat and /chat/stream take it. */
+type EngineTurnRequest = {
+  threadId: string;
+  message?: string;
+  decision?: { type: "approve" } | { type: "reject"; message?: string };
+  channel?: string;
+  verifiedPhone?: string;
+  /** Website widget: this browser's random visitor id (continuity only, never proof). */
+  visitorId?: string;
+};
+
 /**
- * Run one turn of an app conversation on the engine. Returns null when this bot
- * is not on the engine, the engine is off, or the engine can't be reached — the
- * caller then runs the in-app agent, so an engine outage never takes every bot
- * down. A 5xx from the engine also falls back. Throws only on a 4xx (a bad
- * request the in-app agent can't fix either).
+ * POST one app turn to /chat or /chat/stream, with what both share: null when
+ * this bot is not on the engine, the engine is off or can't be reached, or the
+ * turn crashed (5xx), so the caller runs the in-app agent and an engine outage
+ * never takes every bot down; a bot the engine doesn't know yet is registered
+ * from its saved settings and the turn is sent once more. Any other response
+ * is returned for the caller to read.
  */
-export async function engineTurn(
+async function postTurn(
   chatbotId: string,
-  turn: {
-    threadId: string;
-    message?: string;
-    decision?: { type: "approve" } | { type: "reject"; message?: string };
-    channel?: string;
-    verifiedPhone?: string;
-    visitorId?: string;
-  },
-  opts: { registered?: boolean } = {}
-): Promise<EngineTurnResult | null> {
+  path: "chat" | "chat/stream",
+  turn: EngineTurnRequest
+): Promise<Response | null> {
   if (!engineEnabled()) return null;
   if ((notLinkedUntil.get(chatbotId) ?? 0) > Date.now()) return null;
   if (engineDownUntil > Date.now()) return null;
-  let r: Response;
-  try {
-    r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/chat`, {
-      method: "POST",
-      headers: { "X-Engine-Key": ENGINE_KEY, "Content-Type": "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(170_000),
-      body: JSON.stringify({
-        thread_id: turn.threadId,
-        message: turn.message ?? null,
-        decision: turn.decision ?? null,
-        channel: turn.channel || "web",
-        verified_phone: turn.verifiedPhone || "",
-        visitor_id: turn.visitorId || "",
-      }),
-    });
-  } catch (err) {
-    markEngineDown(err instanceof Error ? err.message : "fetch failed");
-    return null;
-  }
-  if (UNREACHABLE_STATUSES.has(r.status)) {
-    markEngineDown(`HTTP ${r.status}`);
-    return null;
-  }
-  if (r.status === 404) {
-    const detail = await r.json().catch(() => ({}));
-    if (detail?.detail === "bot not linked") {
-      // Any bot joins the engine on its first message: register it from its saved
-      // settings and retry this turn once. If that fails, the in-app agent answers
-      // and registration is tried again after the cool-down.
-      if (!opts.registered && (await autoRegister(chatbotId))) {
-        return engineTurn(chatbotId, turn, { registered: true });
-      }
-      notLinkedUntil.set(chatbotId, Date.now() + NOT_LINKED_TTL_MS);
+  for (let attempt = 1; ; attempt++) {
+    let r: Response;
+    try {
+      r = await fetch(`${ENGINE_URL}/engine/bots/${encodeURIComponent(chatbotId)}/${path}`, {
+        method: "POST",
+        headers: {
+          "X-Engine-Key": ENGINE_KEY,
+          "Content-Type": "application/json",
+          ...(path === "chat/stream" ? { Accept: "text/event-stream" } : {}),
+        },
+        cache: "no-store",
+        // Covers reading the whole response, the stream included.
+        signal: AbortSignal.timeout(170_000),
+        body: JSON.stringify({
+          thread_id: turn.threadId,
+          message: turn.message ?? null,
+          decision: turn.decision ?? null,
+          channel: turn.channel || "web",
+          verified_phone: turn.verifiedPhone || "",
+          visitor_id: turn.visitorId || "",
+        }),
+      });
+    } catch (err) {
+      markEngineDown(err instanceof Error ? err.message : "fetch failed");
       return null;
     }
+    if (UNREACHABLE_STATUSES.has(r.status)) {
+      markEngineDown(`HTTP ${r.status}`);
+      return null;
+    }
+    if (r.status === 404) {
+      const detail = await r.clone().json().catch(() => ({}));
+      if (detail?.detail === "bot not linked") {
+        // Any bot joins the engine on its first message. If registering fails,
+        // the in-app agent answers and registration is tried again after the
+        // cool-down.
+        if (attempt === 1 && (await autoRegister(chatbotId))) continue;
+        notLinkedUntil.set(chatbotId, Date.now() + NOT_LINKED_TTL_MS);
+        return null;
+      }
+    }
+    if (r.status >= 500) {
+      // The engine answered but the turn crashed (e.g. a tool backend it depends
+      // on is down). A reply from the in-app agent beats "Sorry, I couldn't
+      // answer" for the customer; the engine is still tried on the next message.
+      const detail = await r.text().catch(() => "");
+      console.warn(`[engine] turn failed (HTTP ${r.status}) for ${chatbotId}; using the in-app agent. ${detail.slice(0, 200)}`);
+      return null;
+    }
+    return r;
   }
-  if (r.status >= 500) {
-    // The engine answered but the turn crashed (e.g. a tool backend it depends
-    // on is down). A reply from the in-app agent beats "Sorry, I couldn't
-    // answer" for the customer; the engine is still tried on the next message.
-    const detail = await r.text().catch(() => "");
-    console.warn(`[engine] turn failed (HTTP ${r.status}) for ${chatbotId}; using the in-app agent. ${detail.slice(0, 200)}`);
-    return null;
-  }
+}
+
+/**
+ * Run one turn of an app conversation on the engine. Returns null when the
+ * in-app agent should answer instead (see postTurn). Throws only on a 4xx (a
+ * bad request the in-app agent can't fix either).
+ */
+export async function engineTurn(chatbotId: string, turn: EngineTurnRequest): Promise<EngineTurnResult | null> {
+  const r = await postTurn(chatbotId, "chat", turn);
+  if (!r) return null;
   if (!r.ok) throw new Error(`engine turn failed (HTTP ${r.status})`);
   const data = await r.json();
   const { trace, steps } = toTraceAndSteps(data.timeline ?? []);
   return { reply: String(data.reply ?? ""), pendingActions: data.pending_actions ?? [], trace, steps };
+}
+
+/**
+ * An engine without /chat/stream (deployed before it) answers 404 "Not Found"
+ * or 405 there. Remember that for a while, so each message goes straight to
+ * /chat instead of asking for the stream first every time.
+ */
+let streamMissingUntil = 0;
+const STREAM_MISSING_TTL_MS = 10 * 60_000;
+
+/** A fetch body as an async sequence of byte chunks; stops the download when the reader stops early. */
+async function* bodyChunks(body: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
+  const reader = body.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
+/**
+ * engineTurn, streamed: the reply text goes to `onChunk` as the engine writes
+ * it (POST /engine/bots/{id}/chat/stream). Same fallbacks as engineTurn before
+ * the first chunk, and a turn that fails before any text also returns null, so
+ * the in-app agent answers instead. Once a chunk was sent the in-app agent
+ * must not answer on top of it, so a later failure throws
+ * EngineStreamBrokenError.
+ *
+ * When the engine has no stream endpoint yet, the turn runs on blocking /chat
+ * and the result has `streamed: false`: nothing went through onChunk.
+ */
+export async function engineTurnStream(
+  chatbotId: string,
+  turn: EngineTurnRequest,
+  onChunk: (text: string) => void
+): Promise<EngineTurnResult | null> {
+  const blocking = async () => {
+    const r = await engineTurn(chatbotId, turn);
+    return r && { ...r, streamed: false };
+  };
+  if (streamMissingUntil > Date.now()) return blocking();
+  const r = await postTurn(chatbotId, "chat/stream", turn);
+  if (!r) return null;
+  if (r.status === 404 || r.status === 405) {
+    const detail = r.status === 404 ? (await r.json().catch(() => ({})))?.detail : undefined;
+    // FastAPI's answer for a route it doesn't have. Any other 404 is about this
+    // turn, not the engine, so it doesn't turn streaming off for every bot.
+    if (r.status === 405 || detail === "Not Found" || detail === undefined) {
+      streamMissingUntil = Date.now() + STREAM_MISSING_TTL_MS;
+      console.warn(
+        `[engine] no /chat/stream (HTTP ${r.status}); replies come whole from /chat for ${STREAM_MISSING_TTL_MS / 60_000} min`
+      );
+    }
+    return blocking();
+  }
+  if (!r.ok) throw new Error(`engine turn failed (HTTP ${r.status})`);
+  if (!r.body) {
+    console.warn(`[engine] /chat/stream answered with no body for ${chatbotId}; using the in-app agent`);
+    return null;
+  }
+  const out = await engineStreamTurn(bodyChunks(r.body), onChunk);
+  if (out.kind === "fallback") {
+    // Like a 5xx: the engine answered but the turn crashed before any text.
+    console.warn(`[engine] stream failed before any text for ${chatbotId}; using the in-app agent. ${out.reason}`);
+    return null;
+  }
+  const { trace, steps } = toTraceAndSteps(out.timeline);
+  return { reply: out.reply, pendingActions: out.pendingActions, trace, steps, streamed: true };
 }
 
 export interface EngineBotProfile {

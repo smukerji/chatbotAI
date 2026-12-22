@@ -12,6 +12,7 @@
     "start": "next start",
     "lint": "next lint",
     "test:agents": "node --experimental-strip-types --test scripts/agent-rules.test.ts",
+    "test:voice": "node --experimental-strip-types --test scripts/reply-stream.test.ts scripts/engine-stream.test.ts scripts/voice-session.test.ts scripts/voice-config.test.ts scripts/voice-access.test.ts scripts/live-config.test.ts scripts/turn-timing.test.ts scripts/voice-latency-report.test.ts",
     "test:hybrid-rerank": "node scripts/test-hybrid-rerank.mjs",
     "test:hybrid-query": "node scripts/test-hybrid-query.mjs",
     "hybrid:create-index": "node scripts/create-hybrid-index.mjs",
