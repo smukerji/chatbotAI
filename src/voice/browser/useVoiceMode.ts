@@ -83,6 +83,8 @@ export function useVoiceMode({ chatbotId, threadId, sendMessage, addExchange, re
   /** Live captions of what is being said right now, in the order they appeared (visitor and/or bot). */
   const [captions, setCaptions] = useState<VoiceCaption[]>([]);
   const [starting, setStarting] = useState(false);
+  /** The visitor's mic is muted: it stays open but sends silence. */
+  const [muted, setMutedState] = useState(false);
 
   const state = useRef(idleVoiceState);
   const res = useRef<Resources>({});
@@ -106,6 +108,7 @@ export function useVoiceMode({ chatbotId, threadId, sendMessage, addExchange, re
   const release = useCallback(() => {
     const { audio, mic, live } = res.current;
     res.current = {};
+    setMutedState(false);
     live?.close();
     mic?.getTracks().forEach((track) => track.stop());
     audio?.close().catch(() => {});
@@ -290,6 +293,12 @@ export function useVoiceMode({ chatbotId, threadId, sendMessage, addExchange, re
     status,
     starting,
     captions,
+    muted,
+    /** Mutes or unmutes the visitor's mic for the rest of this session. Muted time counts toward the silence limit. */
+    setMuted: useCallback((mute: boolean) => {
+      res.current.mic?.getAudioTracks().forEach((track) => (track.enabled = !mute));
+      setMutedState(mute);
+    }, []),
     /** Voice mode is on, or turning on. */
     active: starting || status !== "idle",
     start,

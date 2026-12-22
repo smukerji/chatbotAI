@@ -66,17 +66,12 @@ import WebSearchIcon from "@/assets/svg/WebSearchIcon";
 import Sources from "../Sources/Sources";
 import MessageContent from "@/app/_components/MessageContent/MessageContent";
 import VoiceInputMarker, { isSpoken } from "@/app/_components/VoiceInputMarker/VoiceInputMarker";
-import { AudioLines, Square } from "lucide-react";
+import { Phone } from "lucide-react";
 import { useVoiceMode } from "@/voice/browser/useVoiceMode";
 import { voiceModeSetting } from "@/voice/settings";
 import type { InputMode } from "@/voice/input-mode";
+import VoiceCall from "./VoiceCall";
 import "./voice-mode.scss";
-
-const VOICE_STATUS_LABEL: Record<string, string> = {
-  listening: "Listening…",
-  thinking: "Thinking…",
-  speaking: "Speaking…",
-};
 
 /**
  * A random id this browser keeps per assistant, so the assistant can link this
@@ -1690,15 +1685,29 @@ function ChatV2({
           className={`messages-section ${iframeLoaded ? "iframe" : ""} ${
             innerWidth && "embed-messages-section"
           } ${voice.active ? "voice-on" : ""}`}
-          data-voice-status={voice.active ? (voice.starting ? "starting" : voice.status) : undefined}
           style={{
             backgroundColor: botSettings?.theme === "dark" ? "black" : "",
             // When showChatbotDetails is false, force 30% width; otherwise let SCSS handle sizing
             ...(!showChatbotDetails && !isMobileDevice ? { width: "30%" } : {}),
           }}
         >
-          {/* Voice mode's ambient glow, behind everything; it follows the status (voice-mode.scss). */}
-          {voice.active && <div className="voice-ambient" aria-hidden="true" />}
+          {/* Voice mode as a phone call, over this panel; its "Chat" button shrinks it to a pill. */}
+          {voice.active && (
+            <VoiceCall
+              botName={(isPopUp ? chatbotDisplayName : botSettings?.chatbotDisplayName) || "Assistant"}
+              avatar={
+                (isPopUp ? profilePictureUrl : botSettings?.profilePictureUrl) || ChatBotIcon
+              }
+              accent={botSettings?.userMessageColor || userMessageColor}
+              status={voice.status}
+              starting={voice.starting}
+              running={voice.running}
+              captions={voice.captions}
+              muted={voice.muted}
+              onMute={voice.setMuted}
+              onEnd={voice.stop}
+            />
+          )}
           <div className="header">
             <div className="chatbot-name-container">
               <Image
@@ -2210,27 +2219,6 @@ function ChatV2({
               ? "Powered by Creole Studios"
               : "Powered by Torri.AI"}
           </a>
-          {voice.active && (
-            <div
-              className="voice-status-strip"
-              data-status={voice.starting ? "starting" : voice.status}
-              role="status"
-              aria-live="polite"
-            >
-              <span className="voice-wave" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className="voice-status-label">
-                {voice.starting
-                  ? "Starting voice mode…"
-                  : VOICE_STATUS_LABEL[voice.status]}
-              </span>
-            </div>
-          )}
           <div
             className="chat-question"
             style={{
@@ -2269,9 +2257,12 @@ function ChatV2({
               <div
                 className="send-record-container"
                 style={{
+                  // No fill behind the call button: it would show round its corners.
                   backgroundColor:
-                    botSettings?.userMessageColor &&
-                    microphoneState === MicrophoneState.Open
+                    voiceModeOffered && !voice.active
+                      ? "transparent"
+                      : botSettings?.userMessageColor &&
+                        microphoneState === MicrophoneState.Open
                       ? botSettings?.userMessageColor
                       : userMessageColor,
                 }}
@@ -2311,24 +2302,17 @@ function ChatV2({
               />
             )}
  */}
-                {voiceModeOffered && (
+                {/* Starts a voice call; while one is on, the call screen or its pill has the controls. */}
+                {voiceModeOffered && !voice.active && (
                   <button
                     type="button"
                     className="icon voice-mode-btn"
-                    aria-pressed={voice.active}
-                    aria-label={voice.active ? "End voice mode" : "Start voice mode"}
-                    title={voice.active ? "End voice mode" : "Talk to your assistant (voice mode)"}
-                    onClick={() => (voice.active ? voice.stop() : voice.start())}
+                    aria-label="Start a voice call"
+                    title="Call your assistant (voice mode)"
+                    onClick={() => voice.start()}
                     disabled={!threadID}
                   >
-                    {voice.active ? (
-                      <>
-                        <Square size={12} fill="currentColor" aria-hidden="true" />
-                        <span className="voice-end-label">End</span>
-                      </>
-                    ) : (
-                      <AudioLines size={24} aria-hidden="true" />
-                    )}
+                    <Phone size={22} aria-hidden="true" />
                   </button>
                 )}
                 <button
