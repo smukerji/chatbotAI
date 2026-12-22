@@ -186,6 +186,14 @@ function groupsOf(nodes: GraphNode[]) {
   return Array.from(c).map(([group, count]) => ({ group, count })).sort((a, b) => b.count - a.count);
 }
 
+/**
+ * Table and picture facts only. Facts read from sentences are looser, so the
+ * graph view hides them until the owner asks for them.
+ */
+export function withoutProse(edges: KgEdge[]): KgEdge[] {
+  return edges.filter((e) => e.sourceType !== "text");
+}
+
 export function onlyFile(edges: KgEdge[], filename?: string | null): KgEdge[] {
   return filename ? edges.filter((e) => e.filename === filename) : edges;
 }

@@ -20,6 +20,8 @@ Return JSON: {"triples":[{"subject":"...","relation":"...","object":"..."}]}
 - Write a person's role as its own fact (Ines Varga -> has role -> Head of Warehousing) and every reporting line.
 - Keep statements of rank or record as facts: "highest-rated risk -> is -> driver shortage", "driver shortage -> risk score -> 20 out of 25".
 - Use the exact names, figures and units from the passage. Never invent or infer a fact that is not stated.
+- subject and object are never activities, outcomes or descriptions ("lessons from the review", "ticket backlog against the baseline", "standard operating procedures for Alpine"). Name the thing itself ("Alpine operating procedures") or skip the fact.
+- Write each kind of link the same way every time: one tense, no trailing "from"/"at" variants ("shared lessons", not also "shares lessons from").
 - Prefer facts with a specific name, date or figure; skip vague statements.
 - At most ${MAX_TRIPLES_PER_PASSAGE} facts; none if the passage has no specific facts.`;
 

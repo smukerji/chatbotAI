@@ -210,6 +210,9 @@ export default function KnowledgeGraphPanel({
   const [matches, setMatches] = useState<string[]>([]);
   const [hover, setHover] = useState<string | null>(null);
   const [showAllFacts, setShowAllFacts] = useState(false);
+  // Facts read from sentences are looser than table facts, so they start hidden.
+  const [showText, setShowText] = useState(false);
+  const textParam: Record<string, string> = showText ? { text: "1" } : {};
   const [box, setBox] = useState({ x: 0, y: 0, w: W, h: H });
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [svgWidth, setSvgWidth] = useState(W);
@@ -251,7 +254,7 @@ export default function KnowledgeGraphPanel({
     if (mode === "focus" && !focus) return;
     let live = true;
     setLoading(true);
-    api(mode === "overview" ? { view: "overview" } : { view: "focus", q: focus })
+    api(mode === "overview" ? { view: "overview", ...textParam } : { view: "focus", q: focus, ...textParam })
       .then((v: View) => {
         if (!live) return;
         setView(v);
@@ -262,7 +265,8 @@ export default function KnowledgeGraphPanel({
     return () => {
       live = false;
     };
-  }, [api, mode, focus, summary?.total]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, mode, focus, summary?.total, showText]);
 
   useEffect(() => {
     const q = query.trim();
@@ -271,12 +275,13 @@ export default function KnowledgeGraphPanel({
       return;
     }
     const t = setTimeout(() => {
-      api({ view: "search", q })
+      api({ view: "search", q, ...textParam })
         .then((r) => setMatches(r.items ?? []))
         .catch(() => setMatches([]));
     }, 200);
     return () => clearTimeout(t);
-  }, [query, api]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, api, showText]);
 
   const placed = useMemo(() => {
     if (!view?.nodes?.length) return [];
@@ -471,6 +476,16 @@ export default function KnowledgeGraphPanel({
                     </span>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  className={`kg-toggle${showText ? " is-on" : ""}`}
+                  aria-pressed={showText}
+                  onClick={() => setShowText((v) => !v)}
+                  title="Facts read from sentences are looser than facts from tables and charts"
+                >
+                  <span className="kg-toggle__track" aria-hidden="true"><span /></span>
+                  Facts from text
+                </button>
                 <div className="kg-zoom">
                   <button type="button" aria-label="Zoom in" onClick={() => zoomAt(0.8)}>+</button>
                   <button type="button" aria-label="Zoom out" onClick={() => zoomAt(1.25)}>−</button>
@@ -593,7 +608,11 @@ export default function KnowledgeGraphPanel({
                       <b>{n}</b>
                     </div>
                   ))}
-                  {!focusRelCount.size && <p className="kg-side__none">No links to other items. Its facts are below.</p>}
+                  {!focusRelCount.size && (
+                    <p className="kg-side__none">
+                      {showText ? "No links to other items. Its facts are below." : "No links from tables or charts. Turn on facts from text to see more."}
+                    </p>
+                  )}
                 </div>
                 <a href="#kg-facts" className="kg-side__cta">Show its {facts.length} facts</a>
               </aside>

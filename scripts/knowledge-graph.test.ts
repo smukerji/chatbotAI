@@ -20,7 +20,8 @@ import {
 import { parseMarkdownTable, resolveHeader, tablesToTriples } from "../src/app/_helpers/server/knowledge-graph/table-triples.ts";
 import { graphSearchHint, runGraphQuery } from "../src/app/_helpers/server/knowledge-graph/query.ts";
 import { autoGraphAnswer } from "../src/app/_helpers/server/knowledge-graph/auto-graph.ts";
-import { focusView, graphSummary, isEntityValue, overview, searchItems } from "../src/app/_helpers/server/knowledge-graph/view.ts";
+import { focusView, graphSummary, isEntityValue, overview, searchItems, withoutProse } from "../src/app/_helpers/server/knowledge-graph/view.ts";
+import { cleanProseTriples, isPhrase, relationKey } from "../src/app/_helpers/server/knowledge-graph/prose-cleanup.ts";
 import { graphStepFrom } from "../src/agents/graph-step.ts";
 
 const edgesOf = (triples: KgTriple[]): KgEdge[] =>
@@ -238,4 +239,37 @@ test("trace gets a graph step only when search appended graph rows", () => {
   assert.deepEqual(step.rows, ["LN-006: Origin = Antwerp", "LN-011: Origin = Antwerp"]);
   assert.equal(graphStepFrom("plain passages only"), null);
   assert.equal(graphStepFrom({ content: out })?.rows.length, 2);
+});
+
+test("prose clean-up drops phrases, keeps names and values, merges relation spellings", () => {
+  for (const p of ["lessons from the review", "ticket backlog against the 2025 baseline", "standard operating procedures for Alpine"]) {
+    assert.equal(isPhrase(p), true, p);
+  }
+  for (const n of ["Central Europe customer service team", "Port of Rotterdam", "driver shortage", "20 out of 25", "Ines Varga", "quarterly operations forum"]) {
+    assert.equal(isPhrase(n), false, n);
+  }
+  assert.equal(relationKey("shares lessons from"), relationKey("shared lessons"));
+  assert.equal(relationKey("reports to"), relationKey("reported to"));
+  assert.notEqual(relationKey("reports to"), relationKey("has role"));
+
+  const out = cleanProseTriples([
+    { subject: "Iberia team", relation: "shared lessons", object: "Ops forum", sourceType: "text" },
+    { subject: "Baltics team", relation: "shared lessons", object: "Ops forum", sourceType: "text" },
+    { subject: "Nordics team", relation: "shares lessons from", object: "Ops forum", sourceType: "text" },
+    { subject: "lessons from the review", relation: "shared at", object: "Ops forum", sourceType: "text" },
+    { subject: "the busy lane from the north", relation: "Origin", object: "Lyon", sourceType: "table" },
+  ]);
+  assert.equal(out.length, 4);
+  assert.deepEqual(new Set(out.filter((t) => t.sourceType === "text").map((t) => t.relation)), new Set(["shared lessons"]));
+  assert.ok(out.some((t) => t.sourceType === "table"), "table facts are never touched");
+});
+
+test("graph views hide facts from text unless asked", () => {
+  const edges = edgesOf([
+    { subject: "LN-073", relation: "Destination", object: "Lyon", sourceType: "table" },
+    { subject: "Lyon", relation: "hosted", object: "Ops forum", sourceType: "text" },
+  ]);
+  assert.equal(withoutProse(edges).length, 1);
+  assert.ok(!focusView(withoutProse(edges), "Lyon").nodes.some((n) => n.label === "Ops forum"));
+  assert.ok(focusView(edges, "Lyon").nodes.some((n) => n.label === "Ops forum"));
 });

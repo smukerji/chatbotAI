@@ -5,6 +5,7 @@
 import { dedupeEdges, toEdge, type KgEdge } from "./graph.ts";
 import { tablesToTriples } from "./table-triples.ts";
 import { extractTriplesFromPassages } from "./text-triples.ts";
+import { cleanProseTriples } from "./prose-cleanup.ts";
 
 export function isKnowledgeGraphEnabled(): boolean {
   return /^(1|true|yes|on)$/i.test(process.env.KNOWLEDGE_GRAPH_ENABLED?.trim() ?? "");
@@ -35,5 +36,5 @@ export async function buildGraphEdges(
     ].filter((p) => p.text.trim().length >= 40);
     triples.push(...(await extractTriplesFromPassages(passages)));
   }
-  return dedupeEdges(triples.flatMap((t) => toEdge(t, chatbotId, filename) ?? []));
+  return dedupeEdges(cleanProseTriples(triples).flatMap((t) => toEdge(t, chatbotId, filename) ?? []));
 }

@@ -252,6 +252,48 @@
     box-sizing: border-box;
   }
 }
+.kg-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  border: 1px solid #ece5da;
+  background: #fff;
+  color: #3a3631;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  &__track {
+    position: relative;
+    width: 30px;
+    height: 18px;
+    border-radius: 999px;
+    background: #d6cec3;
+    span {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: left 0.15s;
+    }
+  }
+  &.is-on {
+    border-color: #5b3fd1;
+    color: #5b3fd1;
+    .kg-toggle__track {
+      background: #5b3fd1;
+      span {
+        left: 14px;
+      }
+    }
+  }
+}
 .kg-zoom {
   display: flex;
   gap: 6px;
