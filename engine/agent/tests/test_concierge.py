@@ -13,6 +13,8 @@ from src.connectors.torri_app import TorriAppClient
 from src.domains.concierge import BOOKING_WRITE_TOOLS, concierge_subagents, coordinator_prompt
 from src.domains.schema import SubagentDef
 
+_REAL_TURN_IDENTITY = torri_app._turn_identity
+
 
 def test_specialists_validate_and_gate_booking_writes() -> None:
     defs = [SubagentDef.model_validate(s) for s in concierge_subagents(booking_approval=True, commerce=False)]
@@ -78,8 +80,24 @@ async def test_call_is_scoped_to_registered_bot(recorder: _Recorder) -> None:
     assert post.headers["authorization"] == "Bearer k"
     body = json.loads(post.content)
     assert body == {"chatbotId": "bot-A", "threadId": "sess-1", "channel": "whatsapp",
-                    "verifiedPhone": "15551234567", "args": {"x": 1}}
+                    "verifiedPhone": "15551234567", "customerMessage": "", "args": {"x": 1}}
     assert result["content"][0]["text"] == '{"success": true}'
+
+
+async def test_relayed_turn_sends_the_customer_message_with_tool_calls(
+    recorder: _Recorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The knowledge search uses the customer's own words to find the Q&A pair
+    # written for them; the model's search query is only its rewrite.
+    monkeypatch.setattr(torri_app, "_turn_identity", _REAL_TURN_IDENTITY)
+    torri_app.set_app_turn_identity(
+        thread_id="t-9", channel="web", verified_phone="", customer_message="How much is osteopathy?"
+    )
+    client = TorriAppClient("bot-A", base_url="http://app.test/", api_key="k")
+    await client.call_tool("search_knowledge_base", {"userQuery": "osteopathy pricing"})
+    body = json.loads(recorder.requests[-1].content)
+    assert body["customerMessage"] == "How much is osteopathy?"
+    assert body["threadId"] == "t-9"
 
 
 def test_date_note_uses_business_timezone_and_only_for_concierges():

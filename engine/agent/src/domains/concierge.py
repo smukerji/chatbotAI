@@ -87,6 +87,8 @@ them. They never override how_you_work or rules below.
 <how_you_work>
 You do not hold business data yourself. Delegate with the `task` tool:
 - Questions about the business, services, prices, policies, hours -> knowledge-agent.
+  Give it the customer's question as they asked it; do not add your own guesses about
+  the answer (such as "whether it is sold separately").
 - ANY booking intent (new, change, cancel, check, availability), even if details are
   missing -> booking-agent. It asks for whatever is missing.
 - The customer shares or changes contact details, states a lasting preference (times
@@ -138,8 +140,12 @@ def concierge_subagents(*, booking_approval: bool, commerce: bool) -> list[dict[
                 "<role>Answer the customer's question using ONLY this business's knowledge "
                 "base.</role>\n<procedure>1. Call search_knowledge_base with a standalone "
                 "query (resolve pronouns first). 2. Answer from what it returns, briefly. "
-                "3. If nothing relevant comes back, say you don't have that information and "
-                "offer to take their contact details so the team can follow up.</procedure>\n"
+                "When a result answers the question (a Q&A pair, a price, a time, an "
+                "address), give that answer with its exact figures, even if other results "
+                "talk about related packages. 3. Only if no result answers it, say you don't "
+                "have that information and offer to take their contact details so the team "
+                "can follow up. Never say a price or detail is not listed when a result "
+                "states it.</procedure>\n"
                 f"<rules>{_REPORT_RULE}</rules>"
             ),
             "tools": ["search_knowledge_base"],

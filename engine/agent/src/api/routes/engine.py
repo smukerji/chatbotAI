@@ -475,6 +475,7 @@ async def _prepare_app_turn(
         channel=body.channel,
         verified_phone=body.verified_phone,
         visitor_id=visitor_id,
+        customer_message=body.message or "",
     )
     if body.message is not None:
         from src.services.customer_capture import capture_app_turn

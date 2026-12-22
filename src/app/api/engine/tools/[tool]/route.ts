@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 
 /**
  * POST /api/engine/tools/{tool}
- * body: { chatbotId, threadId, channel?, verifiedPhone?, args: {...} }
+ * body: { chatbotId, threadId, channel?, verifiedPhone?, customerMessage?, args: {...} }
  *
  * Runs one in-app tool for one bot and returns its result string. Approval for
  * booking changes is enforced by the engine (it pauses before calling the write
@@ -21,12 +21,14 @@ export async function POST(req: NextRequest, { params }: { params: { tool: strin
   } catch {
     return NextResponse.json({ error: "invalid JSON" }, { status: 400 });
   }
-  const { chatbotId, threadId, channel, verifiedPhone, args } = body || {};
+  const { chatbotId, threadId, channel, verifiedPhone, customerMessage, args } = body || {};
   if (!chatbotId || !threadId) {
     return NextResponse.json({ error: "chatbotId and threadId are required" }, { status: 400 });
   }
   const ctx = await engineContext({ chatbotId, threadId, channel, verifiedPhone });
   if (!ctx) return NextResponse.json({ error: "unknown bot" }, { status: 404 });
+  // The customer's own words: the knowledge search finds the Q&A pair written for them.
+  if (typeof customerMessage === "string" && customerMessage.trim()) ctx.customerMessage = customerMessage.slice(0, 2000);
 
   const tool = buildEngineTools(ctx).get(params.tool);
   if (!tool) return NextResponse.json({ error: `unknown tool ${params.tool}` }, { status: 404 });
