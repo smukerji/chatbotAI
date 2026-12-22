@@ -54,7 +54,13 @@ export function relationKey(relation: string): string {
 
 export function cleanProseTriples(triples: KgTriple[]): KgTriple[] {
   const prose = (t: KgTriple) => t.sourceType !== "table";
-  const kept = triples.filter((t) => !prose(t) || (!isPhrase(t.subject) && !isPhrase(t.object)));
+  // A relation names how two things relate; a figure ("€210.37") or an item's
+  // own name ("Vienna") in that place is a misread sentence.
+  const names = new Set(triples.flatMap((t) => [t.subject.trim().toLowerCase(), t.object.trim().toLowerCase()]));
+  const badRelation = (r: string) => /[\d€$£%]/.test(r) || names.has(r.trim().toLowerCase());
+  const kept = triples.filter(
+    (t) => !prose(t) || (!isPhrase(t.subject) && !isPhrase(t.object) && !badRelation(t.relation))
+  );
 
   // Each relation key is written the way it is written most often.
   const counts = new Map<string, Map<string, number>>();

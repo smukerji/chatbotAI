@@ -314,11 +314,13 @@ export default function KnowledgeGraphPanel({
   }, [view]);
 
   const focusId = mode === "focus" ? view?.focus?.id : undefined;
-  // Zoom with the wheel; a native listener, as React's wheel listener cannot stop the page scrolling.
+  // Ctrl + wheel (and trackpad pinch, which sends ctrlKey) zooms; a plain wheel
+  // keeps scrolling the page. Native listener: React's cannot preventDefault.
   useEffect(() => {
     const el = svgRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       zoomAt(e.deltaY < 0 ? 0.85 : 1.18, e.clientX, e.clientY);
     };
@@ -587,7 +589,7 @@ export default function KnowledgeGraphPanel({
                     })}
               </svg>
               <p className="kg-hint">
-                Drag to move, scroll to zoom, click a dot to put it in the middle. Point at a dot to see what joins it.
+                Drag to move, Ctrl + scroll or the buttons to zoom, click a dot to put it in the middle. Point at a dot to see what joins it.
                 {view?.truncated ? (mode === "overview" ? ` Showing the ${placed.length} most linked items.` : " Showing the closest items only.") : ""}
               </p>
             </div>

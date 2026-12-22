@@ -273,3 +273,31 @@ test("graph views hide facts from text unless asked", () => {
   assert.ok(!focusView(withoutProse(edges), "Lyon").nodes.some((n) => n.label === "Ops forum"));
   assert.ok(focusView(edges, "Lyon").nodes.some((n) => n.label === "Ops forum"));
 });
+
+test("table rows without a heading are grouped by their first column", () => {
+  const edges = edgesOf([
+    { subject: "LN-073", relation: "Origin", object: "Warsaw", sourceType: "table" },
+    { subject: "LN-073", relation: "Destination", object: "Lyon", sourceType: "table" },
+    { subject: "LN-074", relation: "Origin", object: "Lyon", sourceType: "table" },
+    { subject: "LN-074", relation: "Destination", object: "Milan", sourceType: "table" },
+  ]);
+  const v = focusView(edges, "LN-073");
+  assert.equal(v.focus?.group, "Rows with Origin");
+});
+
+test("prose clean-up drops relations that are figures or item names", () => {
+  const out = cleanProseTriples([
+    { subject: "LN-085", relation: "€210.37", object: "Lyon", sourceType: "text" },
+    { subject: "Lyon", relation: "Vienna", object: "LN-086", sourceType: "text" },
+    { subject: "Vienna", relation: "located in", object: "Austria", sourceType: "text" },
+    { subject: "Ines Varga", relation: "reports to", object: "Daniel Mbeki", sourceType: "picture" },
+  ]);
+  assert.deepEqual(out.map((t) => t.relation), ["located in", "reports to"]);
+});
+
+test("graph step stops at the end marker when search passages follow", () => {
+  const out = "KNOWLEDGE GRAPH RESULT, built from every row.\n12 match Destination = Lyon:\n- LN-006: Origin = Antwerp\nEND OF KNOWLEDGE GRAPH RESULT\n\n[1] passage text\n- not a row";
+  const step = graphStepFrom(out)!;
+  assert.deepEqual(step.rows, ["LN-006: Origin = Antwerp"]);
+  assert.equal(step.note, "12 match Destination = Lyon");
+});

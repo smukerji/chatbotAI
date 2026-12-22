@@ -21,6 +21,9 @@ import {
   type GraphQueryArgs,
 } from "./query.ts";
 
+/** Closes the graph block, so readers can tell where it ends and the search passages begin. */
+export const GRAPH_RESULT_END = "END OF KNOWLEDGE GRAPH RESULT";
+
 const MODEL = () => process.env.KG_QUERY_MODEL?.trim() || "gpt-4o-mini";
 const PLAN_TIMEOUT_MS = 6000;
 const MAX_QUERIES = 2;
@@ -129,8 +132,10 @@ export async function autoGraphAnswer(
   return {
     text:
       "KNOWLEDGE GRAPH RESULT, built from every row of the tables in the uploaded documents. For counts, " +
-      "lists, rankings and chained facts this is complete and the passages above are not: answer from it.\n" +
-      parts.join("\n\n"),
+      "lists, rankings and chained facts this is complete and the search passages are not: answer from it.\n" +
+      parts.join("\n\n") +
+      "\n" +
+      GRAPH_RESULT_END,
     queries,
   };
 }

@@ -1,4 +1,5 @@
 import { summarizeToolResult } from "./rules";
+import { graphStepFrom } from "./graph-step";
 import { engineStreamTurn, type PendingAction } from "./engine-stream";
 
 /**
@@ -46,11 +47,21 @@ export type ActivityTurn = {
   customerMessage: string | null;
   reply: string;
   trace: { subagent: string; task: string }[];
-  steps: { tool: string; ok: boolean; ms: number; note?: string; agent?: string }[];
+  steps: AgentStepOut[];
   ms: number | null;
   pendingApproval: boolean;
   takenOver: boolean;
   createdAt: string;
+};
+
+type AgentStepOut = {
+  tool: string;
+  ok: boolean;
+  ms: number;
+  note?: string;
+  agent?: string;
+  rows?: string[];
+  parallel?: boolean;
 };
 
 /** Engine timeline -> the trace/steps the dashboard's AgentTrace renders. */
@@ -60,11 +71,14 @@ function toTraceAndSteps(timeline: EngineStep[]) {
     trace: delegations.map((s) => ({ subagent: s.specialist || "specialist", task: s.summary || "" })),
     steps: timeline
       .filter((s) => s.kind === "tool")
-      .map((s) => {
+      .flatMap((s): AgentStepOut[] => {
         const base = { tool: s.tool || "tool", ms: s.ms ?? 0, agent: s.agent };
-        if (s.status === "awaiting_approval") return { ...base, ok: true, note: "waiting for approval" };
-        if (s.status === "failed") return { ...base, ok: false, note: (s.error || "error").slice(0, 80) };
-        return { ...base, ...summarizeToolResult(s.output ?? "") };
+        if (s.status === "awaiting_approval") return [{ ...base, ok: true, note: "waiting for approval" }];
+        if (s.status === "failed") return [{ ...base, ok: false, note: (s.error || "error").slice(0, 80) }];
+        const step = { ...base, ...summarizeToolResult(s.output ?? "") };
+        // Search runs the knowledge graph inside it; show that as its own step.
+        const graph = s.tool === "search_knowledge_base" ? graphStepFrom(s.output ?? "") : null;
+        return graph ? [step, { ...graph, agent: s.agent }] : [step];
       }),
     totalMs: delegations.reduce((n, s) => n + (s.ms ?? 0), 0),
   };
@@ -127,7 +141,7 @@ export type EngineTurnResult = {
   /** Actions held for the owner when the turn paused. */
   pendingActions: PendingAction[];
   trace: { subagent: string; task: string }[];
-  steps: { tool: string; ok: boolean; ms: number; note?: string; agent?: string }[];
+  steps: AgentStepOut[];
   /** engineTurnStream only: true when the reply already went out through onChunk. */
   streamed?: boolean;
 };

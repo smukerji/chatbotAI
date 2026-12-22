@@ -140,9 +140,14 @@ export function buildIndex(edges: KgEdge[]): Index {
     const o = out.get(k) ?? [];
     const tableCtx = mostCommon(o.filter((e) => e.sourceType === "table").map((e) => e.context ?? ""));
     const asValue = mostCommon((inc.get(k) ?? []).map((e) => family.get(e.relationKey) ?? e.relation));
+    const tableRows = o.filter((e) => e.sourceType === "table");
+    // A table row's item takes its table's name; without one (some extractions
+    // send tables with no heading), the table's first column names the group.
     const g =
-      tableCtx && o.filter((e) => e.sourceType === "table").length >= 2
-        ? tableCtx.replace(/^\d+(\.\d+)*\s+/, "")
+      tableRows.length >= 2
+        ? tableCtx
+          ? tableCtx.replace(/^\d+(\.\d+)*\s+/, "")
+          : `Rows with ${tableRows[0].relation}`
         : asValue ?? (o[0]?.sourceType === "picture" ? "From pictures" : "Other");
     group.set(k, g);
   }

@@ -9,6 +9,8 @@ export type GraphStep = {
 };
 
 const GRAPH_MARK = "KNOWLEDGE GRAPH RESULT";
+// Same text as GRAPH_RESULT_END in knowledge-graph/auto-graph.ts (no import, so tests can load this file).
+const GRAPH_END = "END OF KNOWLEDGE GRAPH RESULT";
 const MAX_GRAPH_ROWS = 8;
 
 /**
@@ -22,7 +24,9 @@ export function graphStepFrom(output: any): GraphStep | null {
   const text = typeof raw === "string" ? raw : "";
   const at = text.indexOf(GRAPH_MARK);
   if (at < 0) return null;
-  const body = text.slice(at).split("\n").slice(1).join("\n").trim();
+  const end = text.indexOf(GRAPH_END, at);
+  const block = end > at ? text.slice(at, end) : text.slice(at);
+  const body = block.split("\n").slice(1).join("\n").trim();
   const parts = body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const headers: string[] = [];
   const rows: string[] = [];
