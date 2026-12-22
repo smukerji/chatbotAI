@@ -43,6 +43,8 @@ import {
   upsert,
 } from "../../app/_helpers/server/pinecone";
 import { deleteFileEdges } from "../../app/_helpers/server/knowledge-graph/store";
+import { isKnowledgeGraphEnabled } from "../../app/_helpers/server/knowledge-graph/build";
+import { buildQaGraph, buildWebGraphs } from "../../app/_helpers/server/knowledge-graph/source-graphs";
 import { ObjectId } from "mongodb";
 const formidable = require("formidable");
 
@@ -745,6 +747,30 @@ export default async function handler(req, res) {
               },
             }
           );
+        }
+        // Knowledge graph from the Q&A and the website pages (files build theirs at
+        // ingest). A failure never fails the training: search works without it.
+        if (isKnowledgeGraphEnabled()) {
+          const t0 = Date.now();
+          try {
+            const work = [];
+            // Retrain sends every pair; only a new, changed or deleted one rebuilds.
+            if (qaList.some((qa) => !qa?.id || qa?.updated) || deleteQAList.length > 0) {
+              const pairs = (await collection.find({ chatbotId, source: "qa" }).toArray()).map((r) => r.content || {});
+              work.push(buildQaGraph(chatbotId, pairs).then((e) => `qa=${e.length}`));
+            }
+            for (const item of deleteCrawlList) {
+              if (item?.crawlLink) work.push(deleteFileEdges(chatbotId, item.crawlLink).then(() => "page removed"));
+            }
+            const pages = crawledList
+              .filter((obj) => obj?.crawlLink && (obj?.pageText || obj?.cleanedText?.length))
+              .map((obj) => ({ link: obj.crawlLink, text: obj.pageText || obj.cleanedText.join("\n\n") }));
+            if (pages.length) work.push(buildWebGraphs(chatbotId, pages, { deadline: t0 + 120_000 }).then((n) => `pages=${pages.length} web=${n}`));
+            const done = await Promise.all(work);
+            if (done.length) console.log(`[store-v2] knowledge graph ${done.join(" ")} in ${Date.now() - t0}ms`);
+          } catch (err) {
+            console.warn("[store-v2] Q&A/website knowledge graph failed:", err?.message || err);
+          }
         }
         return res.status(responseCode).send(responseText);
        } catch (callbackError) {

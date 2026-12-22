@@ -59,7 +59,10 @@ export function cleanProseTriples(triples: KgTriple[]): KgTriple[] {
   const names = new Set(triples.flatMap((t) => [t.subject.trim().toLowerCase(), t.object.trim().toLowerCase()]));
   const badRelation = (r: string) => /[\d€$£%]/.test(r) || names.has(r.trim().toLowerCase());
   const kept = triples.filter(
-    (t) => !prose(t) || (!isPhrase(t.subject) && !isPhrase(t.object) && !badRelation(t.relation))
+    (t) =>
+      !prose(t) ||
+      // A price written as a phrase is kept: splitPhrasePrice turns it into a value.
+      (!isPhrase(t.subject) && (!isPhrase(t.object) || pricePhrase(t)) && !badRelation(t.relation))
   );
 
   // Each relation key is written the way it is written most often.
@@ -81,7 +84,7 @@ export function cleanProseTriples(triples: KgTriple[]): KgTriple[] {
     canonical.set(k, best);
   });
   return kept.map((t) =>
-    prose(t) ? splitQualifiedValue(asPriceFact({ ...t, relation: canonical.get(relationKey(t.relation)) ?? t.relation })) : t
+    prose(t) ? splitPhrasePrice(splitQualifiedValue(asPriceFact({ ...t, relation: canonical.get(relationKey(t.relation)) ?? t.relation }))) : t
   );
 }
 
@@ -95,6 +98,9 @@ const PRICE_WORD = /\b(price|prices|pricing|cost|costs|fee|fees|rate|rates|charg
  * casual session under "pricing". A short relation that names a price and
  * holds a money value becomes "price".
  */
+const pricePhrase = (t: KgTriple) =>
+  t.relation.trim().split(/\s+/).length <= 4 && PRICE_WORD.test(t.relation) && MONEY.test(t.object);
+
 function asPriceFact(t: KgTriple): KgTriple {
   const words = t.relation.trim().split(/\s+/).length;
   return words <= 4 && PRICE_WORD.test(t.relation) && MONEY.test(t.object) ? { ...t, relation: "price" } : t;
@@ -109,4 +115,44 @@ function splitQualifiedValue(t: KgTriple): KgTriple {
   const m = t.object.match(/^\s*([^=:]{1,30}?)\s*[=:]\s*([$€£¥]?\s?\d[\s\S]*)$/);
   if (!m || !MONEY.test(m[2]) || !/[a-z]/i.test(m[1])) return t;
   return { ...t, subject: `${t.subject.trim()} (${m[1].trim()})`, object: m[2].trim() };
+}
+
+/** One money amount: "$385", "HK$1,080", "€120.50", "HKD 508", "508 HKD". */
+const AMOUNT =
+  /(?:\b(?:hk|us|s|nt))?[$€£¥]\s?\d[\d,]*(?:\.\d+)?|\b(?:hkd|usd|eur|gbp)\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?(?:hkd|usd|eur|gbp)\b/gi;
+const RANGE_JOIN = /^\s*(?:-|–|—|to)\s*$/i;
+
+/**
+ * A price written as a phrase does not sort: "HK$385 for a one-hour session"
+ * or "from $1,080 to $1,260 per session depending on commitment". The amount
+ * (or the low–high range) becomes the value and a short description of what
+ * is priced moves to the subject, as in splitQualifiedValue. A plain unit
+ * ("$495 per session") already sorts and is left as it is; a long tail is
+ * dropped from the value and kept as the fact's context.
+ */
+export function splitPhrasePrice(t: KgTriple): KgTriple {
+  if (t.relation !== "price") return t;
+  const amounts = Array.from(t.object.matchAll(AMOUNT));
+  if (!amounts.length || amounts.length > 2) return t;
+  const [a, b] = amounts;
+  const isRange = !!b && RANGE_JOIN.test(t.object.slice(a.index! + a[0].length, b.index!));
+  if (b && !isRange) return t; // two separate prices: leave for the reader
+  const end = (b ?? a).index! + (b ?? a)[0].length;
+  const range = isRange ? `${a[0].trim()} – ${b[0].trim()}` : a[0].trim();
+  const before = t.object.slice(0, a.index!).replace(/\b(from|starting at|starts at|only|just|approx\.?|about)\b/gi, "");
+  let tail = `${before} ${t.object.slice(end)}`.replace(/\s+/g, " ").trim();
+  // A unit ("per session", "/month") stays with the figure; it still sorts.
+  const unit = tail.match(/^(?:per|\/|a|each)\s*[a-z-]+\b\.?/i)?.[0] ?? "";
+  tail = tail.slice(unit.length).trim();
+  const value = unit ? `${range} ${unit.trim()}` : range;
+  if (!tail) return value === t.object.trim() ? t : { ...t, object: value };
+  // "for a one-hour session" names what is priced; anything else is context.
+  const named = tail.match(/^(?:for|per)\s+(?:an?\s+|one\s+|each\s+)?([^.,;:!]+?)[\s.,;:!]*$/i)?.[1]?.trim() ?? "";
+  const short = !unit && named && named.length <= 40 && named.split(/\s+/).length <= 5;
+  return {
+    ...t,
+    subject: short ? `${t.subject.trim()} (${named})` : t.subject,
+    object: value,
+    context: t.context ?? t.object.trim(),
+  };
 }

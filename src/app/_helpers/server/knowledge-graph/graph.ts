@@ -55,6 +55,9 @@ export function parseNumber(s: string): number | null {
   const t = String(s ?? "").trim();
   if (!t || /^[A-Za-z]{1,4}-\d/.test(t)) return null;
   const c = t.replace(/(?<=\d),(?=\d{3}\b)/g, "");
+  // A low–high range ("$1,080 – $1,260") sorts by its low end.
+  const range = c.match(/^\s*(?:[a-z]{0,3}[$€£¥]\s?)?(\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(?:[a-z]{0,3}[$€£¥]\s?)?\d+(?:\.\d+)?\s*([\s\S]*)$/i);
+  if (range && parseNumber(`${range[1]} ${range[2]}`) !== null) return Number(range[1]);
   const m = c.match(/-?\d+(?:\.\d+)?/);
   if (!m) return null;
   // Only when the number is the value itself, not a figure inside a sentence.

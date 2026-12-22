@@ -360,3 +360,41 @@ test("prose prices share one relation and qualified values sort (EPT)", () => {
   const ranked = runGraphQuery(edges, { op: "rank", sort_by: "price", order: "asc" });
   assert.match(ranked, /Holiday Camp \(1hr\)[\s\S]*Casual Sessions[\s\S]*Holiday Camp \(2hr\)[\s\S]*2nd Semester/);
 });
+
+test("prices written as phrases become sortable values (EPT Q&A wording)", () => {
+  const cleaned = cleanProseTriples([
+    { subject: "Youth FIRE Holiday Program", relation: "price", object: "HK$385 for a one-hour session", sourceType: "text" },
+    { subject: "1on1 PT", relation: "cost", object: "from $1,080 to $1,260 per session depending on commitment", sourceType: "text" },
+    { subject: "F.I.R.E Sessions", relation: "price", object: "$508-$558 per session", sourceType: "text" },
+    { subject: "Casual Sessions", relation: "price", object: "$495 per session", sourceType: "text" },
+    { subject: "Bundle", relation: "price", object: "$700 or $2,100 for three", sourceType: "text" },
+  ]);
+  const by = (s: string) => cleaned.find((t) => t.subject.startsWith(s))!;
+  assert.deepEqual([by("Youth FIRE").subject, by("Youth FIRE").object], ["Youth FIRE Holiday Program (one-hour session)", "HK$385"]);
+  assert.equal(by("Youth FIRE").context, "HK$385 for a one-hour session");
+  assert.equal(by("1on1 PT").object, "$1,080 – $1,260 per session");
+  assert.equal(by("1on1 PT").subject, "1on1 PT"); // long tail kept as context, not in the name
+  assert.equal(by("Casual Sessions").object, "$495 per session");
+  assert.equal(by("Bundle").object, "$700 or $2,100 for three"); // two prices: left alone
+
+  assert.equal(parseNumber("HK$385"), 385);
+  assert.equal(parseNumber("$1,080 – $1,260 per session"), 1080);
+  assert.equal(parseNumber("$508-$558 per session"), 508);
+
+  const edges = edgesOf(cleaned as any);
+  const ranked = runGraphQuery(edges, { op: "rank", sort_by: "price", order: "asc" });
+  assert.match(ranked, /Youth FIRE Holiday Program \(one-hour session\)[\s\S]*Casual Sessions[\s\S]*F\.I\.R\.E[\s\S]*1on1 PT/);
+});
+
+test("Q&A pairs become passages the extractor reads", async () => {
+  const { qaText, passagesOf } = await import("../src/app/_helpers/server/knowledge-graph/source-text.ts");
+  const text = qaText([
+    { question: "How much is a holiday camp session?", answer: "HK$385 for a one-hour session." },
+    { question: "", answer: "dropped: no question" },
+    { question: "Where are you?", answer: "Heung Yip Road, Wong Chuk Hang." },
+  ]);
+  assert.equal(text, "Question: How much is a holiday camp session?\nAnswer: HK$385 for a one-hour session.\n\nQuestion: Where are you?\nAnswer: Heung Yip Road, Wong Chuk Hang.");
+  const long = Array.from({ length: 30 }, (_, i) => `Question: q${i}?\nAnswer: ${"x".repeat(100)}`).join("\n\n");
+  const parts = passagesOf(long);
+  assert.ok(parts.length >= 2 && parts.every((p) => p.content.length <= 1500 + 200));
+});
