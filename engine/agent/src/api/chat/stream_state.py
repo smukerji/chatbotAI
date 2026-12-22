@@ -48,6 +48,11 @@ def _now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
+# Reply text a lead-model call holds back before streaming it: long enough to
+# hold a "let me check" preamble, short enough not to delay a real answer much.
+HOLD_CHARS = 240
+
+
 def is_root_model_event(event: dict[str, Any]) -> bool:
     """Keep only the lead agent's own model calls in the user-facing reply stream.
 
@@ -69,6 +74,10 @@ class StreamTurnState:
     tool_calls: dict[str, dict[str, Any]] = field(default_factory=dict)
     thinking: dict[str, dict[str, Any]] = field(default_factory=dict)
     partial_reply_parts: list[str] = field(default_factory=list)
+    # Reply text held back per lead-model call until it is known not to be a
+    # preamble to a tool call (see _model_text).
+    _held: dict[str, list[str]] = field(default_factory=dict)
+    _released: set[str] = field(default_factory=set)
     terminal_tool_error: object | None = None
     domain: str = ""
     session_id: str = ""
@@ -189,11 +198,14 @@ class StreamTurnState:
         kind = event.get("event")
         if kind == "on_chat_model_stream" and is_root_model_event(event):
             chunk = event.get("data", {}).get("chunk")
-            if isinstance(chunk, AIMessageChunk) and (text := display_text(chunk.content)):
-                self.partial_reply_parts.append(str(text))
-                from src.schemas.sse_events import TokenEvent
-
-                return [sse_line(TokenEvent(text=str(text)))]
+            return self._model_text(str(event.get("run_id", "")), chunk)
+        if kind == "on_chat_model_end" and is_root_model_event(event):
+            run_id = str(event.get("run_id", ""))
+            held = self._held.pop(run_id, [])
+            self._released.discard(run_id)
+            output = event.get("data", {}).get("output")
+            if held and not getattr(output, "tool_calls", None):
+                return self._emit("".join(held))
             return []
         if kind == "on_tool_start":
             return self._tool_started(event)
@@ -202,6 +214,37 @@ class StreamTurnState:
         if kind == "on_tool_error":
             return self._tool_failed(event)
         return []
+
+    def _model_text(self, run_id: str, chunk: object) -> list[str]:
+        """Stream the lead model's reply, minus what it says before a tool call.
+
+        Text a model call writes before calling a tool ("Let me check that
+        for you. One moment please.") would stay at the top of the customer's
+        reply. So each call's first HOLD_CHARS are held: once the call starts a
+        tool call they are dropped, once it passes HOLD_CHARS (a real answer)
+        or ends without one they are sent."""
+        if not isinstance(chunk, AIMessageChunk):
+            return []
+        if chunk.tool_call_chunks and run_id not in self._released:
+            self._held.pop(run_id, None)
+            return []
+        text = display_text(chunk.content)
+        if not text:
+            return []
+        if run_id in self._released:
+            return self._emit(str(text))
+        held = self._held.setdefault(run_id, [])
+        held.append(str(text))
+        if sum(len(t) for t in held) < HOLD_CHARS:
+            return []
+        self._released.add(run_id)
+        return self._emit("".join(self._held.pop(run_id)))
+
+    def _emit(self, text: str) -> list[str]:
+        from src.schemas.sse_events import TokenEvent
+
+        self.partial_reply_parts.append(text)
+        return [sse_line(TokenEvent(text=text))]
 
     def _tool_started(self, event: dict[str, Any]) -> list[str]:
         run_id, name = event.get("run_id", "?"), event.get("name", "?")

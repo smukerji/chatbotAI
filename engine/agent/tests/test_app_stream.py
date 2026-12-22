@@ -169,14 +169,55 @@ async def test_crash_while_streaming_ends_with_an_error_event() -> None:
     assert events[-1]["correlation_id"]  # ...under this id
 
 
-def _model_token(text: str, namespace: str) -> dict[str, Any]:
+def _model_token(
+    text: str, namespace: str, run_id: str = "r1", tool_call: bool = False
+) -> dict[str, Any]:
     from langchain_core.messages import AIMessageChunk
 
+    chunks = [{"name": "search_knowledge_base", "args": "", "id": "t1", "index": 0}]
     return {
         "event": "on_chat_model_stream",
-        "data": {"chunk": AIMessageChunk(content=text)},
+        "run_id": run_id,
+        "data": {"chunk": AIMessageChunk(content=text, tool_call_chunks=chunks if tool_call else [])},
         "metadata": {"langgraph_checkpoint_ns": namespace},
     }
+
+
+def _model_end(namespace: str, run_id: str = "r1", tool_call: bool = False) -> dict[str, Any]:
+    from langchain_core.messages import AIMessage
+
+    calls = [{"name": "search_knowledge_base", "args": {}, "id": "t1"}] if tool_call else []
+    return {
+        "event": "on_chat_model_end",
+        "run_id": run_id,
+        "data": {"output": AIMessage(content="", tool_calls=calls)},
+        "metadata": {"langgraph_checkpoint_ns": namespace},
+    }
+
+
+def _texts(lines: list[str]) -> list[str]:
+    return [json.loads(line.split("data: ", 1)[1])["text"] for line in lines]
+
+
+def test_text_before_a_tool_call_never_reaches_the_customer() -> None:
+    from src.api.chat.stream_state import HOLD_CHARS, StreamTurnState
+
+    state = StreamTurnState(plan=None, domain="hotel", session_id="s1")
+    begin_stream()
+    long_answer = "Check-out is at 11:00 AM. " * (HOLD_CHARS // 20)
+    lines = [
+        # call 1: a preamble, then the search
+        *state.consume(_model_token("Let me check that for you. ", "model:1", "r1")),
+        *state.consume(_model_token("One moment please.", "model:1", "r1")),
+        *state.consume(_model_token("", "model:1", "r1", tool_call=True)),
+        *state.consume(_model_end("model:1", "r1", tool_call=True)),
+        # call 2: the answer, streamed once it is clearly not a preamble
+        *state.consume(_model_token(long_answer, "model:2", "r2")),
+        *state.consume(_model_token(" Late check-out costs $25.", "model:2", "r2")),
+        *state.consume(_model_end("model:2", "r2")),
+    ]
+    assert "".join(_texts(lines)) == long_answer + " Late check-out costs $25."
+    assert state.partial_reply == long_answer + " Late check-out costs $25."
 
 
 def test_only_the_lead_agents_own_model_calls_become_reply_tokens() -> None:
@@ -194,9 +235,10 @@ def test_only_the_lead_agents_own_model_calls_become_reply_tokens() -> None:
         ),
         # a specialist the lead agent delegated to
         *state.consume(_model_token("specialist notes", "tools:4d|model:5e")),
+        # a short answer is sent when its model call ends without a tool call
+        *state.consume(_model_end("model:1a")),
     ]
-    tokens = [json.loads(line.split("data: ", 1)[1])["text"] for line in lines]
-    assert tokens == ["We open at 9."]
+    assert _texts(lines) == ["We open at 9."]
 
 
 async def test_paused_turn_ends_with_the_text_so_far_like_chat() -> None:
