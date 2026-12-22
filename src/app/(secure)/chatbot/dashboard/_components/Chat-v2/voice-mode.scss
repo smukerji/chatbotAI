@@ -1,195 +1,34 @@
-/* Voice mode (spec #104): the on/off button, the ambient glow, the status bar and the live captions.
-   The glow and the status bar follow the status: starting, listening, thinking, speaking. */
-
-/* Registered so a status change fades the glow's colours instead of snapping them. */
-@property --voice-a {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgba(51, 93, 243, 0.38);
-}
-@property --voice-b {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgba(34, 193, 238, 0.3);
-}
+/* Voice mode (spec #104) in the chat itself: the call button and the live
+   captions in the thread. The call screen is voice-call.scss. */
 
 .chat-container {
-  /* ---------- the one on/off control: next to send; "End" while voice mode is on ---------- */
+  /* ---------- the call button, next to send ---------- */
 
   /* Same path as chat.scss's `.send-record-container button` (solid blue), plus
      the class: it must outrank that rule or the icon is blue on blue. */
   .messages-section .action-btns .send-record-container button.voice-mode-btn {
+    padding: 8px 9px; /* the widget fixes input-row buttons at 40px wide (chatbot.css): room for the icon */
     background: #e8edfb;
     color: #335df3;
-    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    transition: background 0.2s ease, color 0.2s ease;
 
-    &[aria-pressed="true"] {
-      gap: 6px;
-      padding: 8px 14px;
-      background: #fff;
-      color: #d63c41;
-      font-size: 14px;
-      font-weight: 700;
-      box-shadow: inset 0 0 0 1.5px #f1b5b7;
+    svg {
+      flex-shrink: 0;
+    }
 
-      &:hover {
-        background: #fdecec;
-      }
+    &:hover:not(:disabled) {
+      background: #d9e2fb;
     }
 
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
     }
-
-    .voice-end-label {
-      line-height: 1;
-    }
   }
 
-  /* ---------- ambient glow behind the chat while voice mode is on ---------- */
-
+  /* the call screen and its pill are placed over this panel */
   .messages-section.voice-on {
     position: relative;
-    isolation: isolate; /* the glow sits above the panel's background, below its content */
-    --voice-a: rgba(51, 93, 243, 0.42);
-    --voice-b: rgba(34, 193, 238, 0.34);
-    --voice-bar: #335df3;
-    transition: --voice-a 0.8s ease, --voice-b 0.8s ease;
-
-    &[data-voice-status="starting"] {
-      --voice-a: rgba(154, 163, 184, 0.3);
-      --voice-b: rgba(51, 93, 243, 0.16);
-      --voice-bar: #9aa3b8;
-    }
-    &[data-voice-status="thinking"] {
-      --voice-a: rgba(124, 77, 255, 0.44);
-      --voice-b: rgba(240, 165, 0, 0.26);
-      --voice-bar: #7c4dff;
-    }
-    &[data-voice-status="speaking"] {
-      --voice-a: rgba(51, 93, 243, 0.5);
-      --voice-b: rgba(124, 77, 255, 0.32);
-    }
-
-    .voice-ambient {
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      overflow: hidden;
-      border-radius: inherit;
-      pointer-events: none;
-      animation: voice-ambient-in 0.6s ease-out both;
-
-      &::before,
-      &::after {
-        content: "";
-        position: absolute;
-        border-radius: 50%;
-      }
-
-      /* the main glow, rising from the bottom and breathing */
-      &::before {
-        left: -15%;
-        right: -15%;
-        bottom: -28%;
-        height: 66%;
-        background: radial-gradient(closest-side, var(--voice-a), transparent);
-        transform-origin: 50% 100%;
-        animation: voice-breathe 4.5s ease-in-out infinite;
-      }
-
-      /* a second colour drifting across it */
-      &::after {
-        left: -10%;
-        bottom: -18%;
-        width: 70%;
-        height: 44%;
-        background: radial-gradient(closest-side, var(--voice-b), transparent);
-        animation: voice-drift 10s ease-in-out infinite alternate;
-      }
-    }
-
-    &[data-voice-status="thinking"] .voice-ambient::after {
-      animation-duration: 3.5s;
-    }
-    &[data-voice-status="speaking"] .voice-ambient::before {
-      animation-name: voice-breathe-strong;
-      animation-duration: 1.6s;
-    }
-
-    /* the input box glows with it */
-    .chat-question {
-      border-color: transparent;
-      box-shadow: 0 0 0 1.5px var(--voice-a), 0 10px 28px -12px var(--voice-a);
-    }
-  }
-
-  /* ---------- status bar: sound bars and what the voice is doing ---------- */
-
-  .voice-status-strip {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 10px;
-    padding: 8px 14px;
-    border: 1px solid rgba(51, 93, 243, 0.14);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    color: #141b33;
-    font-size: 13px;
-    font-weight: 600;
-
-    .voice-status-label {
-      flex: 1;
-    }
-  }
-
-  .voice-wave {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    height: 16px;
-    flex-shrink: 0;
-
-    i {
-      display: block;
-      width: 3px;
-      height: 100%;
-      border-radius: 2px;
-      background: var(--voice-bar, #335df3);
-      transform: scaleY(0.25);
-      transition: background 0.6s ease;
-      animation: voice-bar 1.2s ease-in-out infinite;
-      --amp: 0.55;
-
-      &:nth-child(1) { animation-delay: -0.9s; }
-      &:nth-child(2) { animation-delay: -0.6s; }
-      &:nth-child(3) { animation-delay: -0.3s; }
-      &:nth-child(4) { animation-delay: -0.75s; }
-      &:nth-child(5) { animation-delay: -0.45s; }
-    }
-  }
-
-  .voice-status-strip[data-status="starting"] .voice-wave i {
-    animation: voice-pulse 1.2s ease-in-out infinite;
-  }
-  .voice-status-strip[data-status="thinking"] .voice-wave i {
-    --amp: 0.5;
-    animation-duration: 0.9s;
-
-    /* a wave running left to right */
-    &:nth-child(1) { animation-delay: 0s; }
-    &:nth-child(2) { animation-delay: 0.12s; }
-    &:nth-child(3) { animation-delay: 0.24s; }
-    &:nth-child(4) { animation-delay: 0.36s; }
-    &:nth-child(5) { animation-delay: 0.48s; }
-  }
-  .voice-status-strip[data-status="speaking"] .voice-wave i {
-    --amp: 1;
-    animation-duration: 0.7s;
   }
 
   /* ---------- live captions: faded bubbles for what is being said right now ---------- */
@@ -207,79 +46,5 @@
   }
   .messages-section .conversation-container .assistant-message-container + .assistant-message-container.voice-caption {
     margin-top: 12px; /* a caption has no timestamp */
-  }
-}
-
-@keyframes voice-ambient-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes voice-breathe {
-  0%,
-  100% {
-    transform: scale(1, 0.85);
-    opacity: 0.75;
-  }
-  50% {
-    transform: scale(1.05, 1.12);
-    opacity: 1;
-  }
-}
-
-@keyframes voice-breathe-strong {
-  0%,
-  100% {
-    transform: scale(1, 0.9);
-    opacity: 0.85;
-  }
-  50% {
-    transform: scale(1.08, 1.3);
-    opacity: 1;
-  }
-}
-
-@keyframes voice-drift {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(65%);
-  }
-}
-
-@keyframes voice-bar {
-  0%,
-  100% {
-    transform: scaleY(0.25);
-  }
-  50% {
-    transform: scaleY(var(--amp, 0.55));
-  }
-}
-
-@keyframes voice-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chat-container .voice-ambient,
-  .chat-container .voice-ambient::before,
-  .chat-container .voice-ambient::after,
-  .chat-container .voice-wave i {
-    animation: none !important;
-  }
-  .chat-container .voice-wave i {
-    transform: scaleY(0.5);
   }
 }
