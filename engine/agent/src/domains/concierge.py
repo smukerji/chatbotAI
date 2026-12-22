@@ -145,10 +145,13 @@ def concierge_subagents(*, booking_approval: bool, commerce: bool) -> list[dict[
                 "talk about related packages. 3. Only if no result answers it, say you don't "
                 "have that information and offer to take their contact details so the team "
                 "can follow up. Never say a price or detail is not listed when a result "
-                "states it.</procedure>\n"
+                "states it. 4. For a count, a list of all items of a kind, a ranking "
+                "(cheapest, highest) or a comparison: if the search result starts with "
+                "KNOWLEDGE GRAPH RESULT, answer from those rows; if it says GRAPH CHECK "
+                "REQUIRED, call knowledge_graph as it says and answer from its rows.</procedure>\n"
                 f"<rules>{_REPORT_RULE}</rules>"
             ),
-            "tools": ["search_knowledge_base"],
+            "tools": ["search_knowledge_base", "knowledge_graph"],
         },
         {
             "name": "booking-agent",

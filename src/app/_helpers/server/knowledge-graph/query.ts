@@ -137,8 +137,8 @@ export function isGraphQuestion(query: string): boolean {
  * prompt said to use the graph; a note inside the tool result is followed far
  * more reliably than a system-prompt rule. Empty when it does not apply.
  */
-export function graphSearchHint(query: string, edges: KgEdge[]): string {
-  if (!edges.length || !isGraphQuestion(query)) return "";
+export function graphSearchHint(query: string, edges: KgEdge[], needed = isGraphQuestion(query)): string {
+  if (!edges.length || !needed) return "";
   const names = relationNames(edges, 25);
   return (
     "GRAPH CHECK REQUIRED: this question counts, ranks, filters or chains facts, and the passages above " +

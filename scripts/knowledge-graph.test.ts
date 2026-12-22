@@ -19,7 +19,7 @@ import {
 } from "../src/app/_helpers/server/knowledge-graph/graph.ts";
 import { parseMarkdownTable, resolveHeader, tablesToTriples } from "../src/app/_helpers/server/knowledge-graph/table-triples.ts";
 import { graphSearchHint, runGraphQuery } from "../src/app/_helpers/server/knowledge-graph/query.ts";
-import { autoGraphAnswer } from "../src/app/_helpers/server/knowledge-graph/auto-graph.ts";
+import { autoGraphAnswer, needsGraph } from "../src/app/_helpers/server/knowledge-graph/auto-graph.ts";
 import { focusView, graphSummary, isEntityValue, overview, searchItems, withoutProse } from "../src/app/_helpers/server/knowledge-graph/view.ts";
 import { cleanProseTriples, isPhrase, relationKey } from "../src/app/_helpers/server/knowledge-graph/prose-cleanup.ts";
 import { graphStepFrom } from "../src/agents/graph-step.ts";
@@ -159,13 +159,43 @@ test("auto graph runs the planned query only for count/rank/chain questions", as
   };
   const hit = await autoGraphAnswer("How many lanes go to Lyon?", edges, plan);
   assert.match(hit.text, /KNOWLEDGE GRAPH RESULT[\s\S]*2 match/);
-  const miss = await autoGraphAnswer("What are your opening hours?", edges, plan);
+  const miss = await autoGraphAnswer("What are your opening hours?", edges, plan, async () => false);
   assert.equal(miss.text, "");
+  assert.equal(miss.needed, false);
   assert.equal(planned, 1);
   const none = await autoGraphAnswer("How many lanes go to Rome?", edges, async () => [
     { op: "filter", where: [{ relation: "Destination", value: "Rome" }] },
   ]);
   assert.equal(none.text, "");
+});
+
+test("the small model catches graph questions the word list misses, in any language", async () => {
+  const edges = edgesOf([
+    { subject: "LN-001", relation: "Destination", object: "Lyon", sourceType: "table" },
+    { subject: "LN-002", relation: "Destination", object: "Lyon", sourceType: "table" },
+  ]);
+  const plan = async () => [{ op: "filter" as const, where: [{ relation: "Destination", value: "Lyon" }] }];
+  const asked: string[] = [];
+  const classify = async (q: string) => {
+    asked.push(q);
+    return q.includes("里昂") || q.includes("cheaper than");
+  };
+  // Not in the English word list, so the model decides.
+  const chinese = await autoGraphAnswer("有幾多條路線去里昂?", edges, plan, classify);
+  assert.equal(chinese.needed, true);
+  assert.match(chinese.text, /KNOWLEDGE GRAPH RESULT[\s\S]*2 match/);
+  // The word list matches: the model is not asked.
+  await autoGraphAnswer("How many lanes go to Lyon?", edges, plan, classify);
+  assert.deepEqual(asked, ["有幾多條路線去里昂?"]);
+  // A single-fact question the model says no to stays a plain search.
+  const one = await autoGraphAnswer("What is the rate for LN-001?", edges, plan, classify);
+  assert.equal(one.needed, false);
+  assert.equal(one.text, "");
+  // No graph for this bot: nothing is asked at all.
+  assert.equal(await needsGraph("which is cheaper than LN-001?", [], classify), false);
+  assert.equal(asked.length, 2);
+  // A needed question whose rows miss still gets the "call the graph" hint.
+  assert.match(graphSearchHint("有幾多條路線去羅馬?", edges, true), /GRAPH CHECK REQUIRED/);
 });
 
 test("auto graph drops a stray condition that makes the filter miss", async () => {

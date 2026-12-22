@@ -107,14 +107,14 @@ async function graphForSearch(chatbotId: string, userQuery: string, customerMess
   const question = own && own !== userQuery.trim() ? `Customer asked: ${own}\nSearch query: ${userQuery}` : userQuery;
   try {
     const edges = await loadBotEdges(chatbotId);
-    const { text, queries } = await autoGraphAnswer(question, edges);
-    if (isGraphQuestion(question)) {
+    const { text, queries, needed } = await autoGraphAnswer(question, edges);
+    if (needed) {
       console.log(
-        `[kg] auto graph chatbot=${chatbotId} edges=${edges.length} queries=${JSON.stringify(queries).slice(0, 300)} ` +
-          `rows=${text ? "yes" : "no"} in ${Date.now() - started}ms`
+        `[kg] auto graph chatbot=${chatbotId} edges=${edges.length} words=${isGraphQuestion(question) ? "list" : "model"} ` +
+          `queries=${JSON.stringify(queries).slice(0, 300)} rows=${text ? "yes" : "no"} in ${Date.now() - started}ms`
       );
     }
-    return text || graphSearchHint(question, edges);
+    return text || graphSearchHint(question, edges, needed);
   } catch (err) {
     console.warn(`[kg] auto graph failed chatbot=${chatbotId}: ${String(err)}`);
     const edges = await loadBotEdges(chatbotId).catch(() => []);

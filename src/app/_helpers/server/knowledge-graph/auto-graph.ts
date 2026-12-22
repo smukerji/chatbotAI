@@ -32,6 +32,56 @@ let client: OpenAI | undefined;
 const openai = () => (client ??= new OpenAI({ apiKey: process.env.NEXT_PUBLIC_OPENAI_KEY }));
 
 export type GraphPlanner = (question: string, relations: string[]) => Promise<GraphQueryArgs[]>;
+export type GraphClassifier = (question: string) => Promise<boolean>;
+
+const CLASSIFY_TIMEOUT_MS = 2500;
+
+/**
+ * Whether a question the word list did not catch still needs every row of a
+ * table: counts, lists, rankings, comparisons, limits or chained facts. The
+ * word list is English and fixed, so "cheaper than", "sort by price" or
+ * "最平嘅課程係邊個?" slipped past it. Any language. A failure or timeout
+ * means no, and the passages answer as before.
+ */
+export const classifyGraphQuestion: GraphClassifier = async (question) => {
+  try {
+    const r = await openai().chat.completions.create(
+      {
+        model: MODEL(),
+        temperature: 0,
+        max_tokens: 1,
+        messages: [
+          {
+            role: "system",
+            content:
+              "A customer asked a business a question, in any language. Answer YES if answering it needs " +
+              "every row of a list or table: counting, listing all or several items of a kind, ranking or " +
+              "finding the cheapest/most/least, comparing items, a numeric limit (under, over, cheaper than), " +
+              "or following a chain of facts (who manages the place where X is). Answer NO for a question " +
+              "about one item or one fact (a price, a time, an address, a policy) and for anything else. " +
+              "Reply with YES or NO only.",
+          },
+          { role: "user", content: question.slice(0, 1000) },
+        ],
+      },
+      { timeout: CLASSIFY_TIMEOUT_MS, maxRetries: 0 }
+    );
+    return /^\s*yes/i.test(r.choices[0]?.message?.content ?? "");
+  } catch {
+    return false;
+  }
+};
+
+/** The fixed word list first (free, instant); the small model only when it misses. */
+export async function needsGraph(
+  question: string,
+  edges: KgEdge[],
+  classify: GraphClassifier = classifyGraphQuestion
+): Promise<boolean> {
+  if (!edges.length) return false;
+  if (isGraphQuestion(question)) return true;
+  return classify(question);
+}
 
 /** Asks the small model for the graph queries that answer the question. */
 export const planGraphQueries: GraphPlanner = async (question, relations) => {
@@ -123,13 +173,15 @@ function runWithRelaxing(edges: KgEdge[], q: GraphQueryArgs): string {
 export async function autoGraphAnswer(
   question: string,
   edges: KgEdge[],
-  plan: GraphPlanner = planGraphQueries
-): Promise<{ text: string; queries: GraphQueryArgs[] }> {
-  if (!edges.length || !isGraphQuestion(question)) return { text: "", queries: [] };
+  plan: GraphPlanner = planGraphQueries,
+  classify: GraphClassifier = classifyGraphQuestion
+): Promise<{ text: string; queries: GraphQueryArgs[]; needed: boolean }> {
+  if (!(await needsGraph(question, edges, classify))) return { text: "", queries: [], needed: false };
   const queries = (await plan(question, relationNames(edges, 60))).map(withoutSortCondition);
   const parts = queries.map((q) => runWithRelaxing(edges, q)).filter(Boolean);
-  if (!parts.length) return { text: "", queries };
+  if (!parts.length) return { text: "", queries, needed: true };
   return {
+    needed: true,
     text:
       "KNOWLEDGE GRAPH RESULT, built from every row of the tables in the uploaded documents. For counts, " +
       "lists, rankings and chained facts this is complete and the search passages are not: answer from it.\n" +

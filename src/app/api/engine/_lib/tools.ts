@@ -17,12 +17,16 @@ import { createInitialContext, type SharedContext } from "@/agents/shared-contex
 import { buildBookingTools } from "@/agents/tools/booking-tools";
 import { buildCommerceTools } from "@/agents/tools/commerce-tools";
 import { buildKnowledgeTools } from "@/agents/tools/knowledge-tools";
+import { buildGraphTool } from "@/agents/tools/graph-tool";
 import { buildLeadTools } from "@/agents/tools/lead-tools";
 import { buildEmailCodeTools } from "@/agents/tools/email-code-tools";
 
 /** Tools the engine may call. Anything else is refused, even if it exists in-app. */
 export const ENGINE_TOOL_NAMES = [
   "search_knowledge_base",
+  // Every row of the tables in the bot's documents, for counts and rankings
+  // the search's top passages cannot cover.
+  "knowledge_graph",
   "find_open_slots",
   "create_booking",
   "update_booking",
@@ -48,6 +52,7 @@ export function engineAuthorized(authHeader: string | null): boolean {
 export function buildEngineTools(ctx: SharedContext): Map<string, StructuredToolInterface> {
   const all = [
     ...buildKnowledgeTools(ctx),
+    buildGraphTool(ctx),
     ...Object.values(buildBookingTools(ctx)),
     ...buildLeadTools(ctx),
     ...buildCommerceTools(ctx),
