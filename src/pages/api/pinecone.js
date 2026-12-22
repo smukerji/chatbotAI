@@ -195,6 +195,7 @@ export default async function handler(req, res) {
             chatbotId,
             namespace: userId,
             history: messages,
+            customerQuery: typeof body?.customerQuery === "string" ? body.customerQuery.slice(0, 2000) : undefined,
           },
           { log: (step, data) => log.step(`hybrid.${step}`, data) }
         );

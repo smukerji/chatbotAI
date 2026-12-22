@@ -17,6 +17,7 @@
 import {
   ensureIntentCoverage,
   fuseRankedLists,
+  matchingQaChunks,
   normalizeQuery,
   selectRerankPool,
   toKnowledgeChunk,
@@ -62,6 +63,8 @@ export type RetrieverConfig = {
   candidateK: number;
   siteFactK: number;
   docFactK: number;
+  /** Q&A answers fetched on their own, so a long page cannot push them out. */
+  qaK: number;
   poolSize: number;
   finalK: number;
   rerank: boolean;
@@ -78,6 +81,7 @@ export const DEFAULT_RETRIEVER_CONFIG: RetrieverConfig = {
   candidateK: 30,
   siteFactK: 10,
   docFactK: 8,
+  qaK: 6,
   poolSize: 30,
   finalK: 5,
   rerank: true,
@@ -93,6 +97,11 @@ export type RetrievalInput = {
   chatbotId: string;
   namespace: string;
   history?: unknown;
+  /**
+   * The customer's own message, when query is a model's rewrite of it. Used to
+   * find the business's Q&A pair written for that question.
+   */
+  customerQuery?: string;
 };
 
 export type RetrievalResult = {
@@ -111,6 +120,8 @@ export type RetrievalResult = {
     reranked: boolean;
     rerankFallbackReason?: string;
     injected?: Record<string, number>;
+    /** Q&A pairs put first because their question matched. */
+    qaMatched?: number;
   };
 };
 
@@ -154,7 +165,9 @@ export async function retrieveKnowledge(
   const mark = (name: string) => (timings[name] = Date.now() - startedAt);
 
   const query = input.query.trim();
-  const cacheKey = `${input.chatbotId}|${input.namespace}|${normalizeQuery(query)}`;
+  const customerQuery = input.customerQuery?.trim() || "";
+  const ownWords = customerQuery && normalizeQuery(customerQuery) !== normalizeQuery(query) ? customerQuery : "";
+  const cacheKey = `${input.chatbotId}|${input.namespace}|${normalizeQuery(query)}|${normalizeQuery(ownWords)}`;
   // History changes what expanded queries mean, so only cache plain lookups.
   const cacheable = config.cacheTtlMs > 0 && !config.expansion;
   if (cacheable) {
@@ -236,7 +249,19 @@ export async function retrieveKnowledge(
       : [safe(label, () => search(vectors, config.alpha, config.candidateK))];
   const vectors = { dense, sparse };
   const factAlpha = denseOnly ? 1 : config.alpha;
-  const [siteFacts, docFacts, ...main] = await Promise.all([
+  const qaFilter = { source: { $eq: "qa" } };
+  // The customer's own words find the Q&A pair written for them; the rewrite
+  // tends to add words ("pricing details and package information") that
+  // favour long pages.
+  const ownVectorsPromise = ownWords && config.qaK > 0
+    ? Promise.all([embedDense(ownWords), denseOnly ? Promise.resolve(sparse) : embedSparse(ownWords)])
+        .then(([d, s]) => ({ dense: d, sparse: denseOnly ? { indices: [], values: [] } : s }))
+        .catch((error) => {
+          log("embed.own-words.failed", { message: (error as Error)?.message });
+          return null;
+        })
+    : Promise.resolve(null);
+  const [siteFacts, docFacts, qaOwn, qaMain, ...main] = await Promise.all([
     config.siteFactK > 0
       ? safe("search.site-facts", () =>
           search(vectors, factAlpha, config.siteFactK, { chunk_type: { $eq: "site_fact" } })
@@ -247,10 +272,14 @@ export async function retrieveKnowledge(
           search(vectors, factAlpha, config.docFactK, { chunk_type: { $eq: "doc_fact" } })
         )
       : Promise.resolve([]),
+    ownVectorsPromise.then((own) =>
+      own ? safe("search.qa.own-words", () => search(own, factAlpha, config.qaK, qaFilter)) : []
+    ),
+    config.qaK > 0 ? safe("search.qa", () => search(vectors, factAlpha, config.qaK, qaFilter)) : Promise.resolve([]),
     ...mainSearches(vectors, "search.main"),
   ]);
   mark("search");
-  const lists: Match[][] = [...main, siteFacts, docFacts];
+  const lists: Match[][] = [...main, siteFacts, docFacts, qaOwn, qaMain];
   // Lists that rank the whole knowledge base. The fact searches are filtered
   // to one chunk type, so they only top up the rerank pool: in the fallback
   // order (no rerank) they would give fact chunks a second vote each.
@@ -301,6 +330,7 @@ export async function retrieveKnowledge(
     poolSize: config.poolSize,
     siteFactReserve: Math.min(8, config.siteFactK),
     docFactReserve: Math.min(6, config.docFactK),
+    qaReserve: Math.min(4, config.qaK),
     activeIntents,
   });
   mark("fuse");
@@ -334,6 +364,13 @@ export async function retrieveKnowledge(
     chunks = fallbackOrder();
   }
 
+  // 7. A Q&A pair written for this very question goes first, whatever the
+  // reranker made of it.
+  const qaFirst = matchingQaChunks(fused, [ownWords, query], 2);
+  if (qaFirst.length) {
+    const first = new Set(qaFirst.map((c) => c.content));
+    chunks = [...qaFirst, ...chunks.filter((c) => !first.has(c.content))];
+  }
   const coverage = ensureIntentCoverage(chunks.slice(0, config.finalK), pool, activeIntents, config.finalK);
   timings.total = Date.now() - startedAt;
 
@@ -352,6 +389,7 @@ export async function retrieveKnowledge(
       reranked,
       ...(rerankFallbackReason ? { rerankFallbackReason } : {}),
       ...(Object.keys(coverage.injected).length ? { injected: coverage.injected } : {}),
+      ...(qaFirst.length ? { qaMatched: qaFirst.length } : {}),
     },
   };
   log("done", { ...result.stats, timings });

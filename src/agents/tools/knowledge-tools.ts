@@ -134,7 +134,8 @@ export function buildKnowledgeTools(ctx: SharedContext) {
       const r = await fetch(`${BASE}api/pinecone`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userQuery, chatbotId: ctx.chatbotId, userId: ctx.userId }),
+        // The customer's own message too: it finds the Q&A pair written for it.
+        body: JSON.stringify({ userQuery, customerQuery: ctx.customerMessage, chatbotId: ctx.chatbotId, userId: ctx.userId }),
       });
       const graphText = await graph;
       if (!r.ok) {

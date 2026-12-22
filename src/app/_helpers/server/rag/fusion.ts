@@ -137,6 +137,8 @@ export function selectRerankPool(
     poolSize: number;
     siteFactReserve: number;
     docFactReserve: number;
+    /** Slots kept for the business's own Q&A answers. */
+    qaReserve?: number;
     activeIntents?: IntentRule[];
   }
 ): KnowledgeChunk[] {
@@ -158,6 +160,7 @@ export function selectRerankPool(
   }
   reserve(ranked.filter((c) => c.chunk_type === "doc_fact"), options.docFactReserve);
   reserve(ranked.filter((c) => c.chunk_type === "site_fact"), options.siteFactReserve);
+  reserve(ranked.filter((c) => c.source === "qa"), options.qaReserve ?? 0);
 
   const pageSlots = Math.max(1, options.poolSize - reserved.length);
   const pages = ranked.filter((c) => !taken.has(c)).slice(0, pageSlots);
@@ -206,4 +209,88 @@ export function parseQueryVariations(response: string, original: string, max: nu
     if (out.length >= max) break;
   }
   return out;
+}
+
+// --- Q&A question match -----------------------------------------------------
+//
+// A business's Q&A pairs are its own wording of an answer. When the customer
+// asks nearly the question a pair was written for, that pair is the answer, but
+// on score it can lose to a longer page that shares more words with the
+// question (seen on the EPT copy: "How much is the osteopathy treatment?" was
+// answered from the Q&A "How much is Osteopathy?" only one time in three).
+
+const QUESTION_STOPWORDS = new Set(
+  (
+    "a an the is are am was were be been do does did can could would should will shall may might i you your yours " +
+    "we our us my me it its this that these those to of in on at for with about and or there any some what when " +
+    "where who whom which why how have has had just please per get tell know want like"
+  ).split(" ")
+);
+const PRICE_WORDS = new Set(["cost", "costs", "price", "prices", "pricing", "much", "fee", "fees", "charge", "charges", "rate", "rates"]);
+
+/** The meaningful words of a question: lower case, plural "s" dropped, price words as one. */
+export function questionTerms(text: string): Set<string> {
+  const words = text
+    .toLowerCase()
+    .replace(/\b([a-z])\.(?=[a-z]\.?)/g, "$1") // F.I.R.E -> fire
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  const terms = new Set<string>();
+  for (const w of words) {
+    if (QUESTION_STOPWORDS.has(w)) continue;
+    if (PRICE_WORDS.has(w)) {
+      terms.add("price");
+      continue;
+    }
+    terms.add(w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+  }
+  return terms;
+}
+
+/** The question of a stored Q&A chunk ({"question":"...","answer":"..."}); null for a later piece of a long answer. */
+export function qaQuestion(content: string): string | null {
+  const m = content.match(/^\s*\{\s*"question"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (!m) return null;
+  try {
+    return JSON.parse(`"${m[1]}"`);
+  } catch {
+    return m[1];
+  }
+}
+
+/**
+ * How closely a Q&A question matches what was asked, 0 to 1. A match needs
+ * nearly every word of the stored question in the asked one (0.8) and most of
+ * the asked words in the stored question (0.6), so a general stored question
+ * ("What are your Holiday camps?") does not claim a specific one ("What are the
+ * dates of the October holiday camp?").
+ */
+export function qaMatchScore(storedQuestion: string, asked: string): number {
+  const q = questionTerms(storedQuestion);
+  const a = questionTerms(asked);
+  if (!q.size || !a.size) return 0;
+  let shared = 0;
+  q.forEach((t) => {
+    if (a.has(t)) shared++;
+  });
+  if (shared < Math.min(2, q.size, a.size)) return 0;
+  const ofStored = shared / q.size;
+  const ofAsked = shared / a.size;
+  return ofStored >= 0.8 && ofAsked >= 0.6 ? (ofStored + ofAsked) / 2 : 0;
+}
+
+/** Q&A chunks whose question closely matches any of the asked texts, best first. */
+export function matchingQaChunks(candidates: KnowledgeChunk[], askedTexts: string[], max: number): KnowledgeChunk[] {
+  const asked = askedTexts.map((t) => t.trim()).filter(Boolean);
+  const scored: Array<{ chunk: KnowledgeChunk; score: number }> = [];
+  for (const chunk of candidates) {
+    if (chunk.source !== "qa") continue;
+    const question = qaQuestion(chunk.content);
+    if (!question) continue;
+    // A pair may hold several phrasings, one per line.
+    const phrasings = question.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    const score = Math.max(0, ...phrasings.flatMap((p) => asked.map((a) => qaMatchScore(p, a))));
+    if (score > 0) scored.push({ chunk, score });
+  }
+  return scored.sort((x, y) => y.score - x.score).slice(0, max).map((s) => s.chunk);
 }

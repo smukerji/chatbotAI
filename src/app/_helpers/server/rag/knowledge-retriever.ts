@@ -57,6 +57,7 @@ export function retrieverConfigFromEnv(): RetrieverConfig {
     candidateK: envNumber("RAG_CANDIDATE_K", d.candidateK, 1, 100),
     siteFactK: envNumber("RAG_SITE_FACT_K", d.siteFactK, 0, 50),
     docFactK: envNumber("RAG_DOC_FACT_K", d.docFactK, 0, 50),
+    qaK: envNumber("RAG_QA_K", d.qaK, 0, 50),
     // bge-reranker-v2-m3 accepts at most 100 documents.
     poolSize: envNumber("RERANK_CANDIDATES", d.poolSize, 1, 100),
     finalK: envNumber("RERANK_TOP_N", d.finalK, 1, 20),
@@ -208,7 +209,7 @@ export function buildRetrieverDeps(log?: RetrieverDeps["log"]): RetrieverDeps {
 }
 
 export async function searchKnowledgeBase(
-  input: { query: string; chatbotId: string; namespace: string; history?: unknown },
+  input: { query: string; chatbotId: string; namespace: string; history?: unknown; customerQuery?: string },
   options: { log?: RetrieverDeps["log"]; config?: Partial<RetrieverConfig> } = {}
 ): Promise<RetrievalResult> {
   return retrieveKnowledge(input, buildRetrieverDeps(options.log), {
