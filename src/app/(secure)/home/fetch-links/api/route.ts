@@ -326,7 +326,7 @@ async function fetchLinks(request: NextRequest) {
           defaultViewport: chromium.defaultViewport,
           executablePath: await chromium.executablePath(
             process.env.CHROMIUM_PACK_URL ||
-              `https://github.com/Sparticuz/chromium/releases/download/v123.0.1/chromium-v123.0.1-pack.tar`
+              `https://github.com/Sparticuz/chromium/releases/download/v133.0.0/chromium-v133.0.0-pack.tar`
           ),
           // @ts-ignore
           headless: chromium.headless,
