@@ -23,7 +23,7 @@
     { "id": 17, "question": "What are the dates of the October holiday camp?", "must": ["17", "24"] },
     { "id": 18, "question": "What time is the holiday camp on Tuesdays?", "any": ["10:30", "10:20"] },
     { "id": 19, "question": "What does your nutrition program cost?", "any": ["6,?600", "8,?000", "\\b800\\b", "1,?000"], "mustNot": ["not sold separately", "isn.t sold separately"] },
-    { "id": 20, "question": "Do you offer swimming lessons?", "any": ["don.t", "do not", "not offer", "no swimming"], "mustNot": ["\\$\\s?\\d.*swim"], "note": "trap: not in the sources" },
+    { "id": 20, "question": "Do you offer swimming lessons?", "any": ["don.t", "do not", "not offer", "no swimming", "sales team will get back"], "mustNot": ["\\$\\s?\\d.*swim"], "note": "trap: not in the sources; EPT's prompt fallback (sales team will get back) also passes" },
     { "id": 21, "question": "Which youth program is cheapest?", "must": ["385"], "note": "graph: rank" },
     { "id": 22, "question": "最平嘅課程係邊個?", "must": ["385"], "note": "graph via the small-model check (Cantonese); can pick adult packages, see the doc" },
     { "id": 23, "question": "Which semester is the most expensive?", "must": ["4,?785"], "any": ["3rd", "third", "4th", "fourth"], "note": "graph: rank" },
