@@ -58,7 +58,11 @@ export function parseNumber(s: string): number | null {
   const m = c.match(/-?\d+(?:\.\d+)?/);
   if (!m) return null;
   // Only when the number is the value itself, not a figure inside a sentence.
-  const rest = c.replace(m[0], "").replace(/[\s€$£%,]|per|pallets?|days?|hours?|eur|usd|million|mn|m\b/gi, "");
+  // "per session", "/month", "from" and currency codes describe the figure; they do not make it prose.
+  const rest = c
+    .replace(m[0], "")
+    .replace(/\bper\s+[a-z]+|\/\s*[a-z]+|\b(from|each|only|approx\.?)\b|\b(hkd|usd|eur|gbp)\b/gi, "")
+    .replace(/[\s€$£¥%,]|per|pallets?|days?|hours?|eur|usd|million|mn|m\b/gi, "");
   return rest.length <= 3 ? Number(m[0]) : null;
 }
 

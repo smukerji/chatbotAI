@@ -80,5 +80,33 @@ export function cleanProseTriples(triples: KgTriple[]): KgTriple[] {
     });
     canonical.set(k, best);
   });
-  return kept.map((t) => (prose(t) ? { ...t, relation: canonical.get(relationKey(t.relation)) ?? t.relation } : t));
+  return kept.map((t) =>
+    prose(t) ? splitQualifiedValue(asPriceFact({ ...t, relation: canonical.get(relationKey(t.relation)) ?? t.relation })) : t
+  );
+}
+
+const MONEY = /[$€£¥]\s?\d|\d\s?(hkd|usd|eur|gbp)\b|\b(hkd|usd|eur|gbp)\s?\d/i;
+const PRICE_WORD = /\b(price|prices|pricing|cost|costs|fee|fees|rate|rates|charge|charges)\b/i;
+
+/**
+ * Prices read from prose arrive under many names ("pricing", "session price",
+ * "cost per session"), so a "cheapest" ranking over one of them missed the
+ * rest: on EPT the $385 camp session sat under "session price" and the $495
+ * casual session under "pricing". A short relation that names a price and
+ * holds a money value becomes "price".
+ */
+function asPriceFact(t: KgTriple): KgTriple {
+  const words = t.relation.trim().split(/\s+/).length;
+  return words <= 4 && PRICE_WORD.test(t.relation) && MONEY.test(t.object) ? { ...t, relation: "price" } : t;
+}
+
+/**
+ * "Holiday Camp -> price -> 1hr=$385": the qualifier before "=" or ":" is part
+ * of what is priced, so it moves to the subject ("Holiday Camp (1hr)") and the
+ * value becomes a plain figure that sorts.
+ */
+function splitQualifiedValue(t: KgTriple): KgTriple {
+  const m = t.object.match(/^\s*([^=:]{1,30}?)\s*[=:]\s*([$€£¥]?\s?\d[\s\S]*)$/);
+  if (!m || !MONEY.test(m[2]) || !/[a-z]/i.test(m[1])) return t;
+  return { ...t, subject: `${t.subject.trim()} (${m[1].trim()})`, object: m[2].trim() };
 }

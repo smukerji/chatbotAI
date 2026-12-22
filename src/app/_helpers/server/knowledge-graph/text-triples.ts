@@ -19,7 +19,7 @@ Return JSON: {"triples":[{"subject":"...","relation":"...","object":"..."}]}
 - relation is a short lower-case phrase that names what is measured or how things relate, in the passage's own words: "reports to", "has role", "manages", "located in", "opens on", "deadline", "surcharge", "lost-time injury frequency rate", "quarterly revenue", "on-time delivery rate", "fleet share". For a chart or table, take the measure's name from its title or axis (a revenue chart gives "Q3 -> quarterly revenue -> €39.5 million"), never a generic "value" or "price" unless it is a price.
 - Write a person's role as its own fact (Ines Varga -> has role -> Head of Warehousing) and every reporting line.
 - Keep statements of rank or record as facts: "highest-rated risk -> is -> driver shortage", "driver shortage -> risk score -> 20 out of 25".
-- Use the exact names, figures and units from the passage. Never invent or infer a fact that is not stated.
+- Use the exact names, figures and units from the passage, with the currency symbol exactly as written ("$385" stays "$385", never "€385"). Never invent or infer a fact that is not stated.
 - subject and object are never activities, outcomes or descriptions ("lessons from the review", "ticket backlog against the baseline", "standard operating procedures for Alpine"). Name the thing itself ("Alpine operating procedures") or skip the fact.
 - Write each kind of link the same way every time: one tense, no trailing "from"/"at" variants ("shared lessons", not also "shares lessons from").
 - Prefer facts with a specific name, date or figure; skip vague statements.

@@ -331,3 +331,32 @@ test("graph step stops at the end marker when search passages follow", () => {
   assert.deepEqual(step.rows, ["LN-006: Origin = Antwerp"]);
   assert.equal(step.note, "12 match Destination = Lyon");
 });
+
+test("prose prices share one relation and qualified values sort (EPT)", () => {
+  const cleaned = cleanProseTriples([
+    { subject: "Youth FIRE Holiday Camp", relation: "session price", object: "1hr=$385", sourceType: "text" },
+    { subject: "Youth FIRE Holiday Camp", relation: "session price", object: "2hr=$700", sourceType: "text" },
+    { subject: "Casual Sessions", relation: "pricing", object: "$495 per session", sourceType: "text" },
+    { subject: "2nd Semester", relation: "pricing", object: "$3,045", sourceType: "text" },
+    // Not money, or a table column: left alone.
+    { subject: "EPT", relation: "on-time delivery rate", object: "97%", sourceType: "text" },
+    { subject: "LN-001", relation: "Rate per pallet", object: "€120", sourceType: "table" },
+  ]);
+  const by = (s: string) => cleaned.find((t) => t.subject === s)!;
+  assert.deepEqual(
+    [by("Youth FIRE Holiday Camp (1hr)"), by("Youth FIRE Holiday Camp (2hr)"), by("Casual Sessions")].map((t) => [t.relation, t.object]),
+    [["price", "$385"], ["price", "$700"], ["price", "$495 per session"]]
+  );
+  assert.equal(by("EPT").relation, "on-time delivery rate");
+  assert.equal(by("LN-001").relation, "Rate per pallet");
+
+  assert.equal(parseNumber("$495 per session"), 495);
+  assert.equal(parseNumber("HKD 508/session"), 508);
+  assert.equal(parseNumber("from $1,150"), 1150);
+  assert.equal(parseNumber("1hr=$385"), null);
+  assert.equal(parseNumber("LN-073"), null);
+
+  const edges = edgesOf(cleaned.map((t) => ({ ...t, sourceType: t.sourceType ?? "text" })) as any);
+  const ranked = runGraphQuery(edges, { op: "rank", sort_by: "price", order: "asc" });
+  assert.match(ranked, /Holiday Camp \(1hr\)[\s\S]*Casual Sessions[\s\S]*Holiday Camp \(2hr\)[\s\S]*2nd Semester/);
+});
