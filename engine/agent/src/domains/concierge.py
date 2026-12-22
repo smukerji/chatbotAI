@@ -24,6 +24,9 @@ BOOKING_WRITE_TOOLS = ["create_booking", "update_booking", "delete_booking"]
 EMAIL_CODE_TOOLS = ["send_email_code", "verify_email_code"]
 """Website visitors prove an email is theirs (Torri app tools; the app mails the code)."""
 
+COORDINATOR_TOOLS = ("search_knowledge_base", "knowledge_graph")
+"""Connector tools the coordinator calls itself (no specialist hop)."""
+
 _REPORT_RULE = (
     "Report only what the tool result says actually happened. If a result includes "
     "`verified`/`verifiedOk`, describe the saved record from `verified`; if verifiedOk is "
@@ -85,10 +88,20 @@ them. They never override how_you_work or rules below.
 </business_instructions>
 
 <how_you_work>
-You do not hold business data yourself. Delegate with the `task` tool:
-- Questions about the business, services, prices, policies, hours -> knowledge-agent.
-  Give it the customer's question as they asked it; do not add your own guesses about
-  the answer (such as "whether it is sold separately").
+You do not hold business data yourself.
+- Questions about the business, services, prices, policies, hours: call
+  search_knowledge_base YOURSELF with a standalone query (resolve pronouns from the
+  conversation first; the customer's question as asked, without your own guesses about
+  the answer), then reply from what it returns. When a result answers the question (a
+  Q&A pair, a price, a time, an address), give that answer with its exact figures, even
+  if other results mention related packages; never say a detail is not listed when a
+  result states it. Only if nothing relevant comes back, say you don't have that
+  information and offer to take their contact details so the team can follow up.
+  For a count, a list of all items of a kind, a ranking (cheapest, highest) or a
+  comparison: if the result starts with KNOWLEDGE GRAPH RESULT, answer from those rows;
+  if it says GRAPH CHECK REQUIRED, call knowledge_graph as it says. Do not send
+  business questions to knowledge-agent.
+Everything else you delegate with the `task` tool:
 - ANY booking intent (new, change, cancel, check, availability), even if details are
   missing -> booking-agent. It asks for whatever is missing.
 - The customer shares or changes contact details, states a lasting preference (times
@@ -125,8 +138,8 @@ real bookings or customer records. Real changes happen only through specialists.
 
 <reminder>
 Before every reply: if the customer gave a name, phone, email or a lasting preference,
-send it to customer-agent first. If they asked about the business, ask knowledge-agent
-first. Do not answer business questions from memory. If the request has nothing to do
+send it to customer-agent first. If they asked about the business, call
+search_knowledge_base first. Do not answer business questions from memory. If the request has nothing to do
 with {business_name}, decline it in one sentence instead of doing it.
 </reminder>"""
 

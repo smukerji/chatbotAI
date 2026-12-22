@@ -127,3 +127,41 @@ def test_concierge_accepts_long_instructions_up_to_the_limit():
     assert len(ConciergeRequest(business_name="B", instructions="x" * MAX_INSTRUCTIONS).instructions) == MAX_INSTRUCTIONS
     with pytest.raises(ValidationError):
         ConciergeRequest(business_name="B", instructions="x" * (MAX_INSTRUCTIONS + 1))
+
+
+async def test_coordinator_gets_its_own_knowledge_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The coordinator searches itself: a lookup through knowledge-agent cost two
+    # extra model turns per business question.
+    from types import SimpleNamespace
+
+    from src.domains import generic_plugin
+    from src.domains.concierge import COORDINATOR_TOOLS
+    from src.domains.generic_plugin import ConfigDomainPlugin
+    from src.domains.schema import DomainDef
+
+    asked: list[list[str]] = []
+
+    async def fake_resolve(*, domain: str, plugin_name: Any, client: Any, requested: list[str]) -> list[Any]:
+        asked.append(list(requested))
+        return [SimpleNamespace(name=n) for n in requested]
+
+    monkeypatch.setattr(generic_plugin, "resolve_domain_tools", fake_resolve)
+    monkeypatch.setattr(generic_plugin, "_build_subagent", lambda d, tools, **_: {"name": d.name, "tools": tools})
+    definition = DomainDef(
+        name="concierge-bot-x",
+        mode="multi_agent",
+        tools=list(COORDINATOR_TOOLS),
+        subagents=concierge_subagents(booking_approval=False, commerce=False),
+        common_agent_enabled=False,
+    )
+    plugin = ConfigDomainPlugin(definition, client=None)
+    assert plugin.tools() == []  # nothing before ensure_ready
+    await plugin.ensure_ready()
+    assert [t.name for t in plugin.tools()] == ["search_knowledge_base", "knowledge_graph"]
+    assert asked[0] == ["search_knowledge_base", "knowledge_graph"]
+    # Subagents keep their own tools.
+    assert [s["name"] for s in plugin.subagents()] == ["knowledge-agent", "booking-agent", "customer-agent"]
+
+    prompt = coordinator_prompt("EPT", "")
+    assert "call\n  search_knowledge_base YOURSELF" in prompt or "search_knowledge_base YOURSELF" in prompt
+    assert "Do not send\n  business questions to knowledge-agent" in prompt or "business questions to knowledge-agent" in prompt

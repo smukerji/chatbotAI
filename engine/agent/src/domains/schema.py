@@ -212,8 +212,9 @@ class DomainDef(BaseModel):
     the flat-agent equivalent of SubagentDef.tools, which only exists on the
     multi-agent path. Validated against the connector's live tools/list at
     ensure_ready(), so a name the server doesn't expose fails loudly at build
-    time rather than mid-conversation. Ignored in multi_agent mode, where
-    subagents declare their own tools."""
+    time rather than mid-conversation. In multi_agent mode these are the
+    coordinator's own tools (beside `task`), for lookups that need no
+    specialist; subagents still declare their own."""
     mcp_tool_bindings: list[McpToolBinding] = Field(default_factory=list)
 
     plugin: str | None = None

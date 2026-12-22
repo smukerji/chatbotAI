@@ -249,6 +249,9 @@ class ConfigDomainPlugin:
         self._client = client
         self._skill_paths = skill_paths or []
         self._subagents: list[SubAgent | CompiledSubAgent] | None = None
+        # The coordinator's own connector tools (DomainDefinition.tools), so a
+        # lookup can skip the delegation hop; empty by default.
+        self._root_tools: list[Any] = []
         self._built_with_prompt: (
             tuple[
                 str,
@@ -355,6 +358,23 @@ class ConfigDomainPlugin:
                 overlays=inline_tool_overlays,
             )
             if use_common
+            else []
+        )
+
+        # Connector tools the coordinator calls itself. A knowledge lookup through a
+        # specialist costs two extra model turns (the specialist's call and its
+        # answer) before the coordinator writes the reply; on the dev site that
+        # was about half of a 10 s answer.
+        self._root_tools = (
+            list(
+                await resolve_domain_tools(
+                    domain=self.name,
+                    plugin_name=self._definition.plugin,
+                    client=self._client,
+                    requested=list(self._definition.tools),
+                )
+            )
+            if self._definition.tools
             else []
         )
 
@@ -498,7 +518,7 @@ class ConfigDomainPlugin:
         return self._subagents
 
     def tools(self) -> Sequence[BaseTool | Callable[..., object]]:
-        return []
+        return list(self._root_tools)
 
     def middleware(self) -> Sequence[AgentMiddleware]:
         return []

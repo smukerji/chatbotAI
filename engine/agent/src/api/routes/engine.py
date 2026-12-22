@@ -105,6 +105,7 @@ async def upsert_concierge(
     from src.connectors.torri_app import connector_name, register_torri_app_connector
     from src.domains.concierge import (
         CONCIERGE_GUARDRAILS,
+        COORDINATOR_TOOLS,
         concierge_subagents,
         coordinator_prompt,
     )
@@ -133,7 +134,8 @@ async def upsert_concierge(
     )
     row.guardrails = dict(CONCIERGE_GUARDRAILS)
     row.inline_tools = []
-    row.tools = []
+    # The coordinator searches itself: two model turns fewer per business question.
+    row.tools = list(COORDINATOR_TOOLS)
     row.common_agent_enabled = False
     row.behavioral_memory = True
     from src.domains.concierge import valid_timezone
