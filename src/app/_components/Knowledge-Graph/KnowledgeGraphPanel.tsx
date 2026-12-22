@@ -239,6 +239,9 @@ export default function KnowledgeGraphPanel({
         if (!live) return;
         setSummary(s);
         onSummary?.(s);
+        // With nothing from tables or pictures, hiding text facts would leave
+        // an empty picture, so start with them shown.
+        if (s.total && !(s.bySource?.table || s.bySource?.picture)) setShowText(true);
         setFocus((f) => f || s.suggestions?.[0] || "");
         if (!s.total) setLoading(false);
       })
