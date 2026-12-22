@@ -53,3 +53,17 @@ export async function loadBotEdges(chatbotId: string): Promise<KgEdge[]> {
   edgeCache.set(chatbotId, edges);
   return edges;
 }
+
+/**
+ * Replace one file's prose edges (text and picture) and keep its table edges.
+ * For rebuilding a graph from the stored search chunks, which no longer hold
+ * the tables the original upload was read from (see scripts/refresh-bots.mts).
+ */
+export async function replaceFileProseEdges(chatbotId: string, filename: string, edges: KgEdge[]): Promise<number> {
+  const col = await edgesCollection();
+  await col.deleteMany({ chatbotId, filename, sourceType: { $ne: "table" } });
+  const prose = edges.filter((e) => e.sourceType !== "table");
+  if (prose.length) await col.insertMany(prose.map((e) => ({ ...e })));
+  edgeCache.deleteWhere((k) => k === chatbotId);
+  return prose.length;
+}
