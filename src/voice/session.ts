@@ -67,7 +67,8 @@ export type VoiceEvent =
 
 export type VoiceCommand =
   | { type: "sendMessage"; text: string; inputMode: InputMode }
-  | { type: "appendCommentary"; delegationId: string | null; content: string }
+  /** PROTOTYPE (grok-voice): `answer` is the plain speakable answer, for engines that can say text verbatim. */
+  | { type: "appendCommentary"; delegationId: string | null; content: string; answer?: string }
   | { type: "showCaption"; who: CaptionSpeaker; text: string }
   | { type: "clearCaption"; who: CaptionSpeaker }
   /** A turn the voice model handled itself, for the chat thread. `question` is "" for a bot-only line, `answer` "" for a visitor-only one. */
@@ -173,6 +174,7 @@ function answerCommentary(job: Job, reply: string): VoiceCommand | null {
     return {
       type: "appendCommentary",
       delegationId: job.id,
+      ...(answer ? { answer } : {}),
       content: answer
         ? `The business's answer, shown to the visitor in the chat. Say it to them word for word, exactly as written, without adding to it or rephrasing it: ${answer}`
         : "The answer couldn't be found just now. Tell the visitor briefly and suggest they try again or type the question.",
@@ -182,6 +184,7 @@ function answerCommentary(job: Job, reply: string): VoiceCommand | null {
   return {
     type: "appendCommentary",
     delegationId: null,
+    answer,
     content: `The visitor typed in the chat: "${job.text.slice(0, 300)}". The answer they were shown, to say to them word for word, exactly as written: ${answer}`,
   };
 }

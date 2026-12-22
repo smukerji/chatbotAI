@@ -13,6 +13,7 @@ import {
 } from "../session";
 import { idleTiming, timingStep, type TimingEvent, type TurnTiming } from "../turn-timing";
 import { openLiveConnection, VoiceStartError, type LiveConnection } from "./live-connection";
+import { openGrokConnection } from "./grok-prototype-connection";
 
 /**
  * Wires the pure voice-session core to the browser (duplex voice mode, spec
@@ -37,6 +38,10 @@ type Options = {
   /** Shows a one-line notice (start failures, dropped connections). */
   notify: (text: string) => void;
 };
+
+/** PROTOTYPE (grok-voice): ?voiceEngine=grok in the page URL runs voice mode on Grok instead of OpenAI Live. */
+const grokEngine = () =>
+  typeof window !== "undefined" && new URLSearchParams(window.location.search).get("voiceEngine") === "grok";
 
 /** How often the core is told the time (for the silence and maximum-length limits). */
 const TICK_MS = 1_000;
@@ -148,6 +153,8 @@ export function useVoiceMode({ chatbotId, threadId, sendMessage, addExchange, re
             type: "session.commentary.append",
             delegation_id: command.delegationId,
             content: command.content,
+            // PROTOTYPE (grok-voice): only the Grok connection reads `answer`; OpenAI never sees it.
+            ...(grokEngine() && command.answer ? { answer: command.answer } : {}),
           });
           return;
         case "showCaption": {
@@ -200,7 +207,7 @@ export function useVoiceMode({ chatbotId, threadId, sendMessage, addExchange, re
       if (cancelled()) return mic.getTracks().forEach((track) => track.stop());
       res.current.mic = mic;
 
-      const live = await openLiveConnection({
+      const live = await (grokEngine() ? openGrokConnection : openLiveConnection)({
         chatbotId,
         history: latest.current.recentMessages(),
         mic,
