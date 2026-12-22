@@ -35,7 +35,7 @@
     "@nextui-org/react": "^2.2.9",
     "@pinecone-database/pinecone": "^5.1.0",
     "@slack/web-api": "^7.0.2",
-    "@sparticuz/chromium-min": "^119.0.2",
+    "@sparticuz/chromium-min": "^123.0.1",
     "@stripe/react-stripe-js": "^2.4.0",
     "@stripe/stripe-js": "^2.4.0",
     "@types/node": "20.4.6",
