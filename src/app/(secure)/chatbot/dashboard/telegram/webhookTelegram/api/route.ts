@@ -190,6 +190,7 @@ export async function POST(request: NextRequest) {
       threadId: String(chatId),
       userQuery: text,
       model: settings?.model,
+      temperature: settings?.temperature,
       baseInstruction: settings?.instruction ?? "",
       channel: "telegram",
     });

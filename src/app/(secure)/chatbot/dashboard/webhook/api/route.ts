@@ -798,6 +798,7 @@ async function whatsAppOperation(res: any) {
         threadId: phoneKey,
         userQuery: questionFromWhatsapp,
         model: userChatBotModel.model,
+        temperature: userChatBotModel.temperature,
         baseInstruction: userChatBotModel?.instruction ?? "",
         channel: "whatsapp",
         // No knownContact here on purpose: this POST does not verify Meta's

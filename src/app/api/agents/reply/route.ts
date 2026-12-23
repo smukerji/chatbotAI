@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAgent } from "@/agents";
+import clientPromise from "@/db";
 
 export const runtime = "nodejs";
 
@@ -24,12 +25,22 @@ export async function POST(req: NextRequest) {
     const knownContact =
       trusted && body?.knownContact?.phone ? { phone: String(body.knownContact.phone) } : undefined;
 
+    // The bot's own saved model and temperature, not the caller's: this route
+    // is public, and a model named in the body would let anyone run someone
+    // else's bot on any gateway model. The body's model is only used for a
+    // bot with no settings saved.
+    const settings = await (await clientPromise)
+      .db()
+      .collection("chatbot-settings")
+      .findOne({ chatbotId }, { projection: { model: 1, temperature: 1 } });
+
     const result = await callAgent({
       chatbotId,
       userId,
       threadId,
       userQuery,
-      model,
+      model: settings ? settings.model : model,
+      temperature: settings?.temperature,
       channel,
       baseInstruction,
       knownContact,

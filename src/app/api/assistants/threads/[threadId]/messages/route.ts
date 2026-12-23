@@ -83,6 +83,7 @@ export async function POST(request: any, { params: { threadId } }: any) {
         threadId,
         userQuery: content,
         model: settings?.model,
+        temperature: settings?.temperature,
         baseInstruction: settings?.instruction ?? "",
         channel: "web",
         visitorId,

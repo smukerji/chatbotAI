@@ -1,0 +1,263 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "openai/gpt-4o",
+      "object": "model",
+      "owned_by": "openai",
+      "name": "GPT-4o",
+      "context_window": 128000,
+      "max_tokens": 16384,
+      "type": "language",
+      "tags": [
+        "file-input",
+        "implicit-caching",
+        "tool-use",
+        "vision",
+        "web-search",
+        "structured-output",
+        "fast"
+      ],
+      "supported_parameters": [
+        "max_tokens",
+        "temperature",
+        "stop",
+        "tools",
+        "tool_choice",
+        "response_format",
+        "structured_outputs"
+      ],
+      "temperature": true,
+      "pricing": {
+        "input": "0.0000025",
+        "output": "0.00001"
+      }
+    },
+    {
+      "id": "openai/gpt-4o-batch",
+      "object": "model",
+      "owned_by": "openai",
+      "name": "GPT-4o (Batch)",
+      "context_window": 128000,
+      "max_tokens": 16384,
+      "type": "language",
+      "tags": [
+        "file-input",
+        "implicit-caching",
+        "tool-use",
+        "vision",
+        "structured-output"
+      ],
+      "supported_parameters": [
+        "max_tokens",
+        "temperature",
+        "stop",
+        "tools",
+        "tool_choice",
+        "response_format",
+        "structured_outputs"
+      ],
+      "temperature": true,
+      "pricing": {
+        "input": "0.00000125",
+        "output": "0.000005"
+      }
+    },
+    {
+      "id": "openai/gpt-4.1",
+      "object": "model",
+      "owned_by": "openai",
+      "name": "GPT-4.1",
+      "context_window": 1047576,
+      "max_tokens": 32768,
+      "type": "language",
+      "tags": [
+        "file-input",
+        "implicit-caching",
+        "tool-use",
+        "vision",
+        "web-search",
+        "structured-output",
+        "fast"
+      ],
+      "supported_parameters": [
+        "max_tokens",
+        "temperature",
+        "stop",
+        "tools",
+        "tool_choice",
+        "response_format",
+        "structured_outputs"
+      ],
+      "temperature": true,
+      "pricing": {
+        "input": "0.000002",
+        "output": "0.000008"
+      }
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.6",
+      "object": "model",
+      "owned_by": "anthropic",
+      "name": "Claude Sonnet 5.6",
+      "context_window": 1000000,
+      "max_tokens": 128000,
+      "type": "language",
+      "tags": [
+        "explicit-caching",
+        "file-input",
+        "reasoning",
+        "structured-output",
+        "tool-use",
+        "vision",
+        "web-search"
+      ],
+      "supported_parameters": [
+        "max_tokens",
+        "stop",
+        "tools",
+        "tool_choice",
+        "reasoning",
+        "include_reasoning",
+        "response_format",
+        "structured_outputs"
+      ],
+      "temperature": false,
+      "pricing": {
+        "input": "0.000002",
+        "output": "0.00001"
+      }
+    },
+    {
+      "id": "google/gemini-3.8-flash",
+      "object": "model",
+      "owned_by": "google",
+      "name": "Gemini 3.8 Flash",
+      "context_window": 1000000,
+      "max_tokens": 65535,
+      "type": "language",
+      "tags": [
+        "reasoning",
+        "file-input",
+        "vision",
+        "tool-use",
+        "web-search",
+        "implicit-caching",
+        "video-input",
+        "structured-output"
+      ],
+      "supported_parameters": [
+        "max_tokens",
+        "temperature",
+        "stop",
+        "tools",
+        "tool_choice",
+        "reasoning",
+        "include_reasoning",
+        "response_format",
+        "structured_outputs"
+      ],
+      "temperature": true,
+      "pricing": {
+        "input": "0.00000075",
+        "output": "0.00000375"
+      }
+    },
+    {
+      "id": "elorian/glimpse",
+      "object": "model",
+      "owned_by": "elorian",
+      "name": "Glimpse",
+      "context_window": 220000,
+      "max_tokens": 4096,
+      "type": "language",
+      "tags": [
+        "implicit-caching",
+        "reasoning",
+        "video-input",
+        "vision"
+      ],
+      "supported_parameters": [
+        "max_tokens",
+        "temperature",
+        "stop",
+        "reasoning",
+        "include_reasoning"
+      ],
+      "temperature": true,
+      "pricing": {
+        "input": "0.0000006",
+        "output": "0.000003"
+      }
+    },
+    {
+      "id": "google/gemini-2.5-flash-image",
+      "object": "model",
+      "owned_by": "google",
+      "name": "Nano Banana (Gemini 2.5 Flash Image)",
+      "context_window": 32768,
+      "max_tokens": 65535,
+      "type": "language",
+      "tags": [
+        "image-generation",
+        "vision"
+      ],
+      "supported_parameters": [
+        "max_tokens",
+        "temperature",
+        "stop",
+        "reasoning",
+        "include_reasoning"
+      ],
+      "temperature": true,
+      "pricing": {
+        "input": "0.0000003",
+        "output": "0.0000025"
+      }
+    },
+    {
+      "id": "openai/text-embedding-3-small",
+      "object": "model",
+      "owned_by": "openai",
+      "name": "text-embedding-3-small",
+      "context_window": 0,
+      "max_tokens": 0,
+      "type": "embedding",
+      "pricing": {
+        "input": "0.00000002"
+      }
+    },
+    {
+      "id": "openai/gpt-image-2",
+      "object": "model",
+      "owned_by": "openai",
+      "name": "GPT Image 2",
+      "context_window": 0,
+      "max_tokens": 0,
+      "type": "image",
+      "tags": [
+        "image-generation",
+        "implicit-caching"
+      ],
+      "pricing": {
+        "input": "0.000005",
+        "output": "0.00003"
+      }
+    },
+    {
+      "id": "alibaba/happywan",
+      "object": "model",
+      "owned_by": "alibaba",
+      "name": "HappyWan",
+      "context_window": 0,
+      "max_tokens": 0,
+      "type": "video",
+      "tags": [
+        "vision",
+        "video-input",
+        "audio-input"
+      ],
+      "pricing": {}
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+/**
+ * Chat models through the Vercel AI Gateway (spec #121, ticket #122).
+ *
+ * Every chat model call goes through the gateway, OpenAI included, so a bot
+ * can run on any provider's model with one key. This file is the one place
+ * that knows the gateway's address, its key, which of its models can run the
+ * agent, and how a saved `chatbot-settings.model` maps to a gateway name.
+ *
+ * No imports on purpose: the offline tests load it directly
+ * (scripts/gateway-models.test.ts).
+ */
+
+export const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
+
+/** New bots start on this, and an empty saved model means it. */
+export const DEFAULT_MODEL = "openai/gpt-4o";
+
+/** Where old OpenAI names the gateway can't run with tools are moved to. */
+export const LEGACY_REPLACEMENT_MODEL = "openai/gpt-4.1";
+
+/** What a reply is retried on when the bot's chosen model fails (#123). The
+ * engine keeps the same value (#125). */
+export const FALLBACK_MODEL = "openai/gpt-4.1";
+
+/** The gateway key. `AI_GATEWAY_API_KEY` is the name the engine also reads;
+ * `VERCEL_AI_API_KEY` is accepted because that is what was first set. */
+export function gatewayApiKey(): string | undefined {
+  return process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_API_KEY || undefined;
+}
+
+/**
+ * Old bare OpenAI names that the gateway can't run with forced tool calls,
+ * with their `-preview` and dated variants (gpt-4-0613, o1-2024-12-17,
+ * o1-preview-2024-09-12, gpt-3.5-turbo-0125...).
+ */
+const LEGACY_NAME = /^(gpt-3\.5-turbo|gpt-4|o1|o3|o4-mini)(-preview)?(-\d{4}(-\d{2}-\d{2})?)?$/;
+
+/**
+ * The gateway name for a saved model, wherever a saved model is read. Old
+ * bots keep their bare OpenAI names in the database; there is no migration.
+ *
+ *   ""            → openai/gpt-4o
+ *   "creator/x"   → unchanged
+ *   "gpt-4", "o1" → openai/gpt-4.1 (and their -preview / dated variants)
+ *   "gpt-4o"      → openai/gpt-4o
+ */
+export function normalizeModel(saved?: string | null): string {
+  const name = (saved ?? "").trim();
+  if (!name) return DEFAULT_MODEL;
+  if (name.includes("/")) return name;
+  if (LEGACY_NAME.test(name)) return LEGACY_REPLACEMENT_MODEL;
+  return `openai/${name}`;
+}
+
+export type GatewayModel = {
+  /** Gateway name, saved as `chatbot-settings.model`: `anthropic/claude-sonnet-5.6`. */
+  id: string;
+  name: string;
+  /** The gateway's `owned_by`: openai, anthropic, google... */
+  provider: string;
+  contextWindow: number | null;
+  /** US dollars per 1M input tokens, or null when the gateway gives no price. */
+  inputPrice: number | null;
+  /** US dollars per 1M output tokens, or null when the gateway gives no price. */
+  outputPrice: number | null;
+  /** False for models whose gateway entry says `temperature: false`. */
+  acceptsTemperature: boolean;
+};
+
+/** Gateway prices are US dollars per token, as strings. */
+function perMillion(price: unknown): number | null {
+  const n = typeof price === "string" || typeof price === "number" ? Number(price) : NaN;
+  if (!Number.isFinite(n)) return null;
+  // Round away float noise: 0.0000025 * 1e6 is 2.4999999999999996.
+  return Math.round(n * 1e6 * 1e6) / 1e6;
+}
+
+/**
+ * The models that can run the agent, from a `/v1/models` response. The agent
+ * forces tool calls (`toolChoice: "required"`) and hands work to subagents
+ * through a tool, so a model without tool choice can't run it. `-batch`
+ * entries are the same model on the slow batch API.
+ */
+export function toGatewayModels(response: unknown): GatewayModel[] {
+  const data = (response as { data?: unknown })?.data;
+  if (!Array.isArray(data)) return [];
+  const out: GatewayModel[] = [];
+  for (const m of data) {
+    if (!m || typeof m !== "object") continue;
+    const id = typeof m.id === "string" ? m.id : "";
+    if (!id || id.endsWith("-batch")) continue;
+    if (m.type !== "language") continue;
+    if (!Array.isArray(m.tags) || !m.tags.includes("tool-use")) continue;
+    if (!Array.isArray(m.supported_parameters) || !m.supported_parameters.includes("tool_choice")) continue;
+    out.push({
+      id,
+      name: typeof m.name === "string" && m.name ? m.name : id,
+      provider: typeof m.owned_by === "string" && m.owned_by ? m.owned_by : id.split("/")[0],
+      contextWindow: typeof m.context_window === "number" && m.context_window > 0 ? m.context_window : null,
+      inputPrice: perMillion(m.pricing?.input),
+      outputPrice: perMillion(m.pricing?.output),
+      acceptsTemperature: m.temperature !== false,
+    });
+  }
+  return out;
+}
+
+/**
+ * The temperature to send, or undefined to send none. Sent only when the
+ * model is known to accept it: a model missing from the list (or no list,
+ * because the gateway couldn't be reached) gets none rather than a request
+ * it might reject.
+ */
+export function temperatureFor(
+  model: Pick<GatewayModel, "acceptsTemperature"> | null | undefined,
+  saved: unknown
+): number | undefined {
+  if (!model?.acceptsTemperature) return undefined;
+  const t = typeof saved === "string" && saved.trim() !== "" ? Number(saved) : saved;
+  return typeof t === "number" && Number.isFinite(t) ? t : undefined;
+}
+
+const LIST_TTL_MS = 60 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 5000;
+let cached: { at: number; models: GatewayModel[] } | null = null;
+let inflight: Promise<GatewayModel[] | null> | null = null;
+
+/**
+ * The gateway's models that can run the agent, cached in memory for an hour.
+ * Null when the list can't be fetched and nothing is cached; an expired list
+ * is still returned when a refresh fails.
+ */
+export async function listGatewayModels(): Promise<GatewayModel[] | null> {
+  if (cached && Date.now() - cached.at < LIST_TTL_MS) return cached.models;
+  inflight ??= (async () => {
+    try {
+      const res = await fetch(`${GATEWAY_BASE_URL}/models`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const models = toGatewayModels(await res.json());
+      if (!models.length) throw new Error("no usable models in the response");
+      cached = { at: Date.now(), models };
+      return models;
+    } catch (err) {
+      console.error("[gateway-models] could not fetch the model list:", err);
+      return cached?.models ?? null;
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+
+/** One model's entry from the list, or null when it isn't there or the list
+ * can't be fetched. */
+export async function findGatewayModel(id: string): Promise<GatewayModel | null> {
+  const models = await listGatewayModels();
+  return models?.find((m) => m.id === id) ?? null;
+}

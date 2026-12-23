@@ -1,7 +1,6 @@
 import { createDeepAgent, type SubAgent } from "deepagents";
-import { ChatOpenAI } from "@langchain/openai";
 import { HumanMessage, RemoveMessage } from "@langchain/core/messages";
-import { createMiddleware } from "langchain";
+import { createMiddleware, type AgentMiddleware } from "langchain";
 import { Command } from "@langchain/langgraph";
 import clientPromise from "../db";
 import { getCheckpointer } from "./checkpointer";
@@ -21,6 +20,8 @@ import { buildKnowledgeTools } from "./tools/knowledge-tools";
 import { buildGraphTool, GRAPH_PROMPT_NOTE, withGraphRouting } from "./tools/graph-tool";
 import { isKnowledgeGraphEnabled } from "../app/_helpers/server/knowledge-graph/build";
 import { looksLikeQuestion, needsSearchRetry, SEARCH_GUARD_NOTE } from "./search-guard";
+import { buildAgentModels } from "./chat-model";
+import { normalizeModel } from "./gateway-models";
 
 /**
  * When the customer asks a question, the first model call of the turn must
@@ -170,7 +171,11 @@ export type CallAgentParams = {
   userId: string;
   threadId: string;
   userQuery: string;
+  /** The bot's saved model (chatbot-settings.model), as saved: old bare
+   * OpenAI names are normalised here, so callers pass it unchanged. */
   model?: string;
+  /** The bot's saved temperature; sent only to models that accept one. */
+  temperature?: number | string | null;
   channel?: SharedContext["channel"];
   /** This tenant's own configured system prompt (chatbot-settings.instruction).
    * Every other channel in this codebase injects this; the harness must too,
@@ -213,6 +218,7 @@ export type ResumeAgentParams = {
   threadId: string;
   decision: { type: "approve" } | { type: "reject"; message?: string };
   model?: string;
+  temperature?: number | string | null;
   baseInstruction?: string;
   channel?: SharedContext["channel"];
   verifiedPhone?: string;
@@ -322,6 +328,13 @@ async function botAssistantType(chatbotId: string): Promise<string | undefined> 
  * types are ..." and the whole reply fails. This one has no tools and just
  * reports that the capability isn't available.
  */
+/** deepagents doesn't give the main agent's middleware to declared
+ * subagents, so the model fallback is added to each one here. */
+function withMiddleware(subagents: SubAgent[], extra: AgentMiddleware | null): SubAgent[] {
+  if (!extra) return subagents;
+  return subagents.map((s) => ({ ...s, middleware: [...(s.middleware ?? []), extra] }));
+}
+
 function unavailableAgent(name: string, reason: string): SubAgent {
   return {
     name,
@@ -354,9 +367,13 @@ function capabilityNotes(caps: Capabilities): string[] {
   return notes;
 }
 
+/** The model a turn runs on: the gateway name (already normalised) and the
+ * bot's saved temperature. */
+type AgentModel = { model: string; temperature?: number | string | null };
+
 async function buildAgent(
   ctx: SharedContext,
-  model?: string,
+  llm: AgentModel,
   baseInstruction?: string,
   turnNotes: string[] = [],
   caps: Capabilities = ALL_CAPABILITIES
@@ -376,30 +393,33 @@ async function buildAgent(
     ? `${generic}\n\n<business_specific_instructions>\nThis tenant's own configured instructions — these describe the actual business, its tone and any extra rules, and take priority over anything generic above when they conflict:\n${baseInstruction.trim()}\n</business_specific_instructions>`
     : generic;
   const customer = await returningCustomerBriefing(ctx);
+  const models = await buildAgentModels(ctx.chatbotId, llm.model, llm.temperature);
   const systemPrompt = [base, await todayBriefing(ctx.chatbotId), customer, ...turnNotes]
     .filter(Boolean)
     .join("\n\n");
   return createDeepAgent({
-    // A bare model-name string makes deepagents build a default ChatOpenAI,
-    // which only reads the standard OPENAI_API_KEY env var — this codebase
-    // keys its OpenAI credential as NEXT_PUBLIC_OPENAI_KEY instead (see
-    // src/app/openai.ts), so an explicit instance is required here.
-    model: new ChatOpenAI({ model: model || "gpt-4o", apiKey: process.env.NEXT_PUBLIC_OPENAI_KEY }),
+    // The bot's own model through the AI Gateway (any provider). Subagents
+    // have no model of their own, so they inherit this one.
+    model: models.model,
     systemPrompt,
     // Single-fact lookups skip the knowledge-agent hop (one LLM call fewer
     // per question); knowledge-agent stays for spreadsheets and the website.
     tools: [buildKnowledgeTools(ctx)[0], ...(isKnowledgeGraphEnabled() ? [buildGraphTool(ctx)] : [])],
-    middleware: [searchFirst],
-    subagents: [
-      buildKnowledgeAgent(ctx),
-      caps.commerce
-        ? buildCommerceAgent(ctx)
-        : unavailableAgent("commerce-agent", "This business has no working online store connection."),
-      caps.booking
-        ? buildBookingAgent(ctx)
-        : unavailableAgent("booking-agent", "This business has no online booking calendar connected."),
-      buildLeadAgent(ctx),
-    ],
+    // Fallback after searchFirst, so a retried call keeps the forced tool use.
+    middleware: models.fallback ? [searchFirst, models.fallback] : [searchFirst],
+    subagents: withMiddleware(
+      [
+        buildKnowledgeAgent(ctx),
+        caps.commerce
+          ? buildCommerceAgent(ctx)
+          : unavailableAgent("commerce-agent", "This business has no working online store connection."),
+        caps.booking
+          ? buildBookingAgent(ctx)
+          : unavailableAgent("booking-agent", "This business has no online booking calendar connected."),
+        buildLeadAgent(ctx),
+      ],
+      models.fallback
+    ),
     checkpointer,
     // The orchestrator's default virtual-filesystem tools (write_file/edit_file)
     // were observed calling themselves on fabricated paths like
@@ -470,7 +490,7 @@ async function priorMessageCount(agent: any, config: any): Promise<number> {
 async function persistPendingApproval(
   ctx: SharedContext,
   interruptValue: any,
-  agentConfig: { model?: string; baseInstruction?: string } = {}
+  agentConfig: { model?: string; temperature?: number | string | null; baseInstruction?: string } = {}
 ) {
   const db = (await clientPromise).db();
   await db.collection("agent_pending_approvals").insertOne({
@@ -481,6 +501,7 @@ async function persistPendingApproval(
     request: interruptValue,
     // Saved so the resumed run rebuilds the same bot (instructions + model).
     model: agentConfig.model ?? null,
+    temperature: agentConfig.temperature ?? null,
     baseInstruction: agentConfig.baseInstruction ?? null,
     verifiedPhone: ctx.verifiedPhone ?? null,
     status: "pending",
@@ -607,7 +628,7 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
   // A resumed approval (resumeAgentInner) keeps every subagent: the paused
   // tool call must still exist even if the integration was disconnected since.
   ctx.customerMessage = params.userQuery;
-  const agent = await buildAgent(ctx, params.model, params.baseInstruction, turnNotes, caps);
+  const agent = await buildAgent(ctx, agentModel(params), params.baseInstruction, turnNotes, caps);
   const config = { configurable: { thread_id: `${params.chatbotId}:${params.threadId}` } };
   const sinceIndex = await priorMessageCount(agent, config);
 
@@ -632,6 +653,7 @@ async function callAgentInner(params: CallAgentParams): Promise<CallAgentResult>
     }
     await persistPendingApproval(ctx, interruptValue, {
       model: params.model,
+      temperature: params.temperature,
       baseInstruction: params.baseInstruction,
     });
     return {
@@ -669,7 +691,7 @@ async function resumeAgentInner(params: ResumeAgentParams): Promise<CallAgentRes
   ctx.bookingApprovalRequired = true;
   ctx.assistantType = await botAssistantType(params.chatbotId);
 
-  const agent = await buildAgent(ctx, params.model, params.baseInstruction);
+  const agent = await buildAgent(ctx, agentModel(params), params.baseInstruction);
   const config = { configurable: { thread_id: `${params.chatbotId}:${params.threadId}` } };
   const sinceIndex = await priorMessageCount(agent, config);
 
@@ -689,6 +711,7 @@ async function resumeAgentInner(params: ResumeAgentParams): Promise<CallAgentRes
     }
     await persistPendingApproval(ctx, interruptValue, {
       model: params.model,
+      temperature: params.temperature,
       baseInstruction: params.baseInstruction,
     });
     return {
@@ -739,7 +762,7 @@ function logTurn(kind: string, chatbotId: string, threadId: string, r: CallAgent
  */
 async function runOnEngine(
   ctx: SharedContext,
-  params: { model?: string; baseInstruction?: string },
+  params: { model?: string; temperature?: number | string | null; baseInstruction?: string },
   turn: { message?: string; decision?: ResumeAgentParams["decision"] },
   onChunk?: (text: string) => void
 ): Promise<CallAgentResult | null> {
@@ -767,7 +790,13 @@ async function runOnEngine(
   return { ...base, text, ...(paused ? { pendingApprovalId: `${ctx.chatbotId}:${ctx.threadId}` } : {}) };
 }
 
+/** Every turn runs on a gateway model name, however old the saved one is. */
+function agentModel(params: { model?: string; temperature?: number | string | null }): AgentModel {
+  return { model: normalizeModel(params.model), temperature: params.temperature };
+}
+
 export async function callAgent(params: CallAgentParams): Promise<CallAgentResult> {
+  params = { ...params, model: normalizeModel(params.model) };
   const started = Date.now();
   let r: CallAgentResult;
   try {
@@ -814,6 +843,7 @@ export async function callAgent(params: CallAgentParams): Promise<CallAgentResul
 }
 
 export async function resumeAgent(params: ResumeAgentParams): Promise<CallAgentResult> {
+  params = { ...params, model: normalizeModel(params.model) };
   const r = await resumeAgentInner(params);
   const kind = `approval ${params.decision?.type ?? ""}`.trim();
   logTurn(kind, params.chatbotId, params.threadId, r);

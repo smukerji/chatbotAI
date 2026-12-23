@@ -112,6 +112,7 @@ async function writeInDataBase(data: any) {
       threadId: `${channelId}:${threadTs}`,
       userQuery: message,
       model: settings?.model,
+      temperature: settings?.temperature,
       baseInstruction: settings?.instruction ?? "",
       channel: "slack",
     });
