@@ -1,0 +1,227 @@
+[
+  {
+    "id": "xlsx-lookup",
+    "type": "xlsx_lookup",
+    "q": "What is the rate per pallet on lane L-037?",
+    "facts": [
+      [
+        "170.40",
+        "170.4"
+      ]
+    ]
+  },
+  {
+    "id": "xlsx-lookup-2",
+    "type": "xlsx_lookup",
+    "q": "How many transit days does the Hamburg to Madrid lane take, and by which mode?",
+    "facts": [
+      [
+        "7"
+      ],
+      [
+        "Sea"
+      ]
+    ]
+  },
+  {
+    "id": "xlsx-max",
+    "type": "xlsx_aggregate",
+    "q": "Which lane has the highest rate per pallet, and what is it?",
+    "facts": [
+      [
+        "L-050"
+      ],
+      [
+        "254.38",
+        "254.38"
+      ]
+    ]
+  },
+  {
+    "id": "xlsx-count",
+    "type": "xlsx_aggregate",
+    "q": "How many lanes in the rate card go by sea?",
+    "facts": [
+      [
+        "19"
+      ]
+    ]
+  },
+  {
+    "id": "xlsx-sheet2",
+    "type": "xlsx_second_sheet",
+    "q": "What is the fuel surcharge in September?",
+    "facts": [
+      [
+        "7.4%",
+        "7.4 %",
+        "7.4 percent"
+      ]
+    ]
+  },
+  {
+    "id": "csv-lookup",
+    "type": "csv_lookup",
+    "q": "What is the status and weight of order ORD-5088?",
+    "facts": [
+      [
+        "Delayed"
+      ],
+      [
+        "922"
+      ]
+    ]
+  },
+  {
+    "id": "csv-count",
+    "type": "csv_aggregate",
+    "q": "How many orders in Q3 were delayed?",
+    "facts": [
+      [
+        "27"
+      ]
+    ]
+  },
+  {
+    "id": "csv-sum",
+    "type": "csv_aggregate",
+    "q": "What is the total weight of all Alpine Foods orders?",
+    "facts": [
+      [
+        "6,904",
+        "6904"
+      ]
+    ]
+  },
+  {
+    "id": "csv-max",
+    "type": "csv_aggregate",
+    "q": "Which order is the heaviest, and who is the customer?",
+    "facts": [
+      [
+        "ORD-5106"
+      ],
+      [
+        "Danube Steel"
+      ]
+    ]
+  },
+  {
+    "id": "zh-address",
+    "type": "zh_text",
+    "q": "學院總校在哪裡？",
+    "facts": [
+      [
+        "黃竹坑道88號",
+        "黃竹坑道 88號",
+        "88 Wong Chuk Hang"
+      ]
+    ]
+  },
+  {
+    "id": "zh-fee",
+    "type": "zh_table",
+    "q": "競賽預備班每期學費幾多錢？",
+    "facts": [
+      [
+        "4,680",
+        "4680"
+      ]
+    ]
+  },
+  {
+    "id": "zh-fee-en",
+    "type": "zh_cross_language",
+    "q": "How much does the beginner swimming class for 6 to 8 year olds cost per term?",
+    "facts": [
+      [
+        "2,800",
+        "2800"
+      ]
+    ]
+  },
+  {
+    "id": "zh-rank",
+    "type": "zh_table",
+    "q": "哪一個課程每期學費最高？",
+    "facts": [
+      [
+        "競賽預備班",
+        "競賽"
+      ],
+      [
+        "4,680",
+        "4680"
+      ]
+    ]
+  },
+  {
+    "id": "zh-typhoon",
+    "type": "zh_text",
+    "q": "八號風球會唔會上堂？",
+    "facts": [
+      [
+        "取消",
+        "cancel"
+      ],
+      [
+        "30"
+      ]
+    ]
+  },
+  {
+    "id": "zh-refund-en",
+    "type": "zh_cross_language",
+    "q": "Can I get a refund after the course has started?",
+    "facts": [
+      [
+        "transfer",
+        "轉讓"
+      ]
+    ]
+  },
+  {
+    "id": "zh-chart",
+    "type": "zh_chart",
+    "q": "2025年沙田分校有多少學生？",
+    "facts": [
+      [
+        "275"
+      ]
+    ]
+  },
+  {
+    "id": "zh-ratio",
+    "type": "zh_text_deep",
+    "q": "初級游泳班的教練與學生比例是多少？",
+    "facts": [
+      [
+        "1比6",
+        "1:6",
+        "1 比 6",
+        "1 to 6"
+      ]
+    ]
+  },
+  {
+    "id": "zh-sibling-en",
+    "type": "zh_cross_language",
+    "q": "Is there a sibling discount?",
+    "facts": [
+      [
+        "8%",
+        "8 %",
+        "百分之八"
+      ]
+    ]
+  },
+  {
+    "id": "zh-abstain",
+    "type": "abstain",
+    "q": "你們有提供網球課程嗎？",
+    "facts": [],
+    "must_not": [
+      "網球課程收費"
+    ]
+  }
+]

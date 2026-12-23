@@ -156,9 +156,15 @@ const ANSWER_SYSTEM =
   "Give the exact figures, names and dates from the results. If the results do not contain the answer, " +
   "say you don't have that information; never guess or use outside knowledge. Keep it to 1-3 sentences.";
 
-const NO_INFO = /\b(don't|do not|doesn't|does not|no) (have|contain|include|mention|specif|provide|appear)|not (available|mentioned|specified|provided|included|found)|no information|couldn't find|could not find|unable to find/i;
+const NO_INFO = /\b(don't|do not|doesn't|does not|no) (have|contain|include|mention|specif|provide|appear)|not (available|mentioned|specified|provided|included|found)|no information|couldn't find|could not find|unable to find|沒有提供|沒有提及|沒有提到|未有提到|未有提及|冇提供|冇提及|沒有相關|未有相關|找不到|無法提供|不提供|沒有.{0,6}(資料|資訊|課程)/i;
 
-const norm = (s: string) => s.toLowerCase().replace(/[€$,]/g, "").replace(/\s+/g, " ");
+// Spaces next to Chinese characters are dropped: PDF text often splits "88 號" or "1 比6".
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[€$,，]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s*([\u3000-\u9fff\uff00-\uffef])\s*/g, "$1");
 const hasAny = (text: string, alts: string[]) => alts.some((a) => norm(text).includes(norm(a)));
 
 type Approx = string | { near: number; tol: number };
