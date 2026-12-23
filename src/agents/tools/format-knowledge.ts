@@ -56,7 +56,32 @@ function sourceLine(r: KnowledgeResult): string {
   return heading ? `${where} · ${heading}` : where;
 }
 
-export function formatKnowledgeResults(results: KnowledgeResult[], note: string): string {
+const CN_DIGITS: Record<string, string> = { 零: "0", 〇: "0", 一: "1", 二: "2", 三: "3", 四: "4", 五: "5", 六: "6", 七: "7", 八: "8", 九: "9" };
+
+/** Chinese-numeral years ("二零二三") as digits, so "2023" matches either way. */
+function withDigitYears(text: string): string {
+  return text.replace(/[一二][零〇一二三四五六七八九]{3}/g, (m) => Array.from(m, (c) => CN_DIGITS[c] ?? c).join(""));
+}
+
+/** Four-digit years (1900-2099) the text names. */
+export function yearsIn(text: string): string[] {
+  return Array.from(new Set(withDigitYears(text).match(/(?<!\d)(?:19|20)\d\d(?!\d)/g) ?? []));
+}
+
+/**
+ * Years the question asks about that no result mentions. In the real-document
+ * eval the model answered "Airport Express patronage in the first half of 2023"
+ * with the 2024 column of a 2025-vs-2024 table: a prompt rule alone did not
+ * stop it, a plain statement in the results does.
+ */
+export function missingYears(query: string, results: KnowledgeResult[]): string[] {
+  const asked = yearsIn(query);
+  if (!asked.length) return [];
+  const text = withDigitYears(results.map((r) => String(r.content ?? "")).join("\n"));
+  return asked.filter((y) => !text.includes(y));
+}
+
+export function formatKnowledgeResults(results: KnowledgeResult[], note: string, query = ""): string {
   if (!results.length) {
     return "No results in this business's knowledge base for that query.";
   }
@@ -64,6 +89,14 @@ export function formatKnowledgeResults(results: KnowledgeResult[], note: string)
     `${results.length} results from this business's knowledge base. Read all of them before answering.`,
     note,
   ];
+  const missing = missingYears(query, results);
+  if (missing.length) {
+    const years = missing.join(" or ");
+    lines.push(
+      `PERIOD CHECK: none of these results mention ${years}. Their figures are for other periods: ` +
+        `do not give any of them as a ${years} figure. Search again with other words, or say you don't have it.`
+    );
+  }
 
   // The same document is often indexed twice (upload + crawl): list a price
   // once, under every result that holds it.

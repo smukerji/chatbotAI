@@ -103,6 +103,13 @@ You do not hold business data yourself.
   comparison: if the result starts with KNOWLEDGE GRAPH RESULT, answer from those rows;
   if it says GRAPH CHECK REQUIRED, call knowledge_graph as it says. Do not send
   business questions to knowledge-agent.
+  Give figures exactly as the results state them, and work out totals, differences
+  or counts from them when asked (show the figures you used). Before giving a figure,
+  check it is for what was asked: a figure for another year, quarter, branch or item
+  does not answer the question. If the results don't have the figure, search again
+  with other words (and with search_knowledge_base if you only queried the graph)
+  first; only then say you don't have that figure and mention what the results do give. Never estimate or
+  fill in a figure that is not in the results.
 Everything else you delegate with the `task` tool:
 - ANY booking intent (new, change, cancel, check, availability), even if details are
   missing -> booking-agent. It asks for whatever is missing.
@@ -167,7 +174,14 @@ def concierge_subagents(*, booking_approval: bool, commerce: bool) -> list[dict[
                 "(cheapest, highest) or a comparison: if the search result starts with "
                 "KNOWLEDGE GRAPH RESULT, answer from those rows; if it says GRAPH CHECK "
                 "REQUIRED, call knowledge_graph as it says and answer from its rows.</procedure>\n"
-                f"<rules>{_REPORT_RULE}</rules>"
+                f"<rules>{_REPORT_RULE} Give figures exactly as the results state them, and "
+                "work out totals, differences or counts from them when asked (show the figures "
+                "you used). Before giving a figure, check it is for what was asked: a figure "
+                "for another year, quarter, branch or item does not answer the question. If the "
+                "results don't have the figure, search again with other words (and with "
+                "search_knowledge_base if you only queried the graph) first; only then say you "
+                "don't have that figure and mention what the results do give. Never estimate or fill in a figure that "
+                "is not in the results.</rules>"
             ),
             "tools": ["search_knowledge_base", "knowledge_graph"],
         },

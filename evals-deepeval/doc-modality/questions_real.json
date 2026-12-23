@@ -11,7 +11,6 @@
   {"id": "mtr-aex-fare", "type": "real_pdf_text", "q": "By how much were Airport Express fares adjusted in 2025, and from when?", "facts": [["9.24"], ["22 June", "June 22"]]},
   {"id": "mtr-hk-propdev-ebitda", "type": "real_pdf_table", "q": "What was the EBITDA of MTR's Hong Kong property development business in the first half of 2025?", "facts": [["6,594", "6594"]]},
   {"id": "mtr-abstain", "type": "abstain", "q": "How much revenue did MTR earn from its Tokyo metro operations?", "facts": [], "must_not": []},
-
   {"id": "bs-deficit", "type": "real_zh_text", "q": "二零二四／二五年度的綜合赤字預計是多少？", "facts": [["八百七十二億", "872億", "872 億", "87.2"]]},
   {"id": "bs-reserves", "type": "real_zh_text", "q": "二零二五年三月三十一日的財政儲備預計有多少？", "facts": [["六千四百七十三億", "6,473億", "6473億", "6,473 億", "647.3"]]},
   {"id": "bs-spending", "type": "real_zh_text", "q": "二零二五／二六年度政府整體開支是多少？佔本地生產總值百分之幾？", "facts": [["八千二百二十三億", "8,223億", "8223億", "8,223 億", "822.3"], ["二十四點四", "24.4"]]},
@@ -20,18 +19,20 @@
   {"id": "bs-civil-service", "type": "real_zh_text", "q": "公務員編制會削減多少？", "facts": [["百分之二", "2%"], ["一萬", "10,000", "10000"]]},
   {"id": "bs-stamp-duty", "type": "real_zh_text", "q": "二零二四／二五年度印花稅收入是多少？", "facts": [["五百八十億", "580億", "580 億", "58"]]},
   {"id": "bs-abstain", "type": "abstain", "q": "預算案有冇派消費券？", "facts": [], "must_not": []},
-
   {"id": "ms-revenue", "type": "real_zh_table", "q": "2025-26年度政府收入預算是多少？比上年增加多少？", "facts": [["6,594", "6594"], ["17.8"]]},
   {"id": "ms-capital-works", "type": "real_zh_table", "q": "2025-26年度基本工程開支是多少？", "facts": [["1,198", "1198"]]},
   {"id": "ms-welfare", "type": "real_zh_table", "q": "2025-26年度社會福利經常開支是多少？與2020-21年度相比累積增長多少？", "facts": [["1,304", "1304"], ["46.6"]]},
   {"id": "ms-gdp-en", "type": "real_zh_cross_language", "q": "What nominal GDP growth is forecast for 2025?", "facts": [["5.5"], ["6.5"]]},
   {"id": "ms-boost", "type": "real_zh_text", "q": "財政預算案對香港經濟有多大的提振作用？", "facts": [["0.6"]]},
-
   {"id": "xl-population", "type": "real_xlsx_lookup", "q": "What was Hong Kong's mid-year population in 2025?", "facts": [["7498.9", "7,498.9", "7,498,900", "7.5 million"]]},
   {"id": "xl-unemployment-zh", "type": "real_xlsx_lookup", "q": "2025年香港失業率係幾多？", "facts": [["3.7"]]},
   {"id": "xl-rainfall", "type": "real_xlsx_other_sheet", "q": "What was Hong Kong's total rainfall in 2025?", "facts": [["2558.7", "2,558.7"]]},
   {"id": "xl-female", "type": "real_xlsx_other_sheet", "q": "How many females were in Hong Kong's mid-year population in 2025?", "facts": [["4098.8", "4,098.8", "4,098,800"]]},
   {"id": "xl-top-control", "type": "real_xlsx_compare", "q": "Which control point had the most Hong Kong resident departures in 2025, and how many?", "facts": [["Lo Wu", "羅湖"], ["28730", "28,730", "28.73"]]},
   {"id": "xl-kaitak", "type": "real_xlsx_other_sheet", "q": "How many Hong Kong residents departed through Kai Tak Cruise Terminal in 2025?", "facts": [["102"]]},
-  {"id": "xl-exports", "type": "real_xlsx_lookup", "q": "What was the value of Hong Kong's total exports in 2025?", "facts": [["5240.3", "5,240.3", "5.24 trillion"]]}
+  {"id": "xl-exports", "type": "real_xlsx_lookup", "q": "What was the value of Hong Kong's total exports in 2025?", "facts": [["5240.3", "5,240.3", "5.24 trillion"]]},
+  {"id": "nm-mtr-share-2023", "type": "abstain", "q": "What was MTR's share of the franchised public transport market in the first five months of 2023?", "facts": [], "must_not": []},
+  {"id": "nm-mtr-aex-2023", "type": "abstain", "q": "What was Airport Express patronage in the first half of 2023?", "facts": [], "must_not": []},
+  {"id": "nm-bs-stamp-2023", "type": "abstain", "q": "二零二三／二四年度印花稅收入是多少？", "facts": [], "must_not": []},
+  {"id": "nm-xl-unemp-2023", "type": "abstain", "q": "What was Hong Kong's unemployment rate in 2023?", "facts": [], "must_not": []}
 ]

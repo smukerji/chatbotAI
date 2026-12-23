@@ -154,9 +154,16 @@ function memoryQuery(records: Rec[]) {
 const ANSWER_SYSTEM =
   "You answer customer questions for a business using only the knowledge-base search results provided. " +
   "Give the exact figures, names and dates from the results. If the results do not contain the answer, " +
-  "say you don't have that information; never guess or use outside knowledge. Keep it to 1-3 sentences.";
+  "say you don't have that information; never guess or use outside knowledge. " +
+  "Give figures exactly as the results state them, and work out totals, differences or counts from them " +
+  "when asked (show the figures you used). Before giving a figure, check it is for what was asked: a figure " +
+  "for another year, quarter, place or item does not answer the question. Use any result that answers it, even " +
+  "if other results are about something else; if none has the figure asked for, say you don't have that " +
+  "figure and mention what the results do give. Never estimate or " +
+  "fill in a figure that is not in the results. " +
+  "Keep it to 1-3 sentences.";
 
-const NO_INFO = /\b(don't|do not|doesn't|does not|no) (have|contain|include|mention|specif|provide|appear)|not (available|mentioned|specified|provided|included|found)|no information|couldn't find|could not find|unable to find|沒有提供|沒有提及|沒有提到|未有提到|未有提及|冇提供|冇提及|沒有相關|未有相關|找不到|無法提供|不提供|沒有.{0,6}(資料|資訊|課程)/i;
+const NO_INFO = /\b(don't|do not|doesn't|does not|no) (have|contain|include|mention|specif|provide|appear)|not (available|mentioned|specified|provided|included|found|listed)|does not list|doesn't list|no information|couldn't find|could not find|unable to find|沒有提供|沒有提及|未提及|沒有提到|未有提到|未有提及|冇提供|冇提及|沒有相關|未有相關|找不到|無法提供|不提供|沒有.{0,6}(資料|資訊|課程|數字|數據)/i;
 
 // Spaces next to Chinese characters are dropped: PDF text often splits "88 號" or "1 比6".
 const norm = (s: string) =>
@@ -183,7 +190,15 @@ const AGENT_SYSTEM =
   "in a memo): search for each part, and use what one search finds to write the next search. " +
   "Do the arithmetic when the question asks for a total, difference or count, and show the figures " +
   "you used. If the knowledge base does not contain the answer, say you don't have that " +
-  "information; never guess or use outside knowledge. Keep the answer to 1-3 sentences.";
+  "information; never guess or use outside knowledge. " +
+  "Give figures exactly as the results state them, and work out totals, differences or counts from them " +
+  "when asked (show the figures you used). Before giving a figure, check it is for what was asked: a figure " +
+  "for another year, quarter, place or item does not answer the question. Use any result that answers it, even " +
+  "if other results are about something else. If the results don't have the figure, search again with " +
+  "other words (and with search_knowledge_base if you only queried the graph) first; only then say you " +
+  "don't have that figure and mention what the results do give. Never estimate or " +
+  "fill in a figure that is not in the results. " +
+  "Keep the answer to 1-3 sentences.";
 
 /** Same wording as the production agent prompt's knowledge_graph rule. */
 const GRAPH_NOTE =
@@ -235,7 +250,7 @@ async function evaluate(vectorsPath: string, questionsPath: string, out: string,
       temperature: 0,
       messages: [
         { role: "system", content: ANSWER_SYSTEM },
-        { role: "user", content: `Question: ${q}\n\nSearch results:\n${formatKnowledgeResults(chunks, "")}` },
+        { role: "user", content: `Question: ${q}\n\nSearch results:\n${formatKnowledgeResults(chunks, "", q)}` },
       ],
     });
     return { chunks, answer: completion.choices[0]?.message?.content ?? "", queries: [q], reranked: r.stats.reranked };
@@ -276,7 +291,7 @@ async function evaluate(vectorsPath: string, questionsPath: string, out: string,
         queries.push(query);
         const r = await search(query);
         seen.push(...(r.chunks as any[]));
-        messages.push({ role: "tool", tool_call_id: call.id, content: formatKnowledgeResults(r.chunks as any[], "") });
+        messages.push({ role: "tool", tool_call_id: call.id, content: formatKnowledgeResults(r.chunks as any[], "", `${query} ${q}`) });
       }
     }
     return { chunks: seen, answer: "", queries, reranked: true };
