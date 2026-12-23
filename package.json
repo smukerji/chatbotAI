@@ -18,7 +18,7 @@
     "hybrid:create-index": "node scripts/create-hybrid-index.mjs",
     "hybrid:backfill": "node scripts/backfill-hybrid-vectors.mjs",
     "hybrid:backfill-site-facts": "node scripts/backfill-site-facts.mjs",
-    "test:rag": "node --experimental-strip-types --test scripts/hybrid-retriever.test.ts scripts/table-split.test.ts",
+    "test:rag": "node --experimental-strip-types --test scripts/hybrid-retriever.test.ts scripts/table-split.test.ts scripts/format-knowledge.test.ts scripts/process-doc-merge.test.ts",
     "eval:ept": "node scripts/eval-bot.mjs scripts/evals/ept-jadeai.json",
     "rag:bench": "node scripts/rag-benchmark.mjs",
     "kb:status": "node --env-file=.env.local scripts/kb-status.mjs"
@@ -87,6 +87,7 @@
     "nodemailer": "^6.10.1",
     "npm": "^10.4.0",
     "openai": "^6.47.0",
+    "pdf-lib": "^1.17.1",
     "pdf-parse": "^1.1.1",
     "pinecone-client": "^1.1.0",
     "pino": "^9.7.0",

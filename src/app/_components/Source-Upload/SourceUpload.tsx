@@ -4,6 +4,7 @@ import React, { useContext, useState, useRef, useEffect } from "react";
 import "./source-upload.scss";
 import { CreateBotContext } from "../../_helpers/client/Context/CreateBotContext";
 import { useCookies } from "react-cookie";
+import { processDocument } from "../../_helpers/client/pdf-split";
 
 function SourceUpload({
   totalCharCount,
@@ -194,6 +195,16 @@ function SourceUpload({
     },
     data: (file: any) => {
       return { userId: cookies?.userId };
+    },
+    // Long PDFs time out in process-doc when sent whole, so processDocument
+    // sends them as 20-page parts and merges the answers into one.
+    customRequest({ file, onSuccess, onError }) {
+      processDocument(file as File, { userId: cookies?.userId })
+        .then((body) => onSuccess?.(body))
+        .catch((err: Error) => {
+          const reason = `${(file as File).name} could not be read: ${err?.message || "upload failed"}`;
+          onError?.(err, reason);
+        });
     },
     onDrop(e) {
       console.log("Dropped files", e.dataTransfer.files);
