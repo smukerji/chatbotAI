@@ -48,14 +48,14 @@ def get_chat_model(
     provider: str | None = None,
     model: str | None = None,
     *,
-    temperature: float = 0.7,
+    temperature: float | None = 0.7,
     **kwargs: Any,
 ) -> BaseChatModel:
     """Build a chat model for any provider by name. Falls back to the
     LLM_PROVIDER/LLM_MODEL env defaults (Vercel AI Gateway by default) when
     provider/model aren't given, so a domain plugin can either take the
     harness-wide default or override per subagent (e.g. a cheaper model for a
-    classifier step)."""
+    classifier step). temperature=None sends none, for models that reject it."""
     settings = get_llm_settings()
     resolved_provider = (provider or settings.PROVIDER).lower()
     resolved_model = model or settings.MODEL
@@ -64,7 +64,7 @@ def get_chat_model(
 
     api_key = api_key_for(resolved_provider)
     call_kwargs: dict[str, Any] = {
-        "temperature": temperature,
+        **({"temperature": temperature} if temperature is not None else {}),
         "timeout": 30.0,
         "max_retries": 2,
         **kwargs,

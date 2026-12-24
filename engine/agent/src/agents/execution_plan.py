@@ -116,13 +116,14 @@ async def create_execution_plan(
     *,
     provider: str | None,
     model_name: str | None,
+    temperature: float | None = 0,
 ) -> dict[str, Any] | None:
     if not requires_execution_plan(message):
         return None
 
     fallback = _fallback_steps(message)
     try:
-        planner = get_chat_model(provider, model_name, temperature=0, max_tokens=280)
+        planner = get_chat_model(provider, model_name, temperature=temperature, max_tokens=280)
         structured = planner.with_structured_output(PlannedSteps)
         response = await structured.ainvoke(
             [

@@ -774,6 +774,8 @@ async function runOnEngine(
     channel: ctx.channel,
     verifiedPhone: ctx.verifiedPhone,
     visitorId: ctx.visitorId,
+    model: params.model,
+    temperature: params.temperature,
   };
   const r = onChunk
     ? await engineTurnStream(ctx.chatbotId, engineParams, onChunk)

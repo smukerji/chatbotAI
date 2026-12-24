@@ -10,17 +10,23 @@
  * (scripts/gateway-models.test.ts).
  */
 
-export const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
+/** The team's access policy requires Regional Hosting, so calls go to the US
+ * endpoint; `ai-gateway.vercel.sh` answers 403. `AI_GATEWAY_BASE_URL`
+ * overrides it (the engine reads the same name). */
+export const GATEWAY_BASE_URL = (process.env.AI_GATEWAY_BASE_URL || "https://us.ai-gateway.vercel.sh/v1").replace(
+  /\/+$/,
+  ""
+);
 
 /** New bots start on this, and an empty saved model means it. */
 export const DEFAULT_MODEL = "openai/gpt-4o";
 
-/** Where old OpenAI names the gateway can't run with tools are moved to. */
-export const LEGACY_REPLACEMENT_MODEL = "openai/gpt-4.1";
+/** Where old OpenAI names the gateway can't run are moved to. */
+export const LEGACY_REPLACEMENT_MODEL = "openai/gpt-4o";
 
 /** What a reply is retried on when the bot's chosen model fails (#123). The
  * engine keeps the same value (#125). */
-export const FALLBACK_MODEL = "openai/gpt-4.1";
+export const FALLBACK_MODEL = "openai/gpt-4o";
 
 /** The gateway key. `AI_GATEWAY_API_KEY` is the name the engine also reads;
  * `VERCEL_AI_API_KEY` is accepted because that is what was first set. */
@@ -29,11 +35,13 @@ export function gatewayApiKey(): string | undefined {
 }
 
 /**
- * Old bare OpenAI names that the gateway can't run with forced tool calls,
- * with their `-preview` and dated variants (gpt-4-0613, o1-2024-12-17,
- * o1-preview-2024-09-12, gpt-3.5-turbo-0125...).
+ * Old bare OpenAI names the gateway can't run, with their `-preview` and
+ * dated variants (gpt-4-0613, o1-2024-12-17, gpt-4.1-2025-04-14...): some
+ * can't take forced tool calls, and the gpt-4.1 family isn't served in the US
+ * region the gateway is pinned to.
  */
-const LEGACY_NAME = /^(gpt-3\.5-turbo|gpt-4|o1|o3|o4-mini)(-preview)?(-\d{4}(-\d{2}-\d{2})?)?$/;
+const LEGACY_NAME =
+  /^(gpt-3\.5-turbo|gpt-4|gpt-4\.1|gpt-4\.1-mini|gpt-4\.1-nano|o1|o3|o4-mini)(-preview)?(-\d{4}(-\d{2}-\d{2})?)?$/;
 
 /**
  * The gateway name for a saved model, wherever a saved model is read. Old
@@ -41,7 +49,7 @@ const LEGACY_NAME = /^(gpt-3\.5-turbo|gpt-4|o1|o3|o4-mini)(-preview)?(-\d{4}(-\d
  *
  *   ""            → openai/gpt-4o
  *   "creator/x"   → unchanged
- *   "gpt-4", "o1" → openai/gpt-4.1 (and their -preview / dated variants)
+ *   "gpt-4", "gpt-4.1", "o1" → openai/gpt-4o (and their -preview / dated variants)
  *   "gpt-4o"      → openai/gpt-4o
  */
 export function normalizeModel(saved?: string | null): string {
@@ -120,6 +128,21 @@ export function temperatureFor(
   return typeof t === "number" && Number.isFinite(t) ? t : undefined;
 }
 
+/**
+ * The model an engine turn carries (#125): the saved model's gateway name,
+ * with the saved temperature only when that model is on the list and accepts
+ * one. The engine uses it instead of its own published model.
+ */
+export function engineTurnModel(
+  saved: string | null | undefined,
+  savedTemperature: unknown,
+  models: GatewayModel[] | null
+): { model: string; temperature?: number } {
+  const model = normalizeModel(saved);
+  const temperature = temperatureFor(models?.find((m) => m.id === model), savedTemperature);
+  return temperature === undefined ? { model } : { model, temperature };
+}
+
 const LIST_TTL_MS = 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 5000;
 let cached: { at: number; models: GatewayModel[] } | null = null;
@@ -155,4 +178,40 @@ export async function listGatewayModels(): Promise<GatewayModel[] | null> {
 export async function findGatewayModel(id: string): Promise<GatewayModel | null> {
   const models = await listGatewayModels();
   return models?.find((m) => m.id === id) ?? null;
+}
+
+export type ModelSaveCheck = { ok: true; model: string } | { ok: false; message: string };
+
+/**
+ * Whether the settings save may store this model (#124). The name is
+ * normalised first, so an old `gpt-4o` is stored as `openai/gpt-4o`. A model
+ * not on the list is refused. With no list (the gateway couldn't be reached)
+ * the save goes through, and the model is checked again at reply time.
+ */
+export function checkModelForSave(saved: unknown, models: GatewayModel[] | null): ModelSaveCheck {
+  if (typeof saved !== "string" || !saved.trim()) {
+    return { ok: false, message: "Pick an AI model for your chatbot." };
+  }
+  const model = normalizeModel(saved);
+  if (!models || models.some((m) => m.id === model)) return { ok: true, model };
+  return {
+    ok: false,
+    message: `"${model}" isn't an AI model your chatbot can use. Pick one from the list.`,
+  };
+}
+
+/** A context window as the picker shows it: 128000 → "128k", 1048576 → "1M". */
+export function formatContext(tokens: number | null): string | null {
+  if (!tokens) return null;
+  if (tokens >= 1_000_000) return `${+(tokens / 1_000_000).toFixed(1)}M`;
+  if (tokens >= 1000) return `${Math.round(tokens / 1000)}k`;
+  return String(tokens);
+}
+
+/** A price per 1M tokens as the picker shows it: 2.5 → "$2.50", 0.075 → "$0.075". */
+export function formatPrice(perMillion: number | null): string | null {
+  if (perMillion === null) return null;
+  if (perMillion === 0) return "free";
+  if (perMillion >= 0.1) return `$${perMillion.toFixed(2)}`;
+  return `$${+perMillion.toPrecision(2)}`;
 }

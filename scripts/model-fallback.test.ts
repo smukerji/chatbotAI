@@ -11,8 +11,8 @@ import { FALLBACK_MODEL } from "../src/agents/gateway-models.ts";
 
 type Req = { model: string; toolChoice?: string; tools?: string[] };
 
-test("the fallback is gpt-4.1", () => {
-  assert.equal(FALLBACK_MODEL, "openai/gpt-4.1");
+test("the fallback is gpt-4o, which the US region serves", () => {
+  assert.equal(FALLBACK_MODEL, "openai/gpt-4o");
 });
 
 test("a working model is called once and never falls back", async () => {

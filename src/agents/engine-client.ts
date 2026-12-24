@@ -1,6 +1,7 @@
 import { summarizeToolResult } from "./rules";
 import { graphStepFrom } from "./graph-step";
 import { engineStreamTurn, type PendingAction } from "./engine-stream";
+import { engineTurnModel, listGatewayModels } from "./gateway-models";
 
 /**
  * Server-side client for the Torri agent engine (torri-v2). The engine runs the
@@ -245,6 +246,11 @@ type EngineTurnRequest = {
   verifiedPhone?: string;
   /** Website widget: this browser's random visitor id (continuity only, never proof). */
   visitorId?: string;
+  /** The bot's saved model (chatbot-settings.model). The engine answers on it,
+   * through the AI Gateway, instead of its own published model. */
+  model?: string;
+  /** The bot's saved temperature; sent only for a model that accepts one. */
+  temperature?: number | string | null;
 };
 
 /**
@@ -263,6 +269,7 @@ async function postTurn(
   if (!engineEnabled()) return null;
   if ((notLinkedUntil.get(chatbotId) ?? 0) > Date.now()) return null;
   if (engineDownUntil > Date.now()) return null;
+  const model = engineTurnModel(turn.model, turn.temperature, await listGatewayModels());
   for (let attempt = 1; ; attempt++) {
     let r: Response;
     try {
@@ -283,6 +290,8 @@ async function postTurn(
           channel: turn.channel || "web",
           verified_phone: turn.verifiedPhone || "",
           visitor_id: turn.visitorId || "",
+          model: model.model,
+          ...(model.temperature !== undefined ? { temperature: model.temperature } : {}),
         }),
       });
     } catch (err) {

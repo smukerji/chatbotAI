@@ -117,7 +117,9 @@ class MemorySettings(BaseSettings):
 
 # Vercel AI Gateway's openai-compatible endpoint. One key (vck_...) fronts
 # every vendor it proxies; models are addressed as "creator/model" slugs.
-VERCEL_AI_GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1"
+# The US endpoint: the team's access policy requires Regional Hosting, and
+# ai-gateway.vercel.sh answers 403. LLMSettings.VERCEL_BASE_URL overrides it.
+VERCEL_AI_GATEWAY_BASE_URL = "https://us.ai-gateway.vercel.sh/v1"
 
 
 class LLMSettings(BaseSettings):
@@ -160,6 +162,13 @@ class LLMSettings(BaseSettings):
     VERCEL_API_KEY: str | None = Field(
         default=None,
         validation_alias=AliasChoices("LLM_VERCEL_API_KEY", "AI_GATEWAY_API_KEY"),
+    )
+    # Vercel AI Gateway endpoint for PROVIDER=vercel calls only (the Torri app's
+    # per-turn models included); AI_GATEWAY_BASE_URL is the name the app reads.
+    # Unlike GATEWAY_BASE_URL it never reroutes other openai-compatible providers.
+    VERCEL_BASE_URL: str = Field(
+        default=VERCEL_AI_GATEWAY_BASE_URL,
+        validation_alias=AliasChoices("LLM_VERCEL_BASE_URL", "AI_GATEWAY_BASE_URL"),
     )
 
     # Separate from the default chat API_KEY above — used by domain plugins that

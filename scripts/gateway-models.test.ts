@@ -1,6 +1,7 @@
 /**
  * Offline tests for chat models through the Vercel AI Gateway (#122): saved
- * model names, the gateway list filter and the temperature rule. The fixture
+ * model names, the gateway list filter, the temperature rule and the model an
+ * engine turn sends (#125). The fixture
  * is real `/v1/models` entries, trimmed to the fields the app reads.
  *
  *   node --experimental-strip-types --test scripts/gateway-models.test.ts
@@ -9,8 +10,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  checkModelForSave,
+  formatContext,
+  formatPrice,
   DEFAULT_MODEL,
   LEGACY_REPLACEMENT_MODEL,
+  engineTurnModel,
   gatewayApiKey,
   normalizeModel,
   temperatureFor,
@@ -31,8 +36,8 @@ test("a gateway name is kept as it is", () => {
   assert.equal(normalizeModel("openai/o3-mini"), "openai/o3-mini");
 });
 
-test("old names the gateway can't run with tools move to gpt-4.1", () => {
-  assert.equal(LEGACY_REPLACEMENT_MODEL, "openai/gpt-4.1");
+test("old names the gateway can't run move to gpt-4o", () => {
+  assert.equal(LEGACY_REPLACEMENT_MODEL, "openai/gpt-4o");
   for (const saved of [
     "gpt-3.5-turbo",
     "gpt-3.5-turbo-0125",
@@ -47,13 +52,19 @@ test("old names the gateway can't run with tools move to gpt-4.1", () => {
     "o3-2025-04-16",
     "o4-mini",
     "o4-mini-2025-04-16",
+    // Not served in the US region the gateway is pinned to.
+    "gpt-4.1",
+    "gpt-4.1-mini",
+    "gpt-4.1-nano",
+    "gpt-4.1-2025-04-14",
+    "gpt-4.1-mini-2025-04-14",
   ]) {
-    assert.equal(normalizeModel(saved), "openai/gpt-4.1", saved);
+    assert.equal(normalizeModel(saved), "openai/gpt-4o", saved);
   }
 });
 
 test("other bare names get the openai/ prefix", () => {
-  for (const saved of ["gpt-4o", "gpt-4o-mini", "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "gpt-5", "gpt-5-mini", "gpt-5.5", "o3-mini"]) {
+  for (const saved of ["gpt-4o", "gpt-4o-mini", "gpt-5", "gpt-5-mini", "gpt-5.5", "o3-mini"]) {
     assert.equal(normalizeModel(saved), `openai/${saved}`, saved);
   }
   // Names that only start like a legacy one are not legacy.
@@ -120,6 +131,68 @@ test("temperature is sent only to a listed model that accepts it", () => {
   assert.equal(temperatureFor(undefined, 0.3), undefined);
   // Nothing usable saved.
   for (const saved of [undefined, null, "", "warm", NaN]) assert.equal(temperatureFor(takes, saved), undefined);
+});
+
+test("an engine turn sends the gateway name, and a temperature only where it's accepted (#125)", () => {
+  const models = toGatewayModels(fixture);
+  assert.deepEqual(engineTurnModel("gpt-4o", 0.3, models), { model: "openai/gpt-4o", temperature: 0.3 });
+  assert.deepEqual(engineTurnModel("google/gemini-3.8-flash", "0.5", models), {
+    model: "google/gemini-3.8-flash",
+    temperature: 0.5,
+  });
+  // claude-sonnet-5.6's gateway entry says temperature: false.
+  assert.deepEqual(engineTurnModel("anthropic/claude-sonnet-5.6", 0.3, models), {
+    model: "anthropic/claude-sonnet-5.6",
+  });
+  // Old names and an empty one are normalised, like everywhere else.
+  assert.deepEqual(engineTurnModel("o1", null, models), { model: "openai/gpt-4o" });
+  assert.deepEqual(engineTurnModel(undefined, undefined, models), { model: "openai/gpt-4o" });
+  // No list (gateway unreachable): the model still goes, with no temperature.
+  assert.deepEqual(engineTurnModel("openai/gpt-4.1", 0.3, null), { model: "openai/gpt-4.1" });
+});
+
+test("the save accepts a listed model and stores its gateway name (#124)", () => {
+  const models = toGatewayModels(fixture);
+  assert.deepEqual(checkModelForSave("anthropic/claude-sonnet-5.6", models), { ok: true, model: "anthropic/claude-sonnet-5.6" });
+  // Old names are saved normalised.
+  assert.deepEqual(checkModelForSave("gpt-4o", models), { ok: true, model: "openai/gpt-4o" });
+  assert.deepEqual(checkModelForSave("gpt-4", models), { ok: true, model: "openai/gpt-4o" });
+});
+
+test("the save refuses a model that isn't on the list", () => {
+  const models = toGatewayModels(fixture);
+  for (const saved of ["foo/bar", "openai/gpt-4o-batch", "openai/text-embedding-3-small", "gpt-4o-batch"]) {
+    const check = checkModelForSave(saved, models);
+    assert.equal(check.ok, false, saved);
+    if (!check.ok) {
+      assert.match(check.message, /Pick one from the list/);
+      // The route throws this text; one ending in "not found" would become a 404.
+      assert.doesNotMatch(check.message, /not found$/i);
+    }
+  }
+  for (const saved of ["", "  ", undefined, null, 4]) assert.equal(checkModelForSave(saved, models).ok, false, String(saved));
+});
+
+test("the save goes through when the list can't be fetched", () => {
+  assert.deepEqual(checkModelForSave("foo/bar", null), { ok: true, model: "foo/bar" });
+  assert.deepEqual(checkModelForSave("gpt-4o", null), { ok: true, model: "openai/gpt-4o" });
+  // Nothing to save is still refused.
+  assert.equal(checkModelForSave("", null).ok, false);
+});
+
+test("the picker shows context sizes and prices per 1M tokens", () => {
+  assert.equal(formatContext(128000), "128k");
+  assert.equal(formatContext(1000000), "1M");
+  assert.equal(formatContext(1048576), "1M");
+  assert.equal(formatContext(2500000), "2.5M");
+  assert.equal(formatContext(8192), "8k");
+  assert.equal(formatContext(null), null);
+  assert.equal(formatPrice(2.5), "$2.50");
+  assert.equal(formatPrice(10), "$10.00");
+  assert.equal(formatPrice(0.075), "$0.075");
+  assert.equal(formatPrice(0.04), "$0.04");
+  assert.equal(formatPrice(0), "free");
+  assert.equal(formatPrice(null), null);
 });
 
 test("the gateway key is read from AI_GATEWAY_API_KEY, then VERCEL_AI_API_KEY", () => {

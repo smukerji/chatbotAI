@@ -114,7 +114,8 @@ class AgentRuntime:
         disabled_tools_by_connection: dict[str, set[str]] | None = None,
         llm_provider: str | None = None,
         llm_model: str | None = None,
-        llm_temperature: float = 0.7,
+        llm_temperature: float | None = 0.7,
+        llm_fallback_model: str | None = None,
         inline_tool_overlays: dict[str, ToolRuntimeConfig] | None = None,
         common_agent_enabled: bool | None = None,
         enabled_overrides: dict[str, bool] | None = None,
@@ -126,7 +127,7 @@ class AgentRuntime:
         Cache key includes behavior prompt, the root-only tenant briefing,
         subagent prompt overrides,
         subagent connector-binding overrides, per-connection disabled-tool
-        sets, LLM params, inline-tool overlay fingerprints, common-agent
+        sets, LLM params (fallback model included), inline-tool overlay fingerprints, common-agent
         enablement, and per-subagent enabled/disabled state so admin edits
         take effect on the next turn without a process restart.
         """
@@ -159,7 +160,7 @@ class AgentRuntime:
                 (name, tuple(sorted(tools))) for name, tools in (interrupt_overrides or {}).items()
             )
         )
-        config_key = f"{domain}:r{live_revision}:{hash((extra_prompt, specialist_prompt, root_prompt, overrides_key, connector_overrides_key, disabled_tools_key, llm_provider, llm_model, llm_temperature, overlay_key, common_agent_enabled, enabled_overrides_key, interrupt_overrides_key))}"
+        config_key = f"{domain}:r{live_revision}:{hash((extra_prompt, specialist_prompt, root_prompt, overrides_key, connector_overrides_key, disabled_tools_key, llm_provider, llm_model, llm_temperature, llm_fallback_model, overlay_key, common_agent_enabled, enabled_overrides_key, interrupt_overrides_key))}"
 
         plugin = domain_registry.resolve(domain)
         if hasattr(plugin, "ensure_ready"):
@@ -221,6 +222,7 @@ class AgentRuntime:
                 provider=llm_provider,
                 model_name=llm_model,
                 temperature=llm_temperature,
+                fallback_model=llm_fallback_model,
                 checkpointer=self._memory.checkpointer,
                 store=self._memory.store,
                 extra_prompt=extra_prompt,

@@ -9,9 +9,11 @@ from uuid import uuid4
 from sqlalchemy import select
 
 from src.agents.execution_plan import create_execution_plan
+from src.agents.model_fallback import FALLBACK_MODEL
 from src.agents.session_tracking import record_chat_message, record_session_turn
 from src.agents.turn import TurnContext, build_turn_context
 from src.connectors.loader import catalog_connection_registry_name, lazy_register_catalog_connection
+from src.core.llm_catalog import VERCEL_PROVIDER
 from src.domains.behavior_prompt import HARNESS_CONVERSATION_STANDARDS
 from src.domains.deployment import deployment_status, live_config
 from src.domains.disabled_tools import build_disabled_tools_by_connection
@@ -37,6 +39,20 @@ class PreparedChatTurn:
     # Kept for callers that branch on a pre-computed answer; Torri v2 has no
     # fast path yet, so this is always None.
     fast_execution: Any | None = None
+
+
+@dataclass(frozen=True)
+class TurnModel:
+    """A model chosen for one turn instead of the published snapshot's `llm`
+    model: the Torri app sends its bot's model with every message (chatbotAI
+    #125), so the owner's Settings apply on the next message with no publish.
+    Always a Vercel AI Gateway name ("anthropic/claude-sonnet-5.6"); a failed
+    call is retried on the fallback model (see agents/model_fallback.py)."""
+
+    model: str
+    temperature: float | None = None
+    """None sends no temperature: the model doesn't accept one."""
+    provider: str = VERCEL_PROVIDER
 
 
 def behavior_prompt_from_snapshot(snapshot: dict[str, Any]) -> str:
@@ -77,8 +93,10 @@ async def prepare_published_chat_turn(
     runtime: AgentRuntime,
     snapshot_override: dict[str, Any] | None = None,
     revision_override: int | None = None,
+    turn_model: TurnModel | None = None,
 ) -> PreparedChatTurn:
-    """Resolve one new turn against immutable live configuration and live credentials."""
+    """Resolve one new turn against immutable live configuration and live credentials.
+    `turn_model` replaces the snapshot's model for this turn's agent and plan."""
     session_id = request.session_id or str(uuid4())
     request.user_id = user_id
     definition = getattr(domain_registry.resolve(request.domain), "_definition", None)
@@ -96,7 +114,9 @@ async def prepare_published_chat_turn(
     snapshot = snapshot_override or live_config(deployment.live_snapshot)
     live_revision = revision_override if revision_override is not None else deployment.live_revision
 
-    agent = await _published_agent(runtime, request.domain, session, snapshot, live_revision)
+    agent = await _published_agent(
+        runtime, request.domain, session, snapshot, live_revision, turn_model
+    )
     context = await build_turn_context(
         request,
         runtime=runtime,
@@ -104,7 +124,9 @@ async def prepare_published_chat_turn(
         session_id=session_id,
         user_message_id=user_message_id,
     )
-    plan = await _execution_plan(session, request, session_id, snapshot.get("llm") or {}, definition)
+    plan = await _execution_plan(
+        session, request, session_id, _turn_llm(snapshot, turn_model), definition
+    )
     return PreparedChatTurn(agent, context, session_id, user_message_id, plan)
 
 
@@ -132,12 +154,23 @@ async def _record_user_input(
         )
 
 
+def _turn_llm(snapshot: dict[str, Any], turn_model: TurnModel | None) -> dict[str, Any]:
+    """The snapshot's `llm` settings, with this turn's model in place of its own."""
+    llm = dict(snapshot.get("llm") or {})
+    if turn_model is not None:
+        llm["model_provider"] = turn_model.provider
+        llm["model_name"] = turn_model.model
+        llm["temperature"] = turn_model.temperature
+    return llm
+
+
 async def _published_agent(
     runtime: AgentRuntime,
     domain: str,
     session: AsyncSession,
     snapshot: dict[str, Any],
     live_revision: int,
+    turn_model: TurnModel | None = None,
 ) -> Any:
     connector_overrides = {
         item["subagent_name"]: SubagentConnectorRef(
@@ -150,7 +183,7 @@ async def _published_agent(
             session,
             catalog_connection_registry_name(domain, ref.catalog_entry_id, ref.connection_id),
         )
-    llm = snapshot.get("llm") or {}
+    llm = _turn_llm(snapshot, turn_model)
     definition = getattr(domain_registry.resolve(domain), "_definition", None)
     common_agent_enabled = (
         bool(snapshot["common_agent_enabled"])
@@ -178,7 +211,10 @@ async def _published_agent(
         ),
         llm_provider=llm.get("model_provider"),
         llm_model=llm.get("model_name"),
-        llm_temperature=float(llm.get("temperature", 0.7)),
+        llm_temperature=turn_model.temperature
+        if turn_model is not None
+        else float(llm.get("temperature", 0.7)),
+        llm_fallback_model=FALLBACK_MODEL if turn_model is not None else None,
         inline_tool_overlays={
             item["tool_name"]: ToolRuntimeConfig(
                 enabled=bool(item.get("enabled", True)), config=dict(item.get("config") or {})
@@ -207,7 +243,11 @@ async def _execution_plan(
     del definition  # reserved for per-domain planner policy
     if request.message:
         return await create_execution_plan(
-            request.message, provider=llm.get("model_provider"), model_name=llm.get("model_name")
+            request.message,
+            provider=llm.get("model_provider"),
+            model_name=llm.get("model_name"),
+            # A turn model with no temperature doesn't accept one.
+            temperature=0 if llm.get("temperature", 0) is not None else None,
         )
     if request.resume:
         return (

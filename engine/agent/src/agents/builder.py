@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from typing import Any
 
     from deepagents.backends import BackendProtocol
+    from langchain.agents.middleware import AgentMiddleware
     from langchain_core.language_models.chat_models import BaseChatModel
     from langgraph.checkpoint.base import BaseCheckpointSaver
     from langgraph.store.base import BaseStore
@@ -114,13 +115,33 @@ def _root_scope_prompt(domain: str, extra_prompt: str = "", root_prompt: str = "
     return prompt
 
 
+def _fallback_middleware(
+    domain: str,
+    provider: str | None,
+    model_name: str | None,
+    fallback_model: str | None,
+    temperature: float | None,
+) -> AgentMiddleware[Any, Any, Any] | None:
+    """The fallback middleware for an agent, or None when there is nothing to
+    fall back to (no fallback asked for, or the model already is it)."""
+    if not fallback_model or fallback_model == model_name:
+        return None
+    from src.agents.model_fallback import LoggedModelFallback
+
+    backup = get_chat_model(
+        provider, fallback_model, temperature=temperature if temperature is not None else 0.7
+    )
+    return LoggedModelFallback(backup, domain=domain)
+
+
 def build_agent(
     plugin: DomainPlugin,
     *,
     model: str | BaseChatModel | None = None,
     provider: str | None = None,
     model_name: str | None = None,
-    temperature: float = 0.7,
+    temperature: float | None = 0.7,
+    fallback_model: str | None = None,
     checkpointer: BaseCheckpointSaver[str] | None = None,
     store: BaseStore | None = None,
     extra_prompt: str = "",
@@ -138,6 +159,10 @@ def build_agent(
     (deepagents resolves strings itself via its own init_chat_model call), so
     prefer provider/model_name or a constructed model over a raw string
     whenever a provider needs an explicit key.
+
+    fallback_model: a model name on the same provider that a failed model call
+    is retried on, by the root agent and by every declared subagent (a Torri
+    app turn on the owner's chosen gateway model; see model_fallback.py).
     """
     config = plugin.config()
     root_tools = list(plugin.tools())
@@ -146,16 +171,36 @@ def build_agent(
     # its own separate stack from _build_subagent in generic_plugin.py.
     middleware = agent_middleware(plugin.middleware(), config.guardrails, root_tools)
 
+    subagents = list(plugin.subagents())
+    fallback = _fallback_middleware(plugin.name, provider, model_name, fallback_model, temperature)
+    if fallback is not None:
+        middleware.append(fallback)
+        # deepagents gives a declared subagent only its own middleware, not the
+        # root's. A compiled subagent ("runnable") has its graph already built.
+        subagents = [
+            sub
+            if "runnable" in sub
+            else {**sub, "middleware": [*sub.get("middleware", []), fallback]}
+            for sub in subagents
+        ]
+
     resolved_model: str | BaseChatModel = (
         model
         if model is not None
-        else get_chat_model(provider, model_name, temperature=temperature)
+        else get_chat_model(
+            provider,
+            model_name,
+            temperature=temperature,
+            # One retry on the chosen model, then the fallback: an outage costs
+            # the customer seconds, not a minute.
+            **({"max_retries": 1} if fallback is not None else {}),
+        )
     )
 
     return create_deep_agent(
         model=resolved_model,
         tools=list(plugin.tools()),
-        subagents=list(plugin.subagents()),
+        subagents=subagents,
         middleware=middleware,
         system_prompt=_root_scope_prompt(
             plugin.name,

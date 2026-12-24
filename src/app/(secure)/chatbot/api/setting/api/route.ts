@@ -8,6 +8,7 @@ import { authOptions } from "../../../../../api/auth/[...nextauth]/route";
 import { getServerSession } from "next-auth";
 import { syncBotOnEngine } from "@/agents/engine-link";
 import { voiceModeSetting } from "@/voice/settings";
+import { checkModelForSave, listGatewayModels } from "@/agents/gateway-models";
 
 module.exports = apiHandler({
   POST: retriveChatbotSettings,
@@ -147,9 +148,21 @@ async function updateChatbotSettings(request: NextRequest) {
       voiceMode,
     } = body;
 
+    /// the model is stored as its gateway name, and only one the AI Gateway
+    /// lists can be saved; if the list can't be fetched the save goes
+    /// through, and the model is checked again when a reply is made (#124)
+    let savedModel: string | undefined;
+    if (model !== undefined) {
+      const models = await listGatewayModels();
+      const check = checkModelForSave(model, models);
+      if (!check.ok) throw check.message; /// a string error is a 400
+      if (!models) console.warn(`[settings] model list unavailable, saving ${check.model} for ${chatbotId} unchecked`);
+      savedModel = check.model;
+    }
+
     /// extract only the field that need to be updated
     const updateFields = {
-      ...(model !== undefined && { model }),
+      ...(savedModel !== undefined && { model: savedModel }),
       ...(visibility !== undefined && { visibility }),
       ...(temperature !== undefined && { temperature }),
       ...(numberOfCharacterTrained !== undefined && {
@@ -195,9 +208,9 @@ async function updateChatbotSettings(request: NextRequest) {
     };
     const collection = db.collection("chatbot-settings");
 
-    /// Responses API is stateless — model/instructions/temperature are passed per-request
-    /// from MongoDB. No OpenAI assistant object to sync. Just update MongoDB.
-    /// update the name
+    /// Nothing outside MongoDB to update for the model, instructions or
+    /// temperature: the in-app agent reads them from these settings on every
+    /// reply. Instruction changes are copied to the engine below.
     await collection.updateOne(
       {
         userId: userId,

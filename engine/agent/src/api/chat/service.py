@@ -14,7 +14,7 @@ from src.agents.session_tracking import record_chat_message
 from src.agents.turn import NoResumePendingError, PendingHumanReviewError
 from src.api.chat.exceptions import ChatTurnAwaitingApproval
 from src.api.chat.streaming import start_chat_stream, start_fast_chat_stream, stream_turn
-from src.api.chat.turn_setup import PreparedChatTurn, prepare_published_chat_turn
+from src.api.chat.turn_setup import PreparedChatTurn, TurnModel, prepare_published_chat_turn
 from src.domains.loader import register_db_domain
 from src.domains.registry import UnknownDomainError, domain_registry
 from src.models.domain import Domain
@@ -61,6 +61,7 @@ async def run_domain_chat(
     runtime: AgentRuntime,
     snapshot_override: dict[str, Any] | None = None,
     revision_override: int | None = None,
+    turn_model: TurnModel | None = None,
 ) -> ChatResponse | StreamingResponse:
     """Run one transport-neutral published-domain turn.
 
@@ -96,6 +97,7 @@ async def run_domain_chat(
             runtime=runtime,
             snapshot_override=snapshot_override,
             revision_override=revision_override,
+            turn_model=turn_model,
         )
     except UnknownDomainError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

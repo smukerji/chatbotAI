@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 from uuid import NAMESPACE_URL, uuid5
 
+import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -37,7 +38,10 @@ from src.models.domain import Domain
 from src.schemas.chat import ChatResponse
 
 if TYPE_CHECKING:
+    from src.api.chat.turn_setup import TurnModel
     from src.schemas.chat import ChatRequest
+
+log = structlog.get_logger(__name__)
 
 
 async def require_engine_key(x_engine_key: Annotated[str | None, Header()] = None) -> None:
@@ -452,6 +456,17 @@ class AppTurnRequest(BaseModel):
     visitor_id: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9-]*$")
     """Website widget only: a random id the widget keeps in the visitor's browser. Links
     that browser's chats for continuity; never proof of who is writing."""
+    model: str | None = Field(
+        default=None,
+        max_length=128,
+        pattern=r"^[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._:-]*$",
+    )
+    """The bot's model as a Vercel AI Gateway name ("anthropic/claude-sonnet-5.6"), sent
+    with every turn so the owner's Settings apply on the next message. Without it the
+    turn runs on the published snapshot's model. The app checks the name on save; an
+    unknown one falls back to openai/gpt-4o when it fails."""
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    """Only with `model`, and only when that model accepts a temperature."""
 
 
 def app_session_id(bot_id: str, thread_id: str) -> str:
@@ -459,9 +474,42 @@ def app_session_id(bot_id: str, thread_id: str) -> str:
     return str(uuid5(NAMESPACE_URL, f"torri-app:{bot_id}:{thread_id}"))
 
 
+def _gateway_key_set() -> bool:
+    """Whether a Vercel AI Gateway key is configured (api_key_for("vercel") without its
+    per-call logging)."""
+    import os
+
+    from src.core.config import get_llm_settings
+
+    settings = get_llm_settings()
+    return bool(
+        settings.VERCEL_API_KEY
+        or os.environ.get("AI_GATEWAY_API_KEY")
+        or (settings.API_KEY and (settings.PROVIDER or "").lower() == "vercel")
+    )
+
+
+def _turn_model(bot_id: str, domain: Domain, body: AppTurnRequest) -> TurnModel | None:
+    """The model this turn runs on instead of the snapshot's: the one the app sent,
+    but only for the agent the app set up itself (PUT /concierge, served through the
+    bot's torri-app connector). An agent the engine manages itself (linked with PUT
+    /link) keeps its own published model."""
+    from src.api.chat.turn_setup import TurnModel
+    from src.connectors.torri_app import connector_name
+
+    if not body.model or domain.connector != connector_name(domain.name):
+        return None
+    if not _gateway_key_set():
+        # Without the key every gateway call fails, the fallback included.
+        log.warning("app_turn_model_ignored", bot_id=bot_id, model=body.model, reason="no AI_GATEWAY_API_KEY")
+        return None
+    log.info("app_turn_model", bot_id=bot_id, domain=domain.name, model=body.model)
+    return TurnModel(model=body.model, temperature=body.temperature)
+
+
 async def _prepare_app_turn(
     bot_id: str, body: AppTurnRequest, session: SessionDep, *, stream: bool
-) -> ChatRequest:
+) -> tuple[ChatRequest, TurnModel | None]:
     """Everything before an app turn runs, shared by /chat and /chat/stream so both
     give the same status codes (422 for a bad body, 404 "bot not linked") and both
     set the turn identity and remember the customer."""
@@ -490,7 +538,7 @@ async def _prepare_app_turn(
             session_id=app_session_id(bot_id, body.thread_id),
             visitor_id=visitor_id,
         )
-    return ChatRequest(
+    chat_request = ChatRequest(
         message=body.message,
         session_id=app_session_id(bot_id, body.thread_id),
         domain=domain.name,
@@ -501,10 +549,15 @@ async def _prepare_app_turn(
         supersede_pending_approval=body.message is not None,
         stream=stream,
     )
+    return chat_request, _turn_model(bot_id, domain, body)
 
 
 async def _run_app_turn(
-    bot_id: str, chat_request: ChatRequest, session: SessionDep, request: Request
+    bot_id: str,
+    chat_request: ChatRequest,
+    session: SessionDep,
+    request: Request,
+    turn_model: TurnModel | None = None,
 ) -> ChatResponse | StreamingResponse:
     """Run a prepared app turn as the bot's public guest. Raises
     ChatTurnAwaitingApproval while the thread still waits on the owner."""
@@ -516,6 +569,7 @@ async def _run_app_turn(
         actor=PublicDomainUser(f"torri-app:{bot_id}", chat_request.domain),
         session=session,
         runtime=request.app.state.agent_runtime,
+        turn_model=turn_model,
     )
 
 
@@ -529,9 +583,9 @@ async def app_turn(
     as in the app. 404 = this bot is not on the engine."""
     from src.api.chat.exceptions import ChatTurnAwaitingApproval
 
-    chat_request = await _prepare_app_turn(bot_id, body, session, stream=False)
+    chat_request, turn_model = await _prepare_app_turn(bot_id, body, session, stream=False)
     try:
-        response = await _run_app_turn(bot_id, chat_request, session, request)
+        response = await _run_app_turn(bot_id, chat_request, session, request, turn_model)
     except ChatTurnAwaitingApproval as exc:
         return {"reply": "", "pending_actions": exc.action_requests, "timeline": []}
     if not isinstance(response, ChatResponse):  # never streamed here
@@ -562,11 +616,11 @@ async def app_turn_stream(
     from src.api.chat.exceptions import ChatTurnAwaitingApproval
     from src.api.chat.service import latest_timeline
 
-    chat_request = await _prepare_app_turn(bot_id, body, session, stream=True)
+    chat_request, turn_model = await _prepare_app_turn(bot_id, body, session, stream=True)
     session_id = chat_request.session_id or ""
     headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
     try:
-        response = await _run_app_turn(bot_id, chat_request, session, request)
+        response = await _run_app_turn(bot_id, chat_request, session, request, turn_model)
     except ChatTurnAwaitingApproval as exc:
         return StreamingResponse(
             awaiting_approval_events(exc.action_requests, session_id=session_id),
