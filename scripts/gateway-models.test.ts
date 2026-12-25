@@ -17,6 +17,7 @@ import {
   LEGACY_REPLACEMENT_MODEL,
   engineTurnModel,
   gatewayApiKey,
+  listGatewayModels,
   normalizeModel,
   temperatureFor,
   toGatewayModels,
@@ -95,6 +96,53 @@ test("a model whose tools can't be forced is dropped", () => {
   const entry = fixture.data.find((m: any) => m.id === "openai/gpt-4o");
   const noChoice = { ...entry, id: "x/no-choice", supported_parameters: entry.supported_parameters.filter((p: string) => p !== "tool_choice") };
   assert.deepEqual(toGatewayModels({ data: [noChoice] }), []);
+});
+
+test("a model the team's gateway settings block is dropped", () => {
+  const entry = fixture.data.find((m: any) => m.id === "openai/gpt-4o");
+  const as = (id: string, model_eligibility?: object) => ({ ...entry, id, ...(model_eligibility && { model_eligibility }) });
+  const data = [
+    as("x/eligible", { status: "eligible" }),
+    as("x/blocked", { status: "ineligible", category: "policy", reason: "zero_data_retention" }),
+    as("x/unknown", { status: "unknown" }),
+    as("x/unmarked"), // the public list, fetched without a key
+  ];
+  assert.deepEqual(toGatewayModels({ data }).map((m) => m.id), ["x/eligible", "x/unmarked"]);
+});
+
+test("a model that fails forced tool calls is dropped even when eligible", () => {
+  const entry = fixture.data.find((m: any) => m.id === "openai/gpt-4o");
+  const llama = { ...entry, id: "meta/llama-3.3-70b", model_eligibility: { status: "eligible" } };
+  assert.deepEqual(toGatewayModels({ data: [llama] }), []);
+});
+
+test("the list asks for this team's availability with the key, and only OpenAI's models without one", async () => {
+  const saved = { a: process.env.AI_GATEWAY_API_KEY, v: process.env.VERCEL_AI_API_KEY, fetch: globalThis.fetch, now: Date.now };
+  const calls: { url: string; auth?: string }[] = [];
+  globalThis.fetch = (async (url: string, init: any) => {
+    calls.push({ url, auth: init.headers.Authorization });
+    return Response.json(fixture);
+  }) as any;
+  try {
+    delete process.env.VERCEL_AI_API_KEY;
+    process.env.AI_GATEWAY_API_KEY = "a-key";
+    assert.ok((await listGatewayModels())?.some((m) => m.provider === "anthropic"));
+    assert.match(calls[0].url, /\/models\?include_availability$/);
+    assert.equal(calls[0].auth, "Bearer a-key");
+    // Past the hour's cache.
+    Date.now = () => saved.now() + 2 * 60 * 60 * 1000;
+    delete process.env.AI_GATEWAY_API_KEY;
+    assert.deepEqual((await listGatewayModels())?.map((m) => m.id), ["openai/gpt-4o", "openai/gpt-4.1"]);
+    assert.match(calls[1].url, /\/models$/);
+    assert.equal(calls[1].auth, undefined);
+  } finally {
+    globalThis.fetch = saved.fetch;
+    Date.now = saved.now;
+    for (const [name, value] of [["AI_GATEWAY_API_KEY", saved.a], ["VERCEL_AI_API_KEY", saved.v]] as const) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
 });
 
 test("each model carries its name, provider, context, prices and temperature support", () => {

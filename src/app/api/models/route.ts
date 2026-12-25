@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
  * GET /api/models
  * The AI Gateway models a chatbot can run on, for the Settings → "Model &
  * instructions" picker (#124): id, name, provider, context window, prices
- * per 1M tokens and whether it accepts a temperature. The list is the
- * gateway's public one, cached on the server for an hour. 503 when it
- * can't be fetched, so the picker can say so.
+ * per 1M tokens and whether it accepts a temperature. Only models this
+ * team's gateway settings allow are listed, cached on the server for an
+ * hour. 503 when the list can't be fetched, so the picker can say so.
  */
 export async function GET() {
   const models = await listGatewayModels();

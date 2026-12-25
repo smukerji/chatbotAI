@@ -84,10 +84,34 @@ function perMillion(price: unknown): number | null {
 }
 
 /**
+ * Models the gateway lists with `tool_choice` and calls eligible, but that
+ * failed every forced tool call when tried on 2026-12-25. The gateway's list
+ * has nothing to tell them apart by.
+ */
+const CANNOT_FORCE_TOOLS = new Set([
+  // 400: no tool use, or no forced tool choice
+  "deepseek/deepseek-r1",
+  "meta/llama-3.1-70b",
+  "meta/llama-3.1-8b",
+  "meta/llama-3.3-70b",
+  "meta/llama-4-maverick",
+  "meta/llama-4-scout",
+  // 400: tools need xAI beta access
+  "spacexai/grok-4.20-multi-agent",
+  "spacexai/grok-4.20-multi-agent-beta",
+  // Answer in text and ignore the forced tool
+  "nvidia/nemotron-nano-12b-v2-vl",
+  "nvidia/nemotron-nano-9b-v2",
+  "openai/gpt-oss-safeguard-120b",
+]);
+
+/**
  * The models that can run the agent, from a `/v1/models` response. The agent
  * forces tool calls (`toolChoice: "required"`) and hands work to subagents
  * through a tool, so a model without tool choice can't run it. `-batch`
- * entries are the same model on the slow batch API.
+ * entries are the same model on the slow batch API. When the response says
+ * which models this team may use (`model_eligibility`, see
+ * listGatewayModels), only the eligible ones are kept.
  */
 export function toGatewayModels(response: unknown): GatewayModel[] {
   const data = (response as { data?: unknown })?.data;
@@ -96,7 +120,8 @@ export function toGatewayModels(response: unknown): GatewayModel[] {
   for (const m of data) {
     if (!m || typeof m !== "object") continue;
     const id = typeof m.id === "string" ? m.id : "";
-    if (!id || id.endsWith("-batch")) continue;
+    if (!id || id.endsWith("-batch") || CANNOT_FORCE_TOOLS.has(id)) continue;
+    if (m.model_eligibility && m.model_eligibility.status !== "eligible") continue;
     if (m.type !== "language") continue;
     if (!Array.isArray(m.tags) || !m.tags.includes("tool-use")) continue;
     if (!Array.isArray(m.supported_parameters) || !m.supported_parameters.includes("tool_choice")) continue;
@@ -150,6 +175,10 @@ let inflight: Promise<GatewayModel[] | null> | null = null;
 
 /**
  * The gateway's models that can run the agent, cached in memory for an hour.
+ * With the key, `include_availability` makes the gateway mark each model as
+ * eligible or not under the team's own settings (data retention, providers,
+ * allowlist), so a blocked model is never offered. Without a key the app
+ * calls OpenAI directly (chat-model.ts), so only OpenAI's models are listed.
  * Null when the list can't be fetched and nothing is cached; an expired list
  * is still returned when a refresh fails.
  */
@@ -157,9 +186,16 @@ export async function listGatewayModels(): Promise<GatewayModel[] | null> {
   if (cached && Date.now() - cached.at < LIST_TTL_MS) return cached.models;
   inflight ??= (async () => {
     try {
-      const res = await fetch(`${GATEWAY_BASE_URL}/models`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      const key = gatewayApiKey();
+      const res = await fetch(`${GATEWAY_BASE_URL}/models${key ? "?include_availability" : ""}`, {
+        headers: key ? { Authorization: `Bearer ${key}` } : {},
+        // Next would otherwise keep its own copy, and one key's answer.
+        cache: "no-store",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const models = toGatewayModels(await res.json());
+      const listed = toGatewayModels(await res.json());
+      const models = key ? listed : listed.filter((m) => m.id.startsWith("openai/"));
       if (!models.length) throw new Error("no usable models in the response");
       cached = { at: Date.now(), models };
       return models;

@@ -133,6 +133,8 @@ function Model({ chatbotId }: any) {
   const instruction: string = botSettings?.instruction ?? "";
 
   const selected = models?.find((m) => m.id === model) ?? null;
+  /// saved earlier, but not a model the bot can run on now
+  const unavailable = Boolean(models) && !selected;
   /// hidden only when the list says the model refuses a temperature
   const acceptsTemperature = selected?.acceptsTemperature ?? true;
 
@@ -167,13 +169,14 @@ function Model({ chatbotId }: any) {
             .sort((a, b) => a.name.localeCompare(b.name))
             .map((m) => ({
               value: m.id,
-              label: m.name,
+              label: unavailable && m.id === model ? `${m.name} (not available)` : m.name,
+              disabled: unavailable && m.id === model,
               search: `${m.name} ${m.id} ${label}`.toLowerCase(),
               model: m,
             })),
         };
       });
-  }, [models, model, selected]);
+  }, [models, model, selected, unavailable]);
 
   const updateSettings = async () => {
     const res = await fetch(
@@ -256,13 +259,15 @@ function Model({ chatbotId }: any) {
             }}
             listHeight={360}
             /// the virtual list scrolls in jerky steps with these taller rows;
-            /// ~270 plain rows scroll smoothly with the browser's own scrolling
+            /// ~150 plain rows scroll smoothly with the browser's own scrolling
             virtual={false}
             onChange={(e) => botSettingContext?.handleChange("model")(e)}
           />
           <span className="st-help">
             {models === null
               ? `${model} · The model list couldn't be loaded. You can still save.`
+              : unavailable
+              ? "This model isn't available right now. Pick another one to save your changes."
               : [model, selected && modelFacts(selected)].filter(Boolean).join(" · ")}
           </span>
         </div>
