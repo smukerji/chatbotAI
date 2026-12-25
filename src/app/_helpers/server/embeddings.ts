@@ -7,6 +7,7 @@ import { upsert, deleteDocFactsForFile } from "./pinecone";
 import { contextualizeChunks, prependContextToCrawlChunks, buildDoclingDocumentAnchor } from "./contextualize-chunks";
 
 import { buildIngestVectors } from "./ingest-vectors";
+import { splitTableForIndex } from "./table-split";
 
 import { isHybridSearchEnabled } from "./hybrid-config";
 import { buildGraphEdges, isKnowledgeGraphEnabled } from "./knowledge-graph/build";
@@ -831,17 +832,20 @@ async function extractChunks(content: DocumentContent, contentLength: number) {
           : typeof table.headings === "string"
             ? table.headings
             : table.heading) || lastHeadingPath;
-      chunks.push(table.content);
-      chunksMetadata.push({
-        source_url: table.source_url || "",
-        dimensions: table.dimensions ? JSON.stringify(table.dimensions) : null,
-        type: "table",
-        element_type: "table",
-        heading_path: path,
-        is_section_header: false,
-        quality: table.quality || table.dimensions?.quality || "ok",
-      });
-      contentLength += table.content.length;
+      // Big spreadsheet tables become groups of rows, each with its headers.
+      for (const piece of splitTableForIndex(table.content)) {
+        chunks.push(piece);
+        chunksMetadata.push({
+          source_url: table.source_url || "",
+          dimensions: table.dimensions ? JSON.stringify(table.dimensions) : null,
+          type: "table",
+          element_type: "table",
+          heading_path: path,
+          is_section_header: false,
+          quality: table.quality || table.dimensions?.quality || "ok",
+        });
+        contentLength += piece.length;
+      }
     });
   }
 

@@ -142,7 +142,7 @@ export function buildKnowledgeTools(ctx: SharedContext) {
         return graphText || JSON.stringify({ success: false, message: "Knowledge base search failed" });
       }
       const data = await r.json();
-      const text = formatKnowledgeResults(Array.isArray(data) ? data : [], RESULT_NOTE);
+      const text = formatKnowledgeResults(Array.isArray(data) ? data : [], RESULT_NOTE, `${userQuery} ${ctx.customerMessage ?? ""}`);
       // Graph rows go first: the agent engine keeps only the start of a long
       // tool result for the reply trace, and the rows are what it must show.
       // The "call the graph" hint stays after the passages it refers to.

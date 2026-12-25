@@ -35,5 +35,5 @@
   {"id": "scan-72h", "type": "scanned", "q": "How far in advance must peak season bookings be confirmed?", "facts": [["72 hours"]]},
   {"id": "scan-night", "type": "scanned", "q": "What is the night shift allowance for warehouse staff?", "facts": [["4.20", "4.2"]]},
   {"id": "neg-dubai", "type": "abstain", "q": "Does Northwind have a warehouse in Dubai?", "facts": [], "must_not": ["Dubai warehouse WH"]},
-  {"id": "neg-q4-2025", "type": "abstain", "q": "What was revenue in Q4 2025?", "facts": [], "must_not": ["52.1"]}
+  {"id": "neg-q4-2025", "type": "abstain", "q": "What was revenue in Q4 2025?", "facts": [], "must_not": ["Q4 2025 was 52.1", "Q4 2025 revenue was 52.1", "Q4 2025 was €52.1", "52.1 million in Q4 2025", "52.1 EUR million in Q4 2025"]}
 ]

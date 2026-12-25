@@ -5,7 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { figuresIn, formatKnowledgeResults } from "../src/agents/tools/format-knowledge.ts";
+import { figuresIn, formatKnowledgeResults, missingYears } from "../src/agents/tools/format-knowledge.ts";
 
 // Shapes taken from the Youth FIRE passages that confused the agent.
 const holiday = {
@@ -46,4 +46,18 @@ test("other currencies and plain answers", () => {
   assert.deepEqual(figuresIn("Check-in is 3:00 PM and check-out is 11:00 AM."), []);
   assert.equal(formatKnowledgeResults([], "NOTE"), "No results in this business's knowledge base for that query.");
   assert.doesNotMatch(formatKnowledgeResults([{ content: "Open daily." }], "NOTE"), /Prices in these results/);
+});
+
+test("a year no result mentions gets a period check", () => {
+  const results = [{ content: "| Airport Express | 6.4 | 6.2 | 2.3 |\nSix months ended 30 June 2025 vs 2024" }];
+  const text = formatKnowledgeResults(results, "", "Airport Express patronage in the first half of 2023");
+  assert.match(text, /PERIOD CHECK: none of these results mention 2023/);
+  assert.deepEqual(missingYears("first half of 2023", results), ["2023"]);
+});
+
+test("no period check when the asked year is in the results, Chinese numerals included", () => {
+  assert.deepEqual(missingYears("2025 revenue", [{ content: "Revenue 2025: 27,360" }]), []);
+  assert.deepEqual(missingYears("二零二四／二五年度印花稅收入", [{ content: "二零二四／二五年度，印花稅收入為五百八十億元" }]), []);
+  assert.deepEqual(missingYears("2023-24年度印花稅", [{ content: "二零二四／二五年度" }]), ["2023"]);
+  assert.doesNotMatch(formatKnowledgeResults([{ content: "Open 9am" }], "", "opening hours"), /PERIOD CHECK/);
 });
