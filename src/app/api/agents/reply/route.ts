@@ -27,8 +27,9 @@ export async function POST(req: NextRequest) {
 
     // The bot's own saved model and temperature, not the caller's: this route
     // is public, and a model named in the body would let anyone run someone
-    // else's bot on any gateway model. The body's model is only used for a
-    // bot with no settings saved.
+    // else's bot, or a made-up bot id, on any gateway model. The body's model
+    // is only used for a bot with no settings saved, and only when it comes
+    // from our own WhatsApp server; otherwise such a bot gets the default.
     const settings = await (await clientPromise)
       .db()
       .collection("chatbot-settings")
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
       userId,
       threadId,
       userQuery,
-      model: settings ? settings.model : model,
+      model: settings ? settings.model : trusted ? model : undefined,
       temperature: settings?.temperature,
       channel,
       baseInstruction,
