@@ -198,6 +198,11 @@ const DIRECT_OPENAI_MODELS = new Map<string, { acceptsTemperature: boolean }>([
   ["openai/gpt-6.3-astra", { acceptsTemperature: false }],
 ]);
 
+/** Whether a bot-v1 bot can run on this model (a gateway name). */
+export function isDirectOpenAIModel(id: string): boolean {
+  return DIRECT_OPENAI_MODELS.has(id);
+}
+
 /** The listed models a bot-v1 bot can run on, for the picker. */
 export function directOpenAIModels(models: GatewayModel[]): GatewayModel[] {
   return models.flatMap((m) => {
@@ -216,7 +221,7 @@ export function directOpenAICall(
   savedTemperature: unknown
 ): { model: string; temperature?: number } {
   const chosen = normalizeModel(saved);
-  const id = DIRECT_OPENAI_MODELS.has(chosen) ? chosen : FALLBACK_MODEL;
+  const id = isDirectOpenAIModel(chosen) ? chosen : FALLBACK_MODEL;
   const model = id.slice("openai/".length);
   const direct = DIRECT_OPENAI_MODELS.get(id);
   return direct?.acceptsTemperature ? { model, temperature: temperatureFor(direct, savedTemperature) ?? 0 } : { model };

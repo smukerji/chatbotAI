@@ -1,7 +1,14 @@
 import React, { useContext, useEffect, useMemo, useState } from "react";
 import "./../model/model.scss";
 import { Popconfirm, Select, Slider, message } from "antd";
-import { directOpenAIModels, formatContext, formatPrice, normalizeModel, type GatewayModel } from "@/agents/gateway-models";
+import {
+  directOpenAIModels,
+  formatContext,
+  formatPrice,
+  isDirectOpenAIModel,
+  normalizeModel,
+  type GatewayModel,
+} from "@/agents/gateway-models";
 
 /**
  * The recommended models shown as cards, one per major provider (#124). A
@@ -145,7 +152,7 @@ function Model({ chatbotId, botType }: any) {
   const cards = useMemo(
     () =>
       FEATURED_MODELS.flatMap((card) => {
-        if (!models) return openAIOnly && !card.id.startsWith("openai/") ? [] : [{ ...card }];
+        if (!models) return openAIOnly && !isDirectOpenAIModel(card.id) ? [] : [{ ...card }];
         const entry = models.find((m) => m.id === card.id);
         return entry ? [{ ...card, name: entry.name }] : [];
       }),
