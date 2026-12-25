@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useMemo, useState } from "react";
 import "./../model/model.scss";
 import { Popconfirm, Select, Slider, message } from "antd";
-import { formatContext, formatPrice, normalizeModel, type GatewayModel } from "@/agents/gateway-models";
+import { directOpenAIModels, formatContext, formatPrice, normalizeModel, type GatewayModel } from "@/agents/gateway-models";
 
 /**
  * The recommended models shown as cards, one per major provider (#124). A
@@ -101,7 +101,7 @@ const PRESETS = [
 import { useCookies } from "react-cookie";
 import { ChatbotSettingContext } from "../../../../../../../_helpers/client/Context/ChatbotSettingContext";
 
-function Model({ chatbotId }: any) {
+function Model({ chatbotId, botType }: any) {
   const [cookies, setCookie] = useCookies(["userId"]);
 
   /// get the bot settings context
@@ -115,17 +115,21 @@ function Model({ chatbotId }: any) {
   // );
 
   /// the gateway's models: undefined while loading, null when unavailable
-  const [models, setModels] = useState<GatewayModel[] | null | undefined>(undefined);
+  const [listed, setListed] = useState<GatewayModel[] | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
     fetch(`${process.env.NEXT_PUBLIC_WEBSITE_URL}api/models`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => !cancelled && setModels(Array.isArray(data?.models) ? data.models : null))
-      .catch(() => !cancelled && setModels(null));
+      .then((data) => !cancelled && setListed(Array.isArray(data?.models) ? data.models : null))
+      .catch(() => !cancelled && setListed(null));
     return () => {
       cancelled = true;
     };
   }, []);
+
+  /// old bots (bot-v1) call OpenAI directly, so they get only its models (#126)
+  const openAIOnly = botType !== "bot-v2";
+  const models = useMemo(() => (listed && openAIOnly ? directOpenAIModels(listed) : listed), [listed, openAIOnly]);
 
   /// old bots saved bare OpenAI names: show them as their gateway name
   const model = normalizeModel(botSettings?.model);
@@ -141,11 +145,11 @@ function Model({ chatbotId }: any) {
   const cards = useMemo(
     () =>
       FEATURED_MODELS.flatMap((card) => {
-        if (!models) return [{ ...card }];
+        if (!models) return openAIOnly && !card.id.startsWith("openai/") ? [] : [{ ...card }];
         const entry = models.find((m) => m.id === card.id);
         return entry ? [{ ...card, name: entry.name }] : [];
       }),
-    [models]
+    [models, openAIOnly]
   );
   const onCard = cards.some((c) => c.id === model);
 

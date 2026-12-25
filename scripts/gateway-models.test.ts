@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   checkModelForSave,
+  directOpenAICall,
+  directOpenAIModels,
   formatContext,
   formatPrice,
   DEFAULT_MODEL,
@@ -22,6 +24,7 @@ import {
   temperatureFor,
   toGatewayModels,
 } from "../src/agents/gateway-models.ts";
+import { contextWindowOf } from "../src/app/_helpers/openaiModelContants.ts";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/gateway-models.json", import.meta.url), "utf8"));
 
@@ -226,6 +229,45 @@ test("the save goes through when the list can't be fetched", () => {
   assert.deepEqual(checkModelForSave("gpt-4o", null), { ok: true, model: "openai/gpt-4o" });
   // Nothing to save is still refused.
   assert.equal(checkModelForSave("", null).ok, false);
+});
+
+test("a bot-v1 bot is only offered models OpenAI itself answers on (#126)", () => {
+  const entry = toGatewayModels(fixture).find((m) => m.id === "openai/gpt-4o")!;
+  const as = (id: string) => ({ ...entry, id });
+  const offered = directOpenAIModels([
+    as("openai/gpt-4.1"),
+    as("openai/gpt-5.5"),
+    as("anthropic/claude-sonnet-5.6"),
+    as("google/gemini-3.8-flash"),
+    // Listed by the gateway under openai/, but a 404 on OpenAI's own chat endpoint.
+    as("openai/gpt-4.1-fast"),
+    as("openai/gpt-5.5-pro"),
+    as("openai/gpt-oss-120b"),
+  ]);
+  assert.deepEqual(
+    offered.map((m) => [m.id, m.acceptsTemperature]),
+    // OpenAI refuses a temperature on gpt-5.5, whatever the gateway's entry says.
+    [["openai/gpt-4.1", true], ["openai/gpt-5.5", false]]
+  );
+});
+
+test("bot-v1 chat calls OpenAI with a bare name it can answer on (#126)", () => {
+  assert.deepEqual(directOpenAICall("openai/gpt-4.1", 0.3), { model: "gpt-4.1", temperature: 0.3 });
+  assert.deepEqual(directOpenAICall("gpt-4o", "0.7"), { model: "gpt-4o", temperature: 0.7 });
+  // Old names, nothing saved, another provider and retired models all still answer.
+  for (const saved of ["gpt-3.5-turbo", "gpt-4", undefined, "", "anthropic/claude-sonnet-5.6", "gpt-5", "openai/gpt-4o-fast"]) {
+    assert.deepEqual(directOpenAICall(saved, 0.3), { model: "gpt-4o", temperature: 0.3 }, String(saved));
+  }
+  // No saved temperature means 0, as bot-v1 always did.
+  assert.deepEqual(directOpenAICall("gpt-4o", undefined), { model: "gpt-4o", temperature: 0 });
+  // Sending one here would be a 400.
+  assert.deepEqual(directOpenAICall("openai/gpt-5.5", 0.3), { model: "gpt-5.5" });
+});
+
+test("a model missing from the token table gets 128k, never undefined (#126)", () => {
+  assert.equal(contextWindowOf("gpt-4"), 8192);
+  assert.equal(contextWindowOf("gpt-4o"), 128000);
+  for (const model of ["gpt-4.1", "gpt-5.5", "", "constructor"]) assert.equal(contextWindowOf(model), 128000, model);
 });
 
 test("the picker shows context sizes and prices per 1M tokens", () => {

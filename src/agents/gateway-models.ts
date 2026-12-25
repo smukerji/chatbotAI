@@ -168,6 +168,60 @@ export function engineTurnModel(
   return temperature === undefined ? { model } : { model, temperature };
 }
 
+/**
+ * The models OpenAI's own chat endpoint answers on, and whether each accepts
+ * a temperature. Old bot-v1 bots call OpenAI directly (src/pages/api/chat.js,
+ * #126), and the gateway's list can't say which of its `openai/` models that
+ * works for: when tried on 2026-12-25, 39 of 59 were refused (the `-fast`,
+ * `-pro`, codex and gpt-oss models, and ones OpenAI has retired).
+ */
+const DIRECT_OPENAI_MODELS = new Map<string, { acceptsTemperature: boolean }>([
+  ["openai/gpt-4o", { acceptsTemperature: true }],
+  ["openai/gpt-4o-mini", { acceptsTemperature: true }],
+  ["openai/gpt-4.1", { acceptsTemperature: true }],
+  ["openai/gpt-4.1-mini", { acceptsTemperature: true }],
+  ["openai/gpt-5.2", { acceptsTemperature: true }],
+  ["openai/gpt-5.4", { acceptsTemperature: true }],
+  ["openai/gpt-5.4-mini", { acceptsTemperature: true }],
+  ["openai/gpt-5.4-nano", { acceptsTemperature: true }],
+  ["openai/gpt-5.5", { acceptsTemperature: false }],
+  ["openai/gpt-5.6-luna", { acceptsTemperature: false }],
+  ["openai/gpt-5.6-sol", { acceptsTemperature: false }],
+  ["openai/gpt-5.6-terra", { acceptsTemperature: false }],
+  ["openai/gpt-6-astra", { acceptsTemperature: false }],
+  ["openai/gpt-6-luna", { acceptsTemperature: false }],
+  ["openai/gpt-6-sol", { acceptsTemperature: false }],
+  ["openai/gpt-6.1-sol", { acceptsTemperature: false }],
+  ["openai/gpt-6.1-terra", { acceptsTemperature: false }],
+  ["openai/gpt-6.2-astra", { acceptsTemperature: false }],
+  ["openai/gpt-6.2-sol", { acceptsTemperature: false }],
+  ["openai/gpt-6.3-astra", { acceptsTemperature: false }],
+]);
+
+/** The listed models a bot-v1 bot can run on, for the picker. */
+export function directOpenAIModels(models: GatewayModel[]): GatewayModel[] {
+  return models.flatMap((m) => {
+    const direct = DIRECT_OPENAI_MODELS.get(m.id);
+    return direct ? [{ ...m, ...direct }] : [];
+  });
+}
+
+/**
+ * What a bot-v1 reply sends to OpenAI: the saved model's bare name, or the
+ * fallback's when OpenAI can't answer on it, and a temperature (0 when none is
+ * saved) only where the model accepts one.
+ */
+export function directOpenAICall(
+  saved: string | null | undefined,
+  savedTemperature: unknown
+): { model: string; temperature?: number } {
+  const chosen = normalizeModel(saved);
+  const id = DIRECT_OPENAI_MODELS.has(chosen) ? chosen : FALLBACK_MODEL;
+  const model = id.slice("openai/".length);
+  const direct = DIRECT_OPENAI_MODELS.get(id);
+  return direct?.acceptsTemperature ? { model, temperature: temperatureFor(direct, savedTemperature) ?? 0 } : { model };
+}
+
 const LIST_TTL_MS = 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 5000;
 let cached: { at: number; models: GatewayModel[] } | null = null;

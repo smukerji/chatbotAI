@@ -728,6 +728,7 @@ function Dashboard() {
               chatbotId={chatbot.id}
               chatbotName={botDetails?.chatbotName}
               assistantType={chatbot.assistantType}
+              botType={chatbot.botType}
               isPlanNotification={isPlanNotification}
               setIsPlanNotification={setIsPlanNotification}
             />
