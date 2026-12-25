@@ -22,6 +22,7 @@ function Settings({
   chatbotId,
   chatbotName,
   assistantType,
+  botType,
   isPlanNotification,
   setIsPlanNotification,
 }: any) {
@@ -79,7 +80,7 @@ function Settings({
           {chabotSettings === "general" && (
             <General chatbotId={chatbotId} chatbotName={chatbotName} assistantType={assistantType} />
           )}
-          {chabotSettings === "model" && <Model chatbotId={chatbotId} />}
+          {chabotSettings === "model" && <Model chatbotId={chatbotId} botType={botType} />}
           {chabotSettings === "chatInterface" && <ChatInterface chatbotId={chatbotId} />}
           {chabotSettings === "security" && <Security chatbotId={chatbotId} />}
           {chabotSettings === "lead" && <Lead chatbotId={chatbotId} />}

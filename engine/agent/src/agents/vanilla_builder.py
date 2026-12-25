@@ -34,7 +34,7 @@ def build_vanilla_agent(
     model: str | BaseChatModel | None = None,
     provider: str | None = None,
     model_name: str | None = None,
-    temperature: float = 0.7,
+    temperature: float | None = 0.7,
     checkpointer: BaseCheckpointSaver[str] | None = None,
     store: BaseStore | None = None,
     extra_prompt: str = "",

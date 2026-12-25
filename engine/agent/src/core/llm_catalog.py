@@ -309,7 +309,7 @@ def gateway_base_url(provider_id: str | None) -> str | None:
     if settings.GATEWAY_BASE_URL:
         return settings.GATEWAY_BASE_URL
     if is_vercel_gateway(provider):
-        return VERCEL_AI_GATEWAY_BASE_URL
+        return settings.VERCEL_BASE_URL or VERCEL_AI_GATEWAY_BASE_URL
     return None
 
 

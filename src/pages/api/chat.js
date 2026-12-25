@@ -1,7 +1,8 @@
 import OpenAI from "openai";
 import { OpenAIStream, StreamingTextResponse } from "ai";
 import { isWithinTokenLimit } from "gpt-tokenizer/model/gpt-3.5-turbo";
-import { models } from "../../app/_helpers/openaiModelContants";
+import { contextWindowOf } from "../../app/_helpers/openaiModelContants";
+import { directOpenAICall } from "../../agents/gateway-models";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import rateLimitMiddleware from "../../app/_helpers/middleware/ratelimiter";
 
@@ -62,16 +63,22 @@ async function handler(req, res) {
 
     // const filteredMesages = updateTokens(messages, tokenCount);
 
-    const model = chatbotSetting?.model ? chatbotSetting?.model : "gpt-4";
+    /// bot-v1 calls OpenAI directly, so the saved gateway name becomes a bare
+    /// OpenAI one, with a temperature only if that model accepts it (#126)
+    const modelCall = directOpenAICall(
+      chatbotSetting?.model,
+      chatbotSetting?.temperature
+    );
+    const tokenLimit = contextWindowOf(modelCall.model) - 2000;
 
     /// calculate the tokens for system and user prompts assuming it to be less that 8k tokens as top_k = 3
     const systemContentTokens = isWithinTokenLimit(
       systemContent,
-      models[model] - 2000
+      tokenLimit
     );
     const userContentTokens = isWithinTokenLimit(
       userContent,
-      models[model] - 2000
+      tokenLimit
     );
 
     let tempMessages = [
@@ -88,9 +95,10 @@ async function handler(req, res) {
 
     /// if the context exceeds the model length pop the messages from the hitory to avoid rate limit
     while (
+      messages.length &&
       !isWithinTokenLimit(
         messages,
-        models[model] - 2000 - systemContentTokens - userContentTokens
+        tokenLimit - systemContentTokens - userContentTokens
       )
     ) {
       messages.shift();
@@ -109,11 +117,7 @@ async function handler(req, res) {
 
     const response = await openai.chat.completions.create({
       // model: "gpt-3.5-turbo-16k",
-      model: model,
-      temperature: chatbotSetting?.temperature
-        ? chatbotSetting?.temperature
-        : 0,
-      top_p: 1,
+      ...modelCall,
       messages: tempMessages,
       stream: true,
     });

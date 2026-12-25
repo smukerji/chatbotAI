@@ -1,29 +1,91 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import "./../model/model.scss";
 import { Popconfirm, Select, Slider, message } from "antd";
+import {
+  directOpenAIModels,
+  formatContext,
+  formatPrice,
+  isDirectOpenAIModel,
+  normalizeModel,
+  type GatewayModel,
+} from "@/agents/gateway-models";
 
-const FEATURED = [
-  { value: "gpt-5.5", name: "GPT-5.5", desc: "Smartest. Best at following instructions and using tools.", tags: ["Most capable", "Slower"] },
-  { value: "gpt-4.1", name: "GPT-4.1", desc: "Great all-rounder with a very long memory for your files.", tags: ["Balanced", "Long context"] },
-  { value: "gpt-5-mini", name: "GPT-5 Mini", desc: "Quick answers for simple questions and FAQs.", tags: ["Fastest", "Lower cost"] },
+/**
+ * The recommended models shown as cards, one per major provider (#124). A
+ * card is left out when its model isn't in the gateway's list. `name` is
+ * used only when the list couldn't be loaded.
+ */
+const FEATURED_MODELS = [
+  {
+    id: "openai/gpt-5.5",
+    name: "GPT-5.5",
+    desc: "OpenAI's smartest model. Best with long instructions and tools.",
+    tags: ["Most capable"],
+  },
+  {
+    id: "anthropic/claude-sonnet-5.6",
+    name: "Claude Sonnet 5.6",
+    desc: "Anthropic's model. Natural replies that stick to your rules.",
+    tags: ["Great at following instructions"],
+  },
+  {
+    id: "google/gemini-3.8-flash",
+    name: "Gemini 3.8 Flash",
+    desc: "Google's quick model for simple questions and FAQs.",
+    tags: ["Fastest", "Lower cost"],
+  },
 ];
 
-const ALL_MODELS = [
-  { value: "gpt-5.5", label: "GPT-5.5 (Latest)" },
-  { value: "gpt-5", label: "GPT-5" },
-  { value: "gpt-5-mini", label: "GPT-5 Mini" },
-  { value: "gpt-4.1", label: "GPT-4.1" },
-  { value: "gpt-4.1-mini", label: "GPT-4.1 Mini" },
-  { value: "gpt-4.1-nano", label: "GPT-4.1 Nano" },
-  { value: "gpt-4o", label: "GPT-4o" },
-  { value: "gpt-4o-mini", label: "GPT-4o Mini" },
-  { value: "o3", label: "o3" },
-  { value: "o4-mini", label: "o4-mini" },
-  { value: "o3-mini", label: "o3-mini" },
-  { value: "o1", label: "o1" },
-  { value: "gpt-4", label: "GPT-4 (Legacy)" },
-  { value: "gpt-3.5-turbo", label: "GPT-3.5 Turbo (Legacy)" },
-];
+/** Providers listed first in the dropdown; the rest follow by name. */
+const PROVIDER_ORDER = ["openai", "anthropic", "google"];
+
+const PROVIDER_LABELS: Record<string, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  google: "Google",
+  meta: "Meta",
+  mistral: "Mistral",
+  deepseek: "DeepSeek",
+  alibaba: "Alibaba (Qwen)",
+  xai: "xAI",
+  zai: "Z.ai",
+  moonshotai: "Moonshot AI",
+  nvidia: "NVIDIA",
+  amazon: "Amazon",
+  minimax: "MiniMax",
+  cohere: "Cohere",
+  bytedance: "ByteDance",
+};
+
+function providerLabel(provider: string): string {
+  return PROVIDER_LABELS[provider] ?? provider.charAt(0).toUpperCase() + provider.slice(1);
+}
+
+/** "128k context · $2.50 in / $10.00 out per 1M tokens", leaving out what the gateway doesn't say. */
+function modelFacts(m: GatewayModel): string {
+  const context = formatContext(m.contextWindow);
+  const input = formatPrice(m.inputPrice);
+  const output = formatPrice(m.outputPrice);
+  return [
+    context && `${context} context`,
+    input && output && `${input} in / ${output} out per 1M tokens`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** An entry for a saved model the list doesn't have, so the dropdown can still show it. */
+function unlistedModel(id: string): GatewayModel {
+  return {
+    id,
+    name: id,
+    provider: id.split("/")[0],
+    contextWindow: null,
+    inputPrice: null,
+    outputPrice: null,
+    acceptsTemperature: true,
+  };
+}
 
 const PRESETS = [
   {
@@ -46,7 +108,7 @@ const PRESETS = [
 import { useCookies } from "react-cookie";
 import { ChatbotSettingContext } from "../../../../../../../_helpers/client/Context/ChatbotSettingContext";
 
-function Model({ chatbotId }: any) {
+function Model({ chatbotId, botType }: any) {
   const [cookies, setCookie] = useCookies(["userId"]);
 
   /// get the bot settings context
@@ -59,6 +121,74 @@ function Model({ chatbotId }: any) {
   //   botSettings?.instruction
   // );
 
+  /// the gateway's models: undefined while loading, null when unavailable
+  const [listed, setListed] = useState<GatewayModel[] | null | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${process.env.NEXT_PUBLIC_WEBSITE_URL}api/models`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => !cancelled && setListed(Array.isArray(data?.models) ? data.models : null))
+      .catch(() => !cancelled && setListed(null));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /// old bots (bot-v1) call OpenAI directly, so they get only its models (#126)
+  const openAIOnly = botType !== "bot-v2";
+  const models = useMemo(() => (listed && openAIOnly ? directOpenAIModels(listed) : listed), [listed, openAIOnly]);
+
+  /// old bots saved bare OpenAI names: show them as their gateway name
+  const model = normalizeModel(botSettings?.model);
+  const temp = Number(botSettings?.temperature ?? 0);
+  const instruction: string = botSettings?.instruction ?? "";
+
+  const selected = models?.find((m) => m.id === model) ?? null;
+  /// saved earlier, but not a model the bot can run on now
+  const unavailable = Boolean(models) && !selected;
+  /// hidden only when the list says the model refuses a temperature
+  const acceptsTemperature = selected?.acceptsTemperature ?? true;
+
+  const cards = useMemo(
+    () =>
+      FEATURED_MODELS.flatMap((card) => {
+        if (!models) return openAIOnly && !isDirectOpenAIModel(card.id) ? [] : [{ ...card }];
+        const entry = models.find((m) => m.id === card.id);
+        return entry ? [{ ...card, name: entry.name }] : [];
+      }),
+    [models, openAIOnly]
+  );
+  const onCard = cards.some((c) => c.id === model);
+
+  /// the dropdown: every listed model grouped by provider, plus the saved
+  /// model if the list doesn't have it
+  const options = useMemo(() => {
+    const list = [...(models ?? [])];
+    if (!list.some((m) => m.id === model)) list.push(selected ?? unlistedModel(model));
+    const groups = new Map<string, GatewayModel[]>();
+    for (const m of list) groups.set(m.provider, [...(groups.get(m.provider) ?? []), m]);
+    const rank = (p: string) => (PROVIDER_ORDER.includes(p) ? PROVIDER_ORDER.indexOf(p) : PROVIDER_ORDER.length);
+    return Array.from(groups.entries())
+      .sort(([a], [b]) => rank(a) - rank(b) || providerLabel(a).localeCompare(providerLabel(b)))
+      .map(([provider, group]) => {
+        const label = providerLabel(provider);
+        return {
+          label,
+          title: label,
+          search: `${label} ${provider}`.toLowerCase(),
+          options: group
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((m) => ({
+              value: m.id,
+              label: unavailable && m.id === model ? `${m.name} (not available)` : m.name,
+              disabled: unavailable && m.id === model,
+              search: `${m.name} ${m.id} ${label}`.toLowerCase(),
+              model: m,
+            })),
+        };
+      });
+  }, [models, model, selected, unavailable]);
+
   const updateSettings = async () => {
     const res = await fetch(
       `${process.env.NEXT_PUBLIC_WEBSITE_URL}chatbot/api/setting/api`,
@@ -69,21 +199,20 @@ function Model({ chatbotId }: any) {
           userId: cookies?.userId,
           temperature: botSettings?.temperature,
           instruction: botSettings?.instruction,
-          model: botSettings?.model,
+          model,
         }),
         next: { revalidate: 0 },
       }
     );
     /// displaying status
-    const data = await res.json();
-
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      message.error(data?.message || "Couldn't save your changes. Please try again.");
+      return;
+    }
+    botSettingContext?.handleChange("model")(model);
     message.success(data?.message);
   };
-
-  const model = botSettings?.model;
-  const temp = Number(botSettings?.temperature ?? 0);
-  const instruction: string = botSettings?.instruction ?? "";
-  const featured = FEATURED.some((f) => f.value === model);
 
   const applyPreset = (text: string) => {
     botSettingContext?.handleChange("instruction")(text);
@@ -96,12 +225,12 @@ function Model({ chatbotId }: any) {
         <h2 className="st-h">AI model</h2>
         <p className="st-sub">Pick how smart and how fast your assistant should be.</p>
         <div className="st-models">
-          {FEATURED.map((m) => (
+          {cards.map((m) => (
             <button
-              key={m.value}
-              className={`st-model${model === m.value ? " is-on" : ""}`}
-              aria-pressed={model === m.value}
-              onClick={() => botSettingContext?.handleChange("model")(m.value)}
+              key={m.id}
+              className={`st-model${model === m.id ? " is-on" : ""}`}
+              aria-pressed={model === m.id}
+              onClick={() => botSettingContext?.handleChange("model")(m.id)}
             >
               <span className="st-model__top">
                 <span className="st-model__name">{m.name}</span>
@@ -116,15 +245,43 @@ function Model({ chatbotId }: any) {
             </button>
           ))}
         </div>
-        <label className="st-field st-other">
-          <span className="st-label">{featured ? "Or pick another model" : "Selected model"}</span>
+        <div className="st-field st-other st-other--models">
+          <span className="st-label">{onCard ? "Or pick another model" : "Selected model"}</span>
           <Select
             className="st-select"
+            aria-label="AI model"
             value={model}
-            options={ALL_MODELS}
+            options={options}
+            loading={models === undefined}
+            showSearch
+            placeholder="Search by name or provider"
+            filterOption={(input, option: any) =>
+              Boolean(option?.search?.includes(input.trim().toLowerCase()))
+            }
+            optionRender={(option: any) => {
+              const m: GatewayModel | undefined = option.data?.model;
+              if (!m) return option.label;
+              return (
+                <div className="st-modelopt">
+                  <span className="st-modelopt__name">{m.name}</span>
+                  <span className="st-modelopt__facts">{[m.id, modelFacts(m)].filter(Boolean).join(" · ")}</span>
+                </div>
+              );
+            }}
+            listHeight={360}
+            /// the virtual list scrolls in jerky steps with these taller rows;
+            /// ~150 plain rows scroll smoothly with the browser's own scrolling
+            virtual={false}
             onChange={(e) => botSettingContext?.handleChange("model")(e)}
           />
-        </label>
+          <span className="st-help">
+            {models === null
+              ? `${model} · The model list couldn't be loaded. You can still save.`
+              : unavailable
+              ? "This model isn't available right now. Pick another one to save your changes."
+              : [model, selected && modelFacts(selected)].filter(Boolean).join(" · ")}
+          </span>
+        </div>
       </section>
 
       <section className="st-card">
@@ -164,24 +321,32 @@ function Model({ chatbotId }: any) {
         <div className="st-head-row">
           <div>
             <h2 className="st-h">Creativity</h2>
-            <p className="st-sub">Lower is more exact, higher is more conversational.</p>
+            <p className="st-sub">
+              {acceptsTemperature
+                ? "Lower is more exact, higher is more conversational."
+                : "This model sets its own creativity, so there's nothing to adjust here."}
+            </p>
           </div>
-          <span className="st-pill">{temp.toFixed(1)}</span>
+          {acceptsTemperature && <span className="st-pill">{temp.toFixed(1)}</span>}
         </div>
-        <Slider
-          className="st-slider"
-          min={0}
-          max={1}
-          step={0.1}
-          value={temp}
-          onChange={(value) => botSettingContext?.handleChange("temperature")(value)}
-          tooltip={{ open: false }}
-        />
-        <div className="st-scale">
-          <span>Exact</span>
-          <span>Balanced</span>
-          <span>Creative</span>
-        </div>
+        {acceptsTemperature && (
+          <>
+            <Slider
+              className="st-slider"
+              min={0}
+              max={1}
+              step={0.1}
+              value={temp}
+              onChange={(value) => botSettingContext?.handleChange("temperature")(value)}
+              tooltip={{ open: false }}
+            />
+            <div className="st-scale">
+              <span>Exact</span>
+              <span>Balanced</span>
+              <span>Creative</span>
+            </div>
+          </>
+        )}
         <div className="st-actions">
           <button className="st-btn" onClick={updateSettings}>
             Save changes
